@@ -26,6 +26,7 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from html import escape
 from pathlib import Path
+from threading import Lock
 from typing import Any, Literal
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -33,7 +34,7 @@ from uuid import uuid4
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 logger = logging.getLogger("interview-service.online")
 router = APIRouter(tags=["Online AI interviews"])
@@ -186,12 +187,13 @@ class VerifyOtpRequest(OtpRequest):
 
 
 class AnswerRequest(BaseModel):
-    text: str = Field(default="", max_length=8_000)
+    text: str = Field(min_length=1, max_length=8_000)
+    question_number: int | None = Field(default=None, ge=1)
 
-    @field_validator("text")
+    @field_validator("text", mode="before")
     @classmethod
-    def normalize(cls, value: str) -> str:
-        return value.strip()
+    def normalize(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
 
 
 class TerminateRequest(BaseModel):
@@ -235,6 +237,7 @@ class VideoAsset(BaseModel):
 
 
 class OnlineInterview(BaseModel):
+    _otp_lock = PrivateAttr(default_factory=Lock)
     id: str
     recruitment_application_id: str
     candidate: CandidateSnapshot
@@ -247,6 +250,7 @@ class OnlineInterview(BaseModel):
     link_consumed: bool = False
     expires_at: datetime
     otp_hash: str | None = None
+    otp_next_send_at: datetime | None = None
     otp_expires_at: datetime | None = None
     otp_attempts: int = 0
     active_question: Question | None = None
@@ -271,6 +275,8 @@ class OnlineStore:
         self.items: dict[str, OnlineInterview] = {}
         self.supabase = create_supabase_client() if supabase_is_configured() else None
         self.using_supabase = self.supabase is not None
+        if not self.using_supabase and os.getenv("RENDER", "").lower() == "true":
+            raise RuntimeError("Interview Service on Render requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY")
         if self.using_supabase:
             self.connection = None
             try:
@@ -939,7 +945,9 @@ Ask about work-relevant evidence only. Do not ask about sensitive personal trait
             logger.info("Gemini generated question %s in %.2fs", len(interview.turns) + 1, time.perf_counter() - started_at)
             return Question(number=len(interview.turns) + 1, text=generated.text, competency=competency, source="llm")
     except Exception as exc:  # noqa: BLE001 - a provider failure must not stop an interview.
-        logger.warning("LLM follow-up failed; falling back: %s", exc)
+        logger.warning("LLM follow-up failed; falling back (%s, provider code=%s)", type(exc).__name__, getattr(exc, "code", None))
+        return None
+    logger.warning("Gemini returned no usable follow-up after two attempts; falling back")
     return None
 
 
@@ -1105,6 +1113,10 @@ def retry_callback(interview_id: str, _: None = Depends(require_system_key)) -> 
         raise HTTPException(status_code=409, detail="Chỉ retry callback cho phiên đã kết thúc")
     if not interview.callback_url:
         raise HTTPException(status_code=409, detail="Phiên không có callback_url")
+    if interview.callback_status == "PENDING":
+        return {"status": "PENDING", "event_id": interview.callback_event_id}
+    if interview.callback_status == "DELIVERED":
+        raise HTTPException(status_code=409, detail="Callback đã được tiếp nhận")
     interview.callback_status = "PENDING"
     interview.callback_event_id = interview.callback_event_id or str(uuid4())
     interview.callback_attempts = 0
@@ -1158,9 +1170,21 @@ def inspect_launch(launch_token: str) -> dict[str, Any]:
 
 @router.post("/v1/public/launch/{launch_token}/otp")
 def request_otp(launch_token: str, request: OtpRequest) -> dict[str, str]:
-    interview = store.find_by_launch_token(launch_token); expire_if_needed(interview)
+    interview = store.find_by_launch_token(launch_token)
+    with interview._otp_lock:
+        return issue_otp(interview, request)
+
+
+def issue_otp(interview: OnlineInterview, request: OtpRequest) -> dict[str, str]:
+    expire_if_needed(interview)
     if interview.link_consumed or interview.status == "EXPIRED" or request.email.lower() != interview.candidate.email.lower():
         raise HTTPException(status_code=400, detail="Không thể gửi OTP cho link này")
+    requested_at = now()
+    if interview.otp_next_send_at and requested_at < interview.otp_next_send_at:
+        remaining = max(1, int((interview.otp_next_send_at - requested_at).total_seconds() + 0.999))
+        raise HTTPException(status_code=429, detail="Vui lòng chờ trước khi yêu cầu mã OTP mới", headers={"Retry-After": str(remaining)})
+    interview.otp_next_send_at = requested_at + timedelta(seconds=60)
+    store.save(interview)
     otp = None if OTP_PROVIDER == "supabase_auth" else f"{secrets.randbelow(1_000_000):06d}"
     delivery = send_otp(interview, otp)
     interview.otp_hash = digest(otp, "INTERVIEW_OTP_SECRET") if otp else None
@@ -1172,15 +1196,20 @@ def request_otp(launch_token: str, request: OtpRequest) -> dict[str, str]:
 
 @router.post("/v1/public/launch/{launch_token}/verify")
 def verify_otp(launch_token: str, request: VerifyOtpRequest) -> dict[str, Any]:
-    interview = store.find_by_launch_token(launch_token); expire_if_needed(interview)
+    interview = store.find_by_launch_token(launch_token)
+    with interview._otp_lock:
+        return verify_interview_otp(interview, request)
+
+
+def verify_interview_otp(interview: OnlineInterview, request: VerifyOtpRequest) -> dict[str, Any]:
+    expire_if_needed(interview)
     if interview.link_consumed or interview.status == "EXPIRED" or request.email.lower() != interview.candidate.email.lower():
         raise HTTPException(status_code=400, detail="Không thể xác thực link này")
     if not interview.otp_expires_at or now() > interview.otp_expires_at:
         raise HTTPException(status_code=400, detail="OTP đã hết hạn")
-    interview.otp_attempts += 1
-    if interview.otp_attempts > 5:
-        store.save(interview)
+    if interview.otp_attempts >= 5:
         raise HTTPException(status_code=429, detail="Bạn đã nhập OTP sai quá số lần cho phép")
+    interview.otp_attempts += 1
     store.save(interview)
     if OTP_PROVIDER == "supabase_auth":
         valid_otp = verify_supabase_auth_otp(interview.candidate.email, request.code)
@@ -1255,6 +1284,8 @@ async def synthesize_question(request: Request, body: SynthesisRequest) -> Respo
 def submit_answer(request: Request, body: AnswerRequest) -> dict[str, Any]:
     interview = participant_from_request(request)
     if interview.status != "IN_PROGRESS" or not interview.active_question: raise HTTPException(status_code=409, detail="Không có câu hỏi đang chờ trả lời")
+    if body.question_number is not None and body.question_number != interview.active_question.number:
+        raise HTTPException(status_code=409, detail="Câu trả lời không thuộc câu hỏi hiện tại")
     interview.turns.append(Turn(question=interview.active_question, transcript=body.text, answered_at=now()))
     interview.active_question = next_question(interview)
     if interview.active_question is None:

@@ -21,8 +21,8 @@ export class EmailService {
 
     const host = this.config.get<string>('SMTP_HOST') || process.env.SMTP_HOST || 'smtp.gmail.com';
     const port = Number(this.config.get('SMTP_PORT') || process.env.SMTP_PORT || 587);
-    const user = this.config.get<string>('SMTP_USER') || process.env.SMTP_USER || 'cerkvena291@gmail.com';
-    const rawPass = this.config.get<string>('SMTP_PASS') || process.env.SMTP_PASS || 'wmts fnhq hbwt fxhx';
+    const user = this.config.get<string>('SMTP_USER') || process.env.SMTP_USER;
+    const rawPass = this.config.get<string>('SMTP_PASS') || process.env.SMTP_PASS;
     const pass = rawPass?.replace(/\s+/g, '');
 
     if (host && user && pass) {
@@ -32,9 +32,6 @@ export class EmailService {
           port,
           secure: port === 465,
           auth: { user, pass },
-          tls: {
-            rejectUnauthorized: false,
-          },
         });
         this.logger.log(`EmailService initialized with SMTP host: ${host}:${port} (${user})`);
       } catch (err: any) {
@@ -42,7 +39,7 @@ export class EmailService {
       }
     } else {
       this.logger.warn(
-        'SMTP credentials not configured. Emails will be logged to console in Sandbox mode.',
+        'SMTP credentials not configured. Contract OTP email delivery is unavailable.',
       );
     }
 
@@ -110,7 +107,7 @@ export class EmailService {
 `;
 
     const transporter = this.ensureTransporter();
-    const smtpUser = this.config.get<string>('SMTP_USER') || process.env.SMTP_USER || 'cerkvena291@gmail.com';
+    const smtpUser = this.config.get<string>('SMTP_USER') || process.env.SMTP_USER;
     const rawFrom = this.config.get<string>('SMTP_FROM') || process.env.SMTP_FROM || 'AI Recruitment';
     const fromAddress = rawFrom.includes('@') ? rawFrom : `"${rawFrom}" <${smtpUser}>`;
 
@@ -119,22 +116,16 @@ export class EmailService {
         await transporter.sendMail({
           from: fromAddress,
           to: toEmail,
-          bcc: smtpUser && smtpUser.toLowerCase() !== toEmail.toLowerCase() ? smtpUser : undefined,
           subject,
           html: htmlContent,
         });
-        this.logger.log(`Out-of-band contract OTP sent via SMTP to ${toEmail} (bcc: ${smtpUser}) for contract ${contractNumber}`);
+        this.logger.log(`Contract OTP delivered for ${contractNumber}`);
         return true;
       } catch (err: any) {
-        this.logger.error(`Failed to send contract OTP email via SMTP to ${toEmail}: ${err.message}`);
-        // Fallback to log on failure
+        this.logger.error(`Failed to deliver contract OTP for ${contractNumber}: ${err.code ?? 'SMTP_ERROR'}`);
       }
     }
 
-    // Sandbox / fallback logging
-    this.logger.log(
-      `[EmailService Sandbox] Generated Contract Signing OTP for ${toEmail} [Contract: ${contractNumber}]: ${otpCode}`,
-    );
-    return true;
+    return false;
   }
 }

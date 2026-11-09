@@ -68,7 +68,7 @@
             <span class="note-icon" aria-hidden="true">!</span>
             <div>
               <h2 id="importantTitle">Lưu ý quan trọng</h2>
-              <p>Khi phỏng vấn bắt đầu, không chuyển tab hoặc thoát chế độ toàn màn hình. Hệ thống sẽ kết thúc phiên để bảo đảm tính trung thực. Bạn không thể quay lại câu trước sau khi đã gửi.</p>
+              <p>Nếu rời tab hoặc thoát toàn màn hình, bạn có 10 giây để quay lại trước khi phiên kết thúc. Bạn không thể quay lại câu trước sau khi đã gửi.</p>
             </div>
           </aside>
         </div>
@@ -133,6 +133,7 @@
 
   <main id="room" hidden>
     <header><span class="brand">AI INTERVIEW</span><span id="timer" aria-label="Thời gian còn lại">--</span></header>
+    <div id="focusWarning" role="alert" hidden>Vui lòng quay lại tab phỏng vấn và bật toàn màn hình trong 10 giây. <button id="restoreFullscreen" type="button">Bật toàn màn hình</button></div>
     <section class="question"><p>AI INTERVIEWER</p><h1 id="question">Đang chuẩn bị…</h1><p id="status" aria-live="polite">Đang khởi tạo camera và microphone…</p></section>
     <section class="answer"><video id="preview" autoplay muted playsinline></video><textarea id="transcript" readonly placeholder="Nội dung nhận diện giọng nói sẽ xuất hiện tại đây…"></textarea><div class="actions"><button id="answerNow" hidden>Trả lời ngay</button><button id="endAnswer" disabled>Kết thúc câu trả lời</button></div></section>
   </main>

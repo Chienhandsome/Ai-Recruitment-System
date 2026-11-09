@@ -158,6 +158,7 @@ def test_one_time_link_otp_and_candidate_flow(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(online_interviews, "transcribe_speech", fake_transcribe)
     monkeypatch.setattr(online_interviews, "synthesize_speech", fake_synthesize)
     monkeypatch.setattr(online_interviews, "send_otp", lambda _interview, _otp: "test")
+    monkeypatch.setattr(online_interviews, "OTP_PROVIDER", "console")
     monkeypatch.setattr(online_interviews, "send_callback_http", fake_callback)
     monkeypatch.setenv("INTERVIEW_CALLBACK_SECRET", "unit-test-callback-secret")
     created = client.post("/v1/internal/interviews", json=create_payload(), headers=SYSTEM_HEADERS)
@@ -168,7 +169,10 @@ def test_one_time_link_otp_and_candidate_flow(monkeypatch, tmp_path) -> None:
     launch_details = client.get(f"/v1/public/launch/{launch_token}")
     assert launch_details.status_code == 200
     assert launch_details.json()["max_questions"] == 1
+    assert client.post(f"/v1/public/launch/{launch_token}/otp", json={"email": "other@example.com"}).status_code == 400
     assert client.post(f"/v1/public/launch/{launch_token}/otp", json={"email": "candidate@example.com"}).status_code == 200
+    resend = client.post(f"/v1/public/launch/{launch_token}/otp", json={"email": "candidate@example.com"})
+    assert resend.status_code == 429 and int(resend.headers["Retry-After"]) > 0
     verified = client.post(f"/v1/public/launch/{launch_token}/verify", json={"email": "candidate@example.com", "code": "123456"})
     assert verified.status_code == 200
     access_headers = {"Authorization": f"Bearer {verified.json()['access_token']}"}
@@ -181,6 +185,9 @@ def test_one_time_link_otp_and_candidate_flow(monkeypatch, tmp_path) -> None:
     assert tts.status_code == 200 and tts.content == b"mp3" and tts.headers["content-type"] == "audio/mpeg"
     stt = client.post("/v1/participant/speech/transcribe", content=b"wav", headers={**access_headers, "Content-Type": "audio/wav", "X-Interview-Question-Number": "1"})
     assert stt.status_code == 200 and stt.json()["text"] == "Tôi đã xây dựng REST API."
+    empty = client.post("/v1/participant/answers", json={"text": "   ", "question_number": 1}, headers=access_headers)
+    assert empty.status_code == 422
+    assert not online_interviews.store.get(interview_id).turns
     ended = client.post("/v1/participant/answers", json=stt.json(), headers=access_headers)
     assert ended.status_code == 200
     assert ended.json()["status"] == "COMPLETED"

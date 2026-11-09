@@ -699,6 +699,7 @@ model Resume {
   objectPath          String              @map("object_path")
   mimeType            String              @map("mime_type")
   fileSizeBytes       Int                 @map("file_size_bytes")
+  fileSha256          String?             @map("file_sha256")
   parsingStatus       ResumeParsingStatus @default(PENDING) @map("parsing_status")
   parsingErrorMessage String?             @map("parsing_error_message")
   createdAt           DateTime            @default(now()) @map("created_at")
@@ -715,6 +716,7 @@ model Resume {
   certificates               Certificate[]     @relation("CertificateResume")
 
   @@index([candidateId])
+  @@unique([candidateId, fileSha256])
   @@index([parsingStatus])
   @@map("resumes")
 }

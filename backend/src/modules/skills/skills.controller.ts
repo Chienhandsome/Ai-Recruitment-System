@@ -4,6 +4,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { SkillsService } from './skills.service';
 import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @ApiTags('Skills & Categories')
 @Controller()
@@ -34,6 +35,7 @@ export class SkillsController {
   }
 
   @Post('skills')
+  @Roles('ADMIN', 'RECRUITER')
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Create a new custom skill' })
   @ApiResponse({ status: 201, description: 'Skill created successfully' })
@@ -42,6 +44,7 @@ export class SkillsController {
   }
 
   @Patch('skills/:id')
+  @Roles('ADMIN')
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Update skill details (name, categoryId, type)' })
   async updateSkill(
@@ -52,6 +55,7 @@ export class SkillsController {
   }
 
   @Post('skills/:id/aliases')
+  @Roles('ADMIN')
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Add an alias to a skill' })
   async addSkillAlias(
@@ -62,6 +66,7 @@ export class SkillsController {
   }
 
   @Delete('skills/aliases/:aliasId')
+  @Roles('ADMIN')
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Delete a skill alias' })
   async deleteSkillAlias(@Param('aliasId') aliasId: string) {
@@ -70,7 +75,7 @@ export class SkillsController {
 
   // --- UNRECOGNIZED SKILLS (ADMIN) ---
 
-  @Public()
+  @Roles('ADMIN')
   @Get('skills/unrecognized')
   @ApiOperation({ summary: 'Get unrecognized skills pending review' })
   async getUnrecognizedSkills() {
@@ -78,6 +83,7 @@ export class SkillsController {
   }
 
   @Post('skills/unrecognized/:id/map')
+  @Roles('ADMIN')
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Map unrecognized skill to an existing skill as an alias' })
   async mapUnrecognizedSkill(
@@ -88,6 +94,7 @@ export class SkillsController {
   }
 
   @Post('skills/unrecognized/:id/approve')
+  @Roles('ADMIN')
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Approve unrecognized skill as a new skill' })
   async approveUnrecognizedSkill(
@@ -98,6 +105,7 @@ export class SkillsController {
   }
 
   @Delete('skills/unrecognized/:id')
+  @Roles('ADMIN')
   @UseGuards(SupabaseAuthGuard)
   @ApiOperation({ summary: 'Reject unrecognized skill' })
   async rejectUnrecognizedSkill(@Param('id') id: string) {

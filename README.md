@@ -154,6 +154,12 @@ DIRECT_URL=<direct-or-session-pooler-url-on-port-5432>
 SUPABASE_STORAGE_BUCKET=resumes
 SUPABASE_SIGNED_URL_EXPIRES_IN=300
 MAX_RESUME_FILE_SIZE_MB=5
+
+# Required for contract-signing OTP delivery
+SMTP_HOST=<smtp-host>
+SMTP_PORT=587
+SMTP_USER=<smtp-user>
+SMTP_PASS=<smtp-password>
 RABBITMQ_URL=amqp://guest:guest@localhost:5672
 ```
 
@@ -215,6 +221,15 @@ cd frontend
 npm ci
 npm run dev
 ```
+
+### 7. Configure the online interview service
+
+Copy `interview-service/.env.example` to `interview-service/.env` and set
+`GEMINI_API_KEY` there for adaptive follow-up questions. On Render, set the key
+on the Interview Service itself, along with `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` for persistent interview and video storage.
+See the [Interview Service setup](interview-service/README.md) for the migration,
+speech credentials, and `GET /health` fields.
 
 ## Local endpoints
 

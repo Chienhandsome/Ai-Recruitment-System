@@ -1,9 +1,13 @@
 import {
   BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { PrismaService } from '../../../database/prisma.service';
 import { RabbitMQService } from '../../../infrastructure/rabbitmq/rabbitmq.service';
 import { RABBITMQ_ROUTING_KEYS } from '../../../infrastructure/rabbitmq/rabbitmq.constants';
@@ -40,17 +44,44 @@ export class UploadResumeUseCase {
 
     this.validateFile(file);
 
-    const resume = await this.prisma.resume.create({
-      data: {
-        candidateId: profile.id,
-        source: 'CANDIDATE_UPLOAD',
-        originalFileName: file.originalname,
-        storageBucket: 'resumes',
-        objectPath: '',
-        mimeType: file.mimetype,
-        fileSizeBytes: file.size,
-        parsingStatus: 'PENDING',
-      },
+    const fileSha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const resume = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM candidate_profiles WHERE id = ${profile.id} FOR UPDATE`;
+      const existing = await tx.resume.findUnique({
+        where: { candidateId_fileSha256: { candidateId: profile.id, fileSha256 } },
+      });
+      if (existing && existing.parsingStatus !== 'FAILED') {
+        throw new ConflictException('CV này đã được tải lên.');
+      }
+
+      const uploads = await tx.resume.count({
+        where: {
+          candidateId: profile.id,
+          source: 'CANDIDATE_UPLOAD',
+          createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        },
+      });
+      if (uploads >= 10) {
+        throw new HttpException('Bạn có thể tải lên tối đa 10 CV trong 24 giờ.', HttpStatus.TOO_MANY_REQUESTS);
+      }
+
+      if (existing) {
+        await tx.resume.update({ where: { id: existing.id }, data: { fileSha256: null } });
+      }
+
+      return tx.resume.create({
+        data: {
+          candidateId: profile.id,
+          source: 'CANDIDATE_UPLOAD',
+          originalFileName: file.originalname,
+          storageBucket: 'resumes',
+          objectPath: '',
+          mimeType: file.mimetype,
+          fileSizeBytes: file.size,
+          fileSha256,
+          parsingStatus: 'PENDING',
+        },
+      });
     });
 
     try {

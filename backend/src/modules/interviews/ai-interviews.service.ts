@@ -959,11 +959,9 @@ export class AiInterviewsService {
   ) {
     const status =
       this.mapStatus(data.status as any) ?? (data.status as AiInterviewStatus);
-    const wasAlreadyCompleted =
-      session.status === AiInterviewStatus.COMPLETED;
-
+    let applied: boolean;
     try {
-      await this.prisma.$transaction(async (prisma) => {
+      applied = await this.prisma.$transaction(async (prisma) => {
         if (callbackEvent) {
           await prisma.aiInterviewCallbackEvent.create({
             data: {
@@ -975,8 +973,11 @@ export class AiInterviewsService {
           });
         }
 
-        await prisma.aiInterviewSession.update({
-          where: { id: session.id },
+        const updated = await prisma.aiInterviewSession.updateMany({
+          where: {
+            id: session.id,
+            status: { not: AiInterviewStatus.COMPLETED },
+          },
           data: {
             status,
             startedAt: data.started_at ? new Date(data.started_at) : undefined,
@@ -991,6 +992,16 @@ export class AiInterviewsService {
             securityEvents: data.security_events as any,
           },
         });
+
+        if (updated.count === 0) {
+          if (status === AiInterviewStatus.COMPLETED && data.videos !== undefined) {
+            await prisma.aiInterviewSession.update({
+              where: { id: session.id },
+              data: { videos: data.videos as any },
+            });
+          }
+          return false;
+        }
 
         if (session.roundId) {
           await prisma.interviewRound.update({
@@ -1008,8 +1019,7 @@ export class AiInterviewsService {
 
         if (
           !session.roundId &&
-          status === AiInterviewStatus.COMPLETED &&
-          !wasAlreadyCompleted
+          status === AiInterviewStatus.COMPLETED
         ) {
           await prisma.applicationStatusHistory.create({
             data: {
@@ -1021,6 +1031,7 @@ export class AiInterviewsService {
             },
           });
         }
+        return true;
       });
     } catch (error) {
       if (
@@ -1033,7 +1044,7 @@ export class AiInterviewsService {
     }
 
     const recruiterUserId = session.application.job.recruiter?.userId;
-    if (recruiterUserId && !wasAlreadyCompleted) {
+    if (recruiterUserId && applied) {
       const isCompleted = status === AiInterviewStatus.COMPLETED;
       await this.notificationsService.createNotification({
         recipientUserId: recruiterUserId,

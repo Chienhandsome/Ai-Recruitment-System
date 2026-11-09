@@ -1,9 +1,12 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
@@ -1010,81 +1013,51 @@ export class ContractsService {
       throw new BadRequestException('Hợp đồng này đã được ký kết hoàn tất.');
     }
 
-    // Determine target recipient email (allow emailOverride for custom recipient)
-    let targetEmail: string | undefined = emailOverride?.trim();
-    if (!targetEmail) {
-      if (isCandidate) {
-        targetEmail = contract.application.candidate.user?.email || contract.application.candidate.email;
-      } else if (isRecruiter) {
-        targetEmail = contract.application.job.recruiter?.user?.email;
-      }
-    }
-
-    if (!targetEmail) {
-      const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
-      targetEmail = user?.email;
-    }
-
-    if (!targetEmail) {
+    const recipientEmail = (isCandidate
+      ? contract.application.candidate.user?.email
+      : contract.application.job.recruiter?.user?.email)?.trim();
+    if (!recipientEmail) {
       throw new BadRequestException('Không tìm thấy địa chỉ email hợp lệ để nhận mã xác thực OTP.');
     }
-
-    // Rate-limiting: Check if an unused OTP was requested in the last 60 seconds
-    const now = new Date();
-    const oneMinuteAgo = new Date(now.getTime() - 60 * 1000);
-    const recentOtp = await this.prisma.contractSigningOtp.findFirst({
-      where: {
-        contractId,
-        userId,
-        isUsed: false,
-        createdAt: { gte: oneMinuteAgo },
-      },
-    });
-
-    if (recentOtp) {
-      throw new BadRequestException('Mã xác thực vừa được gửi. Vui lòng đợi 60 giây trước khi yêu cầu mã mới.');
+    if (emailOverride?.trim() && emailOverride.trim().toLowerCase() !== recipientEmail.toLowerCase()) {
+      throw new BadRequestException('Mã xác thực chỉ được gửi đến email của người ký hợp đồng.');
+    }
+    if (!this.emailService.isConfigured()) {
+      throw new ServiceUnavailableException('Dịch vụ gửi email xác thực chưa được cấu hình.');
     }
 
-    // Invalidate previous unused OTPs for this contract & user
-    await this.prisma.contractSigningOtp.updateMany({
-      where: { contractId, userId, isUsed: false },
-      data: { isUsed: true },
-    });
-
-    // Generate cryptographically secure 6-digit numeric OTP
-    const otpCode = crypto.randomInt(100000, 999999).toString();
-    const expiresAt = new Date(now.getTime() + 5 * 60 * 1000); // 5 minutes TTL
-
-    await this.prisma.contractSigningOtp.create({
-      data: {
-        contractId,
-        userId,
-        email: targetEmail,
-        otpCode,
-        expiresAt,
-        attempts: 0,
-        isUsed: false,
-      },
+    const otpCode = crypto.randomInt(100000, 1_000_000).toString();
+    const otp = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM contracts WHERE id = ${contractId} FOR UPDATE`;
+      const now = Date.now();
+      const recentOtp = await tx.contractSigningOtp.findFirst({
+        where: { contractId, userId, createdAt: { gte: new Date(now - 60_000) } },
+      });
+      if (recentOtp) {
+        throw new HttpException('Vui lòng đợi 60 giây trước khi yêu cầu mã mới.', HttpStatus.TOO_MANY_REQUESTS);
+      }
+      await tx.contractSigningOtp.updateMany({
+        where: { contractId, userId, isUsed: false },
+        data: { isUsed: true },
+      });
+      return tx.contractSigningOtp.create({
+        data: { contractId, userId, email: recipientEmail, otpCode, expiresAt: new Date(now + 300_000) },
+      });
     });
 
     const jobTitle = contract.jobTitle || contract.application?.job?.title || 'Vị trí công việc';
 
     // Mask email for privacy (e.g., c***e@example.com)
-    const emailParts = targetEmail.split('@');
+    const emailParts = recipientEmail.split('@');
     const maskedEmail = emailParts[0].length > 2
       ? `${emailParts[0][0]}***${emailParts[0].slice(-1)}@${emailParts[1]}`
       : `***@${emailParts[1]}`;
 
     // P2 Issue 2: Send out-of-band OTP code securely via Email (DocuSign 2FA standard)
-    try {
-      await this.emailService.sendContractSigningOtp(
-        targetEmail,
-        contract.contractNumber,
-        otpCode,
-        jobTitle,
-      );
-    } catch (err) {
-      this.logger.error(`Failed to dispatch OTP email to ${targetEmail}: ${err}`);
+    const delivered = await this.emailService.sendContractSigningOtp(recipientEmail, contract.contractNumber, otpCode, jobTitle);
+    if (!delivered) {
+      await this.prisma.contractSigningOtp.update({ where: { id: otp.id }, data: { isUsed: true } });
+      throw new ServiceUnavailableException('Không thể gửi email xác thực. Vui lòng thử lại sau.');
     }
 
     // Notify user via in-app notification system (OUT-OF-BAND: never leak plaintext OTP in in-app alerts)
@@ -1104,9 +1077,9 @@ export class ContractsService {
 
     return {
       success: true,
-      message: `Mã OTP xác thực gồm 6 chữ số đã được gửi đến email ${targetEmail}.`,
-      expiresAt,
-      destinationEmail: targetEmail,
+      message: `Mã OTP xác thực gồm 6 chữ số đã được gửi đến email ${recipientEmail}.`,
+      expiresAt: otp.expiresAt,
+      destinationEmail: recipientEmail,
       maskedEmail,
     };
   }
@@ -1121,6 +1094,9 @@ export class ContractsService {
     clientMeta: { ip: string; userAgent: string },
   ) {
     const { contract, isRecruiter, isCandidate } = await this.findContractWithAccess(userId, contractId);
+    if (!isCandidate && !isRecruiter) {
+      throw new ForbiddenException('Bạn không có quyền ký hợp đồng này.');
+    }
 
     if (contract.status !== ContractStatus.APPROVED && contract.status !== ContractStatus.PENDING_REVIEW) {
       if (contract.status === ContractStatus.SIGNED) {
@@ -1130,12 +1106,16 @@ export class ContractsService {
     }
 
     const now = new Date();
+    const signerEmail = (isCandidate
+      ? contract.application.candidate.user?.email
+      : contract.application.job.recruiter?.user?.email)?.trim();
 
     // 1. Verify OTP
-    const activeOtp = await this.prisma.contractSigningOtp.findFirst({
+    const activeOtp = signerEmail && await this.prisma.contractSigningOtp.findFirst({
       where: {
         contractId,
         userId,
+        email: { equals: signerEmail, mode: 'insensitive' },
         isUsed: false,
         expiresAt: { gt: now },
       },
@@ -1160,8 +1140,8 @@ export class ContractsService {
 
     if (activeOtp.otpCode !== dto.otpCode.trim()) {
       const remainingAttempts = 2 - activeOtp.attempts;
-      await this.prisma.contractSigningOtp.update({
-        where: { id: activeOtp.id },
+      await this.prisma.contractSigningOtp.updateMany({
+        where: { id: activeOtp.id, isUsed: false, attempts: { lt: 3 } },
         data: { attempts: { increment: 1 } },
       });
       throw new BadRequestException(
@@ -1170,10 +1150,13 @@ export class ContractsService {
     }
 
     // Mark OTP as used
-    await this.prisma.contractSigningOtp.update({
-      where: { id: activeOtp.id },
+    const consumedOtp = await this.prisma.contractSigningOtp.updateMany({
+      where: { id: activeOtp.id, isUsed: false, attempts: { lt: 3 }, expiresAt: { gt: new Date() } },
       data: { isUsed: true },
     });
+    if (consumedOtp.count === 0) {
+      throw new BadRequestException('Mã OTP không còn hiệu lực. Vui lòng yêu cầu mã mới.');
+    }
 
     const isCandidateSigning = isCandidate;
     const isEmployerSigning = isRecruiter;
@@ -1328,8 +1311,8 @@ export class ContractsService {
                 title: true,
                 recruiter: {
                   select: {
-                    user: { select: { fullName: true, email: true } },
-                    company: { select: { name: true, logoUrl: true, address: true } },
+                    user: { select: { fullName: true } },
+                    company: { select: { name: true } },
                   },
                 },
               },
@@ -1337,8 +1320,6 @@ export class ContractsService {
             candidate: {
               select: {
                 fullName: true,
-                email: true,
-                phone: true,
               },
             },
           },
@@ -1376,7 +1357,6 @@ export class ContractsService {
         isSigned: Boolean(contract.employerSignedAt),
         otpVerified: Boolean(contract.employerOtpVerifiedAt),
       },
-      auditCertificate: contract.auditCertificate,
       legalComplianceText: 'Hợp đồng được giao kết điện tử và chứng thực toàn vẹn căn cứ theo Điều 14 Bộ luật Lao động 2019 và Điều 22, 23 Luật Giao dịch điện tử 2023.',
       verifiedAt: new Date().toISOString(),
     };

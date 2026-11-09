@@ -58,10 +58,6 @@ export function DigitalSignatureModal({
   const [countdown, setCountdown] = useState(0);
   const [demoOtp, setDemoOtp] = useState<string | null>(null);
 
-  // Custom email override state
-  const [customEmail, setCustomEmail] = useState('');
-  const [showEmailInput, setShowEmailInput] = useState(false);
-
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (countdown > 0) {
@@ -79,8 +75,6 @@ export function DigitalSignatureModal({
       setAcceptedContractTerms(false);
       setAcceptedPlatformTerms(false);
       setViewingPolicyCode(null);
-      setCustomEmail('');
-      setShowEmailInput(false);
       setTimeout(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -102,7 +96,7 @@ export function DigitalSignatureModal({
     if (countdown > 0) return;
     setIsSendingOtp(true);
     try {
-      const res = await requestContractOtp(token, contractId, customEmail.trim() || undefined);
+      const res = await requestContractOtp(token, contractId);
       setOtpSent(true);
       setDestinationEmail(res.destinationEmail);
       setCountdown(60);
@@ -252,15 +246,6 @@ export function DigitalSignatureModal({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {!otpSent && (
-                <button
-                  type="button"
-                  onClick={() => setShowEmailInput(!showEmailInput)}
-                  className="text-3xs text-slate-500 hover:text-[#2563EB] underline cursor-pointer"
-                >
-                  {showEmailInput ? 'Mặc định' : 'Đổi Gmail nhận OTP'}
-                </button>
-              )}
               <button
                 type="button"
                 onClick={handleRequestOtp}
@@ -276,19 +261,6 @@ export function DigitalSignatureModal({
               </button>
             </div>
           </div>
-
-          {showEmailInput && !otpSent && (
-            <div className="mt-2.5 pt-2.5 border-t border-blue-200/60 flex items-center gap-2">
-              <span className="text-2xs font-semibold text-slate-600 shrink-0">Nhận mã tại:</span>
-              <input
-                type="email"
-                value={customEmail}
-                onChange={(e) => setCustomEmail(e.target.value)}
-                placeholder="Nhập email nếu muốn nhận OTP tại hộp thư khác (VD: cerkvena291@gmail.com)"
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-[#2563EB]"
-              />
-            </div>
-          )}
 
           {/* OTP input & demo helper */}
           {otpSent && (

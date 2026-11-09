@@ -311,7 +311,6 @@ export interface PublicContractVerification {
     isSigned: boolean;
     otpVerified: boolean;
   };
-  auditCertificate?: any;
   legalComplianceText?: string;
   verifiedAt?: string;
 }
@@ -319,7 +318,6 @@ export interface PublicContractVerification {
 export async function requestContractOtp(
   token: string,
   contractId: string,
-  email?: string,
 ): Promise<ContractOtpResponse> {
   const res = await fetch(`${API_BASE}/contracts/${contractId}/request-otp`, {
     method: 'POST',
@@ -327,7 +325,6 @@ export async function requestContractOtp(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ email }),
   });
   return handleResponse<ContractOtpResponse>(res);
 }

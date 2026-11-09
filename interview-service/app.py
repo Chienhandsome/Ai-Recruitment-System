@@ -22,7 +22,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
-load_dotenv()
+load_dotenv(Path(__file__).with_name(".env"))
 
 logging.basicConfig(
     level=logging.INFO,
@@ -329,12 +329,14 @@ if interview_web_origin:
     configured_origins.add(interview_web_origin)
 cors_origins = sorted(local_demo_origins | configured_origins)
 
-from online_interviews import OTP_PROVIDER, SPEECH_PROVIDER, monitor_heartbeats, speech_is_configured
+from online_interviews import OTP_PROVIDER, SPEECH_PROVIDER, monitor_heartbeats, speech_is_configured, store
 from online_interviews import router as online_interviews_router
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if not os.getenv("GEMINI_API_KEY", "").strip():
+        logger.warning("GEMINI_API_KEY is missing from Interview Service; using fallback questions")
     background_worker = asyncio.create_task(monitor_heartbeats())
     try:
         yield
@@ -367,6 +369,7 @@ def health() -> dict[str, str | bool]:
         "service": "interview-service",
         "status": "UP",
         "llm_mode": "gemini" if os.getenv("GEMINI_API_KEY", "").strip() else "fallback",
+        "storage_mode": "supabase" if store.using_supabase else "local",
         "otp_provider": OTP_PROVIDER,
         "speech_provider": SPEECH_PROVIDER,
         "speech_configured": speech_is_configured(),

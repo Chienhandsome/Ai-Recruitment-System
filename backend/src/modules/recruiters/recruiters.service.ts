@@ -262,6 +262,8 @@ export class RecruitersService {
       }),
       this.prisma.aiMatchingResult.findMany({
         where: { application: appWhere },
+        distinct: ['applicationId'],
+        orderBy: [{ applicationId: 'asc' }, { version: 'desc' }],
         select: { overallScore: true, matchedSkills: true },
       }),
       this.prisma.interview.findMany({
@@ -549,6 +551,24 @@ export class RecruitersService {
 
     const endOfToday = new Date(now);
     endOfToday.setHours(23, 59, 59, 999);
+    const rescheduleWhere = {
+      candidateResponse: 'RESCHEDULE_REQUESTED',
+      status: { in: ['SCHEDULED', 'RESCHEDULED'] },
+    } satisfies Prisma.InterviewWhereInput;
+    const activeInterviewWhere = {
+      status: { in: ['SCHEDULED', 'IN_PROGRESS', 'RESCHEDULED'] },
+      candidateResponse: { notIn: ['RESCHEDULE_REQUESTED', 'DECLINED'] },
+      NOT: {
+        round: { is: { status: { in: ['NO_SHOW', 'PASSED', 'FAILED', 'CANCELLED', 'EXPIRED', 'AWAITING_REVIEW'] } } },
+      },
+    } satisfies Prisma.InterviewWhereInput;
+    const pendingApplicationWhere = {
+      hrDecision: 'PENDING',
+      OR: [
+        { currentStage: { in: ['RECEIVED', 'SCREENING', 'SHORTLISTED', 'INTERVIEWED'] } },
+        { aiInterviewSessions: { some: { status: 'COMPLETED' } } },
+      ],
+    } satisfies Prisma.ApplicationWhereInput;
 
     // Fetch active jobs with their applications and interview status in optimized parallel query
     const [
@@ -564,7 +584,7 @@ export class RecruitersService {
     ] = await Promise.all([
       // 1. Open Jobs Count
       this.prisma.jobPosting.count({
-        where: { ...recruiterJobFilter, status: 'PUBLISHED' },
+        where: { ...jobWhere, status: 'PUBLISHED' },
       }),
 
       // 2. Total Applications Count
@@ -576,8 +596,7 @@ export class RecruitersService {
       this.prisma.application.count({
         where: {
           job: jobWhere,
-          currentStage: { in: ['RECEIVED', 'SCREENING', 'SHORTLISTED', 'INTERVIEWED'] },
-          hrDecision: 'PENDING',
+          ...pendingApplicationWhere,
         },
       }),
 
@@ -585,8 +604,7 @@ export class RecruitersService {
       this.prisma.interview.count({
         where: {
           application: { job: jobWhere },
-          candidateResponse: 'RESCHEDULE_REQUESTED',
-          status: 'SCHEDULED',
+          ...rescheduleWhere,
         },
       }),
 
@@ -594,8 +612,8 @@ export class RecruitersService {
       this.prisma.interview.count({
         where: {
           application: { job: jobWhere },
-          status: { in: ['SCHEDULED', 'RESCHEDULED'] },
-          scheduledAt: { gte: startOfToday },
+          ...activeInterviewWhere,
+          scheduledAt: { gte: now },
         },
       }),
 
@@ -603,7 +621,7 @@ export class RecruitersService {
       this.prisma.interview.findMany({
         where: {
           application: { job: jobWhere },
-          status: { in: ['SCHEDULED', 'RESCHEDULED'] },
+          ...activeInterviewWhere,
           scheduledAt: { gte: startOfToday, lte: endOfToday },
         },
         orderBy: { scheduledAt: 'asc' },
@@ -635,7 +653,7 @@ export class RecruitersService {
       this.prisma.interview.findMany({
         where: {
           application: { job: jobWhere },
-          status: { in: ['SCHEDULED', 'RESCHEDULED'] },
+          ...activeInterviewWhere,
           scheduledAt: { gt: endOfToday },
         },
         take: 10,
@@ -711,24 +729,8 @@ export class RecruitersService {
         where: {
           job: jobWhere,
           OR: [
-            {
-              aiInterviewSessions: {
-                some: { status: 'COMPLETED' },
-              },
-              hrDecision: 'PENDING',
-            },
-            {
-              interviews: {
-                some: {
-                  candidateResponse: 'RESCHEDULE_REQUESTED',
-                  status: 'SCHEDULED',
-                },
-              },
-            },
-            {
-              currentStage: { in: ['RECEIVED', 'SCREENING', 'SHORTLISTED'] },
-              hrDecision: 'PENDING',
-            },
+            pendingApplicationWhere,
+            { interviews: { some: rescheduleWhere } },
           ],
         },
         take: 10,
@@ -760,7 +762,8 @@ export class RecruitersService {
             select: { id: true, transcript: true, completedAt: true },
           },
           interviews: {
-            where: { candidateResponse: 'RESCHEDULE_REQUESTED', status: 'SCHEDULED' },
+            where: rescheduleWhere,
+            orderBy: { updatedAt: 'desc' },
             take: 1,
             select: { id: true, scheduledAt: true, candidateNotes: true },
           },
@@ -810,7 +813,7 @@ export class RecruitersService {
           app.interviews.forEach((it) => {
             if (
               it.candidateResponse === 'RESCHEDULE_REQUESTED' &&
-              it.status === 'SCHEDULED'
+              (it.status === 'SCHEDULED' || it.status === 'RESCHEDULED')
             ) {
               rescheduleCount++;
             }
@@ -880,17 +883,18 @@ export class RecruitersService {
       let actionType: 'AI_INTERVIEW_REVIEW' | 'RESCHEDULE_REQUEST' | 'NEW_APPLICATION' | 'PENDING_REVIEW' = 'PENDING_REVIEW';
       let actionLabel = 'Chờ HR duyệt';
 
-      if (completedAiSession) {
+      if (rescheduleInterview) {
+        actionType = 'RESCHEDULE_REQUEST';
+        actionLabel = 'Xin dời lịch';
+      } else if (completedAiSession) {
         actionType = 'AI_INTERVIEW_REVIEW';
         const turns = Array.isArray(completedAiSession.transcript) ? completedAiSession.transcript : [];
-        const questionCount = turns.length || 5;
-        actionLabel = `ĐÃ PHỎNG VẤN AI (${questionCount} CÂU)`;
-      } else if (rescheduleInterview) {
-        actionType = 'RESCHEDULE_REQUEST';
-        actionLabel = 'XIN ĐỔI LỊCH';
+        actionLabel = turns.length
+          ? `Bài AI chờ chấm (${turns.length} câu)`
+          : 'Bài AI chờ chấm';
       } else if (aiScore && aiScore >= 80) {
         actionType = 'NEW_APPLICATION';
-        actionLabel = `${aiScore}% AI MATCH`;
+        actionLabel = `Phù hợp ${aiScore}%`;
       } else if (app.currentStage === 'RECEIVED') {
         actionType = 'NEW_APPLICATION';
         actionLabel = 'HỒ SƠ MỚI';
@@ -912,6 +916,7 @@ export class RecruitersService {
         updatedAt: app.updatedAt,
         rescheduleNote: rescheduleInterview?.candidateNotes || null,
         rescheduleDate: rescheduleInterview?.scheduledAt || null,
+        rescheduleInterviewId: rescheduleInterview?.id ?? null,
       };
     });
 
@@ -922,7 +927,12 @@ export class RecruitersService {
         pendingActions: pendingApplicationsCount + rescheduleInterviewsCount,
         upcomingInterviews: upcomingInterviewsCount,
       },
-      todayInterviews: todayInterviewsRaw.map(formatInterviewItem),
+      todayInterviews: todayInterviewsRaw
+        .filter((interview) =>
+          interview.status === 'IN_PROGRESS' ||
+          interview.scheduledAt.getTime() + interview.durationMinutes * 60_000 > now.getTime(),
+        )
+        .map(formatInterviewItem),
       upcomingInterviews: upcomingInterviewsRaw.map(formatInterviewItem),
       actionQueue,
       pendingCandidateActions,

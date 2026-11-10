@@ -7,49 +7,55 @@ import {
   Video,
   MapPin,
   Search,
-  Filter,
   CheckCircle2,
   AlertTriangle,
   Award,
-  ChevronRight,
-  ExternalLink,
   RotateCw,
-  Plus,
-  User,
   Briefcase,
-  Mail,
-  Phone,
-  Sparkles,
   Loader2,
   CalendarCheck,
-  AlertCircle,
+  MoreHorizontal,
 } from 'lucide-react';
-import { format, isToday, isFuture, isPast, parseISO } from 'date-fns';
+import { format, isSameDay, parseISO } from 'date-fns';
+import { vi } from 'date-fns/locale/vi';
 import { toast } from 'sonner';
 import {
   type InterviewData,
-  type InterviewStatus,
-  type InterviewType,
   getInterviews,
+  getInterviewDetail,
   updateInterview,
   interviewTypeLabels,
   interviewStatusLabels,
-  candidateResponseLabels,
 } from '@/lib/interview-api';
 import { getRecruiterJobs, type JobPostingData } from '@/lib/recruiter-api';
 import { ScheduleInterviewModal } from './ScheduleInterviewModal';
 import { InterviewFeedbackModal } from './InterviewFeedbackModal';
+import { recruiterInterviewState } from './recruiter-interview-state';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+
+const primaryActionClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50';
+const secondaryActionClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50';
+const roundStatusLabels: Partial<Record<NonNullable<InterviewData['round']>['status'], string>> = {
+  NO_SHOW: 'Vắng mặt',
+  EXPIRED: 'Đã hết hạn',
+  PASSED: 'Đã qua vòng',
+  FAILED: 'Chưa qua vòng',
+  CANCELLED: 'Đã hủy',
+};
 
 interface RecruiterInterviewsWorkspaceProps {
   token: string;
+  interviewId?: string | null;
+  onShowAll?: () => void;
 }
 
-type FilterTab = 'ALL' | 'TODAY' | 'UPCOMING' | 'RESCHEDULE_REQUESTED' | 'NO_SHOW' | 'COMPLETED' | 'CANCELLED';
+type FilterTab = 'ALL' | 'TODAY' | 'UPCOMING' | 'RESCHEDULE_REQUESTED' | 'NEEDS_RESULT' | 'NO_SHOW' | 'COMPLETED' | 'CANCELLED';
 
-export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorkspaceProps) {
+export function RecruiterInterviewsWorkspace({ token, interviewId, onShowAll }: RecruiterInterviewsWorkspaceProps) {
   const [interviews, setInterviews] = useState<InterviewData[]>([]);
   const [jobsList, setJobsList] = useState<JobPostingData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedJobId, setSelectedJobId] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('ALL');
@@ -62,6 +68,40 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
   const [interviewToCancel, setInterviewToCancel] = useState<InterviewData | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [acceptingSlotId, setAcceptingSlotId] = useState<string | null>(null);
+  const [expandedInterviewId, setExpandedInterviewId] = useState(interviewId ?? null);
+  const [meetingLinkInterviewId, setMeetingLinkInterviewId] = useState<string | null>(null);
+  const [savingMeetingLink, setSavingMeetingLink] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const editSchedule = (item: InterviewData) => {
+    setSelectedInterviewForEdit(item);
+    setIsScheduleModalOpen(true);
+  };
+
+  const saveMeetingLink = async (event: React.FormEvent<HTMLFormElement>, item: InterviewData) => {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get('meetingLink') ?? '').trim();
+    if (!/^https?:\/\//i.test(value)) {
+      toast.error('Liên kết phòng họp phải bắt đầu bằng https:// hoặc http://.');
+      return;
+    }
+    setSavingMeetingLink(true);
+    try {
+      await updateInterview(token, item.id, { locationOrLink: value });
+      toast.success('Đã cập nhật liên kết phòng họp.');
+      setMeetingLinkInterviewId(null);
+      await fetchInterviewsData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể cập nhật liên kết phòng họp.');
+    } finally {
+      setSavingMeetingLink(false);
+    }
+  };
 
   const handleConfirmCancel = async () => {
     if (!interviewToCancel) return;
@@ -83,26 +123,32 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
   const fetchInterviewsData = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setLoadError(false);
     try {
-      const [interviewsRes, jobsRes] = await Promise.all([
-        getInterviews(token, { limit: 100 }),
-        jobsList.length === 0 ? getRecruiterJobs(token, { limit: 50 }) : Promise.resolve({ data: jobsList }),
-      ]);
-      setInterviews(interviewsRes.data || []);
-      if (jobsRes?.data && jobsList.length === 0) {
-        setJobsList(jobsRes.data);
-      }
+      const data = interviewId
+        ? [await getInterviewDetail(token, interviewId)]
+        : (await getInterviews(token, { limit: 100 })).data;
+      setInterviews(data);
     } catch (err) {
       console.error('Failed to load recruiter interviews:', err);
-      toast.error('Không thể tải danh sách phỏng vấn');
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  }, [token, jobsList.length]);
+  }, [token, interviewId]);
 
   useEffect(() => {
     fetchInterviewsData();
   }, [fetchInterviewsData]);
+
+  useEffect(() => {
+    if (!token || interviewId) return;
+    let active = true;
+    getRecruiterJobs(token, { limit: 50 })
+      .then(({ data }) => { if (active) setJobsList(data); })
+      .catch((error: unknown) => console.error('Không thể tải bộ lọc tin tuyển dụng', error));
+    return () => { active = false; };
+  }, [token, interviewId]);
 
   // Handle 1-click acceptance of candidate proposed slot
   const handleAcceptProposedSlot = async (interview: InterviewData, slotIso: string) => {
@@ -133,28 +179,32 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
     let upcomingCount = 0;
     let rescheduleRequestedCount = 0;
     let noShowCount = 0;
+    let needsResultCount = 0;
     let completedCount = 0;
 
     interviews.forEach((item) => {
       const date = parseISO(item.scheduledAt);
-      if (item.round?.status === 'NO_SHOW') {
+      const state = recruiterInterviewState(item, now);
+      if (state.noShow) {
         noShowCount++;
       }
-      if (item.status === 'COMPLETED') {
+      if (state.needsResult) {
+        needsResultCount++;
+      } else if (item.status === 'COMPLETED') {
         completedCount++;
-      } else if (item.candidateResponse === 'RESCHEDULE_REQUESTED') {
+      } else if (state.reschedule) {
         rescheduleRequestedCount++;
       }
 
-      if (isToday(date) && item.status !== 'CANCELLED') {
+      if (state.active && isSameDay(date, now)) {
         todayCount++;
-      } else if (isFuture(date) && item.status !== 'CANCELLED' && item.status !== 'COMPLETED') {
+      } else if (state.active && date.getTime() > now) {
         upcomingCount++;
       }
     });
 
-    return { todayCount, upcomingCount, rescheduleRequestedCount, noShowCount, completedCount };
-  }, [interviews]);
+    return { todayCount, upcomingCount, rescheduleRequestedCount, noShowCount, completedCount, needsResultCount };
+  }, [interviews, now]);
 
   // Filtered & sorted interviews
   const filteredInterviews = useMemo(() => {
@@ -172,16 +222,19 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
 
         // Tab filter
         const date = parseISO(item.scheduledAt);
+        const state = recruiterInterviewState(item, now);
         if (activeFilterTab === 'TODAY') {
-          if (!isToday(date) || item.status === 'CANCELLED') return false;
+          if (!state.active || !isSameDay(date, now)) return false;
         } else if (activeFilterTab === 'UPCOMING') {
-          if (!isFuture(date) || item.status === 'CANCELLED' || item.status === 'COMPLETED') return false;
+          if (!state.active || isSameDay(date, now) || date.getTime() <= now) return false;
         } else if (activeFilterTab === 'RESCHEDULE_REQUESTED') {
-          if (item.candidateResponse !== 'RESCHEDULE_REQUESTED') return false;
+          if (!state.reschedule) return false;
+        } else if (activeFilterTab === 'NEEDS_RESULT') {
+          if (!state.needsResult) return false;
         } else if (activeFilterTab === 'NO_SHOW') {
           if (item.round?.status !== 'NO_SHOW') return false;
         } else if (activeFilterTab === 'COMPLETED') {
-          if (item.status !== 'COMPLETED') return false;
+          if (item.status !== 'COMPLETED' || state.needsResult) return false;
         } else if (activeFilterTab === 'CANCELLED') {
           if (item.status !== 'CANCELLED') return false;
         }
@@ -214,7 +267,7 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
         const dateB = new Date(b.scheduledAt).getTime();
         return dateA - dateB;
       });
-  }, [interviews, selectedJobId, selectedType, activeFilterTab, searchQuery]);
+  }, [interviews, selectedJobId, selectedType, activeFilterTab, searchQuery, now]);
 
   return (
     <div className="space-y-6">
@@ -250,7 +303,9 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
         </div>
       </div>
 
-      {/* 2. Stats Bento Cards */}
+      {!interviewId && (
+        <>
+      {/* 2. Overview */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Today */}
         <div
@@ -414,12 +469,22 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
                 : 'text-amber-800 bg-amber-50/80 hover:bg-amber-100'
             }`}
           >
-            <span>Vắng mặt (No-Show)</span>
+            <span>Vắng mặt</span>
             {stats.noShowCount > 0 && (
               <span className="px-1.5 py-0.2 bg-amber-700 text-white rounded-full text-[10px]">
                 {stats.noShowCount}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeFilterTab === 'NEEDS_RESULT'}
+            onClick={() => setActiveFilterTab('NEEDS_RESULT')}
+            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold ${
+              activeFilterTab === 'NEEDS_RESULT' ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            Chờ kết quả ({stats.needsResultCount})
           </button>
           <button
             type="button"
@@ -495,20 +560,52 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
         </div>
       </div>
 
+        </>
+      )}
+
       {/* 4. Interviews List View */}
+      {interviewId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-slate-700">
+          <span>Đang xem một buổi phỏng vấn</span>
+          <button type="button" onClick={onShowAll} className="font-semibold text-blue-700 hover:underline">
+            Xem tất cả lịch
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="py-20 text-center flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200 shadow-sm space-y-3">
           <Loader2 className="w-8 h-8 text-[#2563EB] animate-spin" />
           <p className="text-xs font-bold text-slate-500">Đang tải lịch phỏng vấn...</p>
         </div>
+      ) : loadError ? (
+        <div role="status" className="space-y-2 rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-700">
+          <p>{interviewId ? 'Không thể tải buổi phỏng vấn này.' : 'Không thể tải danh sách phỏng vấn.'}</p>
+          <button type="button" onClick={fetchInterviewsData} className="font-semibold text-blue-700 hover:underline">Thử lại</button>
+        </div>
       ) : filteredInterviews.length > 0 ? (
         <div className="space-y-4">
           {filteredInterviews.map((item) => {
             const date = parseISO(item.scheduledAt);
-            const isSessionToday = isToday(date);
+            const isSessionToday = isSameDay(date, now);
             const cand = item.application?.candidate;
             const job = item.application?.job;
-            const isRescheduleRequested = item.candidateResponse === 'RESCHEDULE_REQUESTED';
+            const state = recruiterInterviewState(item, now);
+            const isRescheduleRequested = state.reschedule;
+            const expanded = expandedInterviewId === item.id;
+            const editingMeetingLink = state.needsMeetingLink && meetingLinkInterviewId === item.id;
+            const roundLabel = item.round && roundStatusLabels[item.round.status];
+            let statusLabel = roundLabel || interviewStatusLabels[item.status];
+            if (state.reschedule) statusLabel = 'Chờ HR xử lý đề xuất dời lịch';
+            if (state.needsResult) {
+              statusLabel = state.awaitingReview ? 'Chờ HR hoàn tất đánh giá' : 'Đã qua giờ hẹn · Chưa ghi nhận kết quả';
+            }
+            const responseLabel = item.candidateResponse === 'ACCEPTED'
+              ? 'Ứng viên đã xác nhận'
+              : item.candidateResponse === 'DECLINED'
+                ? 'Ứng viên đã từ chối'
+                : 'Chờ ứng viên xác nhận';
+            const toggleDetails = () => setExpandedInterviewId(expanded ? null : item.id);
 
             return (
               <div
@@ -516,196 +613,118 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
                 className={`p-5 rounded-2xl border transition-all space-y-4 shadow-sm ${
                   isRescheduleRequested
                     ? 'bg-orange-50/30 border-orange-300 ring-1 ring-orange-300'
-                    : isSessionToday
+                    : isSessionToday && state.active
                     ? 'bg-gradient-to-r from-blue-50/50 to-white border-[#2563EB] ring-1 ring-blue-200'
                     : 'bg-white border-slate-200 hover:border-blue-300'
                 }`}
               >
-                {/* Top Row: Time Badge + Job Title + Status Badges */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {/* Today Badge */}
-                    {isSessionToday && (
-                      <span className="px-2.5 py-0.5 text-xs font-black bg-[#2563EB] text-white rounded-full flex items-center gap-1 shadow-2xs animate-pulse">
-                        <Sparkles className="w-3.5 h-3.5" /> HÔM NAY
-                      </span>
-                    )}
-
-                    {/* Time */}
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#1F2937]">
-                      <Clock className="w-4 h-4 text-[#2563EB]" />
-                      <span>{format(date, 'HH:mm - EEEE, dd/MM/yyyy')}</span>
-                      <span className="text-slate-400 font-normal">({item.durationMinutes} phút)</span>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
+                      <Clock aria-hidden="true" className="size-4 text-blue-600" />
+                      <time dateTime={item.scheduledAt}>{format(date, 'HH:mm · EEEE, dd/MM/yyyy', { locale: vi })}</time>
+                      <span className="font-normal text-slate-600">{item.durationMinutes} phút</span>
+                      {isSessionToday && state.active && <span className="text-blue-700">Hôm nay</span>}
                     </div>
-
-                    {/* Type Badge */}
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200">
-                      {interviewTypeLabels[item.type] || item.type}
-                    </span>
-
-                    {/* Status Badge */}
-                    <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg border ${
-                        item.round?.status === 'NO_SHOW'
-                          ? 'bg-amber-100 text-amber-900 border-amber-300 font-extrabold'
-                          : item.status === 'COMPLETED'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : item.status === 'CANCELLED'
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}
-                    >
-                      {item.round?.status === 'NO_SHOW'
-                        ? 'VẮNG MẶT (NO-SHOW)'
-                        : interviewStatusLabels[item.status] || item.status}
-                    </span>
+                    <h3 className="mt-2 break-words text-sm font-bold text-slate-950">{cand?.fullName || 'Ứng viên'}</h3>
+                    <p className="mt-0.5 break-words text-sm text-slate-700">{job?.title || item.title}</p>
                   </div>
-
-                  {/* Candidate Response Status */}
-                  <div className="flex items-center gap-2">
-                    {item.candidateResponse && (
-                      <span
-                        className={`text-xs font-extrabold px-3 py-1 rounded-full border flex items-center gap-1.5 ${
-                          item.candidateResponse === 'ACCEPTED'
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                            : item.candidateResponse === 'RESCHEDULE_REQUESTED'
-                            ? 'bg-orange-100 text-orange-900 border-orange-300 animate-pulse'
-                            : item.candidateResponse === 'DECLINED'
-                            ? 'bg-slate-100 text-slate-700 border-slate-300'
-                            : 'bg-amber-100 text-amber-800 border-amber-300'
-                        }`}
-                      >
-                        {item.candidateResponse === 'ACCEPTED' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />}
-                        {item.candidateResponse === 'RESCHEDULE_REQUESTED' && <AlertTriangle className="w-3.5 h-3.5 text-orange-700" />}
-                        {candidateResponseLabels[item.candidateResponse] || item.candidateResponse}
-                      </span>
+                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                    <span className={'rounded-full border px-2.5 py-1 text-xs font-semibold ' + (
+                      state.reschedule || state.needsResult || state.noShow
+                        ? 'border-amber-200 bg-amber-50 text-amber-900'
+                        : 'border-slate-200 bg-slate-50 text-slate-700'
+                    )}>{statusLabel}</span>
+                    {(state.active || item.candidateResponse === 'DECLINED') && (
+                      <span className="text-xs font-medium text-slate-600">{responseLabel}</span>
                     )}
                   </div>
                 </div>
 
-                {/* Middle Row: Candidate Details & Job Info */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-                  {/* Candidate Profile (6 cols) */}
-                  <div className="lg:col-span-6 flex items-center gap-3.5 min-w-0">
-                    <div className="w-12 h-12 rounded-full bg-[#2563EB] text-white font-bold text-base flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-                      {cand?.avatarUrl ? (
-                        <img src={cand.avatarUrl} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        cand?.fullName?.charAt(0) || 'U'
-                      )}
-                    </div>
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-extrabold text-sm text-[#1F2937] truncate">
-                          {cand?.fullName || 'Ứng viên'}
-                        </h4>
-                        <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                          {item.title}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#2563EB] font-bold truncate">
-                        Vị trí ứng tuyển: {job?.title || 'Công việc'}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 pt-0.5">
-                        <span className="flex items-center gap-1">
-                          <Mail className="w-3.5 h-3.5 text-slate-400" /> {cand?.email}
-                        </span>
-                        {cand?.phone && (
-                          <span className="flex items-center gap-1">
-                            <Phone className="w-3.5 h-3.5 text-slate-400" /> {cand?.phone}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                    <span>{interviewTypeLabels[item.type]}</span>
+                    {state.needsMeetingLink ? (
+                      <span className="font-semibold text-amber-800">Thiếu liên kết phòng họp</span>
+                    ) : item.locationOrLink && !state.meetingUrl ? (
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+                        <span className="break-all">{item.locationOrLink}</span>
+                      </span>
+                    ) : null}
+                    {item.score != null && <span className="font-semibold text-emerald-800">Điểm {Number(item.score)}/100</span>}
                   </div>
-
-                  {/* Location or Room Link (3 cols) */}
-                  <div className="lg:col-span-3 text-xs text-slate-600 space-y-1">
-                    <span className="font-bold text-slate-400 uppercase text-[10px] block">
-                      Địa điểm / Phòng họp
-                    </span>
-                    {item.locationOrLink ? (
-                      item.locationOrLink.startsWith('http') ? (
-                        <a
-                          href={item.locationOrLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-[#2563EB] font-bold hover:underline truncate max-w-full"
-                        >
-                          <Video className="w-4 h-4 text-[#2563EB] shrink-0" />
-                          <span className="truncate">{item.locationOrLink}</span>
-                        </a>
-                      ) : (
-                        <div className="flex items-center gap-1.5 text-slate-700 font-semibold truncate">
-                          <MapPin className="w-4 h-4 text-[#2563EB] shrink-0" />
-                          <span className="truncate">{item.locationOrLink}</span>
-                        </div>
-                      )
+                  <div className="flex flex-wrap items-center gap-2">
+                    {state.needsMeetingLink ? (
+                      <button type="button" className={primaryActionClass} aria-expanded={editingMeetingLink}
+                        onClick={() => setMeetingLinkInterviewId(editingMeetingLink ? null : item.id)}>
+                        {editingMeetingLink ? 'Đóng ô nhập link' : 'Thêm link họp'}
+                      </button>
+                    ) : state.needsResult ? (
+                      <button type="button" className={primaryActionClass} onClick={() => setSelectedInterviewForFeedback(item)}>
+                        <Award aria-hidden="true" className="size-3.5" />
+                        {state.awaitingReview ? 'Hoàn tất đánh giá' : 'Ghi nhận kết quả'}
+                      </button>
+                    ) : state.canJoin ? (
+                      <a href={state.meetingUrl} target="_blank" rel="noreferrer" className={primaryActionClass}>
+                        <Video aria-hidden="true" className="size-3.5" /> Vào phòng họp
+                      </a>
                     ) : (
-                      <span className="text-slate-400 italic">Chưa cung cấp link hoặc địa điểm</span>
+                      <button type="button" aria-expanded={expanded} onClick={toggleDetails}
+                        className={state.reschedule ? primaryActionClass : secondaryActionClass}>
+                        {expanded ? 'Thu gọn' : state.reschedule ? 'Xem đề xuất' : state.active ? 'Xem lịch hẹn' : 'Xem chi tiết'}
+                      </button>
                     )}
-                  </div>
-
-                  {/* Action Buttons & Score (3 cols) */}
-                  <div className="lg:col-span-3 flex flex-wrap lg:flex-col items-end justify-center gap-2">
-                    {item.locationOrLink?.startsWith('http') &&
-                      (item.status === 'SCHEDULED' || item.status === 'IN_PROGRESS' || item.status === 'RESCHEDULED') && (
-                        <a
-                          href={item.locationOrLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold shadow-xs transition-all w-full sm:w-auto justify-center"
-                        >
-                          <Video className="w-3.5 h-3.5" /> Vào phòng họp Online
-                        </a>
+                    {!state.closed && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button type="button" className={secondaryActionClass} aria-label={'Thao tác cho ' + item.title}>
+                            <MoreHorizontal aria-hidden="true" className="size-4" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {(state.needsMeetingLink || state.needsResult || state.canJoin) && (
+                            <DropdownMenuItem onSelect={toggleDetails}>{expanded ? 'Thu gọn chi tiết' : 'Xem chi tiết'}</DropdownMenuItem>
+                          )}
+                          {(state.active || state.reschedule || state.noShow) && (
+                            <>
+                              <DropdownMenuItem onSelect={() => editSchedule(item)}>Đổi lịch</DropdownMenuItem>
+                              <DropdownMenuItem className="text-rose-700" onSelect={() => setInterviewToCancel(item)}>Hủy lịch</DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
-
-                    <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-                      {item.status !== 'CANCELLED' && item.status !== 'COMPLETED' && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedInterviewForEdit(item);
-                              setIsScheduleModalOpen(true);
-                            }}
-                            className="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-xs font-bold text-slate-700 transition-all"
-                          >
-                            Đổi lịch
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setInterviewToCancel(item)}
-                            className="px-3 py-1.5 rounded-xl border border-rose-200 hover:border-rose-300 hover:bg-rose-50 text-xs font-bold text-rose-700 transition-all"
-                          >
-                            Hủy lịch
-                          </button>
-                        </>
-                      )}
-
-                      {item.score !== undefined && item.score !== null ? (
-                        <div className="bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-right">
-                          <span className="text-[10px] font-bold text-emerald-700 block uppercase">Điểm đánh giá</span>
-                          <span className="text-sm font-black text-emerald-800">{Number(item.score)}/100</span>
-                        </div>
-                      ) : (
-                        item.status !== 'CANCELLED' && (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedInterviewForFeedback(item)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all"
-                          >
-                            <Award className="w-3.5 h-3.5" /> Chấm điểm
-                          </button>
-                        )
-                      )}
-                    </div>
                   </div>
                 </div>
+
+                {editingMeetingLink && (
+                  <form className="flex flex-wrap items-end gap-2 rounded-xl bg-slate-50 p-3" onSubmit={(event) => void saveMeetingLink(event, item)}>
+                    <label className="min-w-0 flex-1 text-xs font-semibold text-slate-700">
+                      Liên kết phòng họp
+                      <input type="url" name="meetingLink" required placeholder="https://meet.google.com/…"
+                        className="mt-1 block h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal" />
+                    </label>
+                    <button type="submit" className={primaryActionClass} disabled={savingMeetingLink}>
+                      {savingMeetingLink ? 'Đang lưu…' : 'Lưu link'}
+                    </button>
+                  </form>
+                )}
+
+                {expanded && (
+                  <div className="space-y-1 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs text-slate-700">
+                    <p className="font-semibold">{item.title}</p>
+                    {cand?.email && <p>{cand.email}</p>}
+                    {cand?.phone && <p>{cand.phone}</p>}
+                    {state.meetingUrl && state.active && (
+                      <a href={state.meetingUrl} target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">Mở liên kết phòng họp</a>
+                    )}
+                    {item.interviewerNotes && <p><strong>Nhận xét của HR</strong> · {item.interviewerNotes}</p>}
+                  </div>
+                )}
 
                 {/* Reschedule Requested Alert Box */}
-                {isRescheduleRequested && (
+                {isRescheduleRequested && expanded && (
                   <div className="rounded-xl bg-orange-50 p-4 border border-orange-200 text-xs text-orange-950 space-y-3">
                     <div className="font-bold flex items-center justify-between text-orange-900">
                       <span className="flex items-center gap-2 text-sm">
@@ -744,11 +763,11 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
                               >
                                 <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
                                   <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
-                                  {format(new Date(slotIso), 'HH:mm - EEEE, dd/MM/yyyy')}
+                                  {format(new Date(slotIso), 'HH:mm · EEEE, dd/MM/yyyy', { locale: vi })}
                                 </span>
                                 <button
                                   type="button"
-                                  disabled={acceptingSlotId !== null}
+                                  disabled={acceptingSlotId !== null || Date.parse(slotIso) <= now}
                                   onClick={() => handleAcceptProposedSlot(item, slotIso)}
                                   className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold shadow-2xs active:scale-95 transition disabled:opacity-50"
                                 >
@@ -769,7 +788,7 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
                 )}
 
                 {/* No-Show Notice */}
-                {item.round?.status === 'NO_SHOW' && !isRescheduleRequested && (
+                {state.noShow && !state.closed && !isRescheduleRequested && expanded && (
                   <div className="rounded-xl bg-amber-50 p-3.5 border border-amber-200 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
@@ -790,13 +809,6 @@ export function RecruiterInterviewsWorkspace({ token }: RecruiterInterviewsWorks
                   </div>
                 )}
 
-                {/* Interviewer Notes if any */}
-                {item.interviewerNotes && (
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700">
-                    <span className="font-bold text-slate-500 block uppercase text-[10px] mb-0.5">Nhận xét của HR:</span>
-                    <p className="italic">{item.interviewerNotes}</p>
-                  </div>
-                )}
               </div>
             );
           })}

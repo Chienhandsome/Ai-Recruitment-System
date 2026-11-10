@@ -1,20 +1,30 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Plus, Search, Filter, Eye, Pencil, ChevronLeft, ChevronRight, TrendingUp, Calendar, Clock, AlertTriangle, Users } from 'lucide-react';
+import { Plus, Search, Eye, Pencil, ChevronLeft, ChevronRight, TrendingUp, Calendar, Clock, AlertTriangle, Users, MoreHorizontal } from 'lucide-react';
 import type { JobsResponse, JobPostingData } from '@/lib/recruiter-api';
 import { updateRecruiterJob, getRecruiterJobs } from '@/lib/recruiter-api';
 import { CreateJobWizard } from './CreateJobWizard';
 import { JobDetailView } from './JobDetailView';
 import { AdjustJobQuotaModal } from './jobs/AdjustJobQuotaModal';
 import { ExtendJobDeadlineModal } from './jobs/ExtendJobDeadlineModal';
-import { format, isPast, isToday, differenceInDays } from 'date-fns';
+import { format } from 'date-fns';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { workingModelLabels } from '@/lib/job-display';
+
+const closeReasonLabels: Record<string, string> = {
+  QUOTA_REACHED: 'Đủ chỉ tiêu',
+  EXPIRED: 'Hết hạn',
+  MANUAL_HR: 'Đóng thủ công',
+  APPLICANT_CAP_REACHED: 'Đạt giới hạn ứng viên của gói Free',
+};
 
 interface JobsWorkspaceProps {
   initialData: JobsResponse | null;
   token: string;
   selectedJobId?: string | null;
   initialJobTab?: "info" | "candidates";
+  initialStatus?: 'ALL' | 'CLOSED';
   selectedApplicationId?: string | null;
   onClearSelectedJob?: () => void;
 }
@@ -24,6 +34,7 @@ export function JobsWorkspace({
   token,
   selectedJobId: externalJobId,
   initialJobTab = "info",
+  initialStatus = 'ALL',
   selectedApplicationId,
   onClearSelectedJob,
 }: JobsWorkspaceProps) {
@@ -31,7 +42,7 @@ export function JobsWorkspace({
   const [loading, setLoading] = useState(!initialData);
   const [search, setSearch] = useState('');
   const [isWizardOpen, setIsWizardOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('ALL');
+  const [activeTab, setActiveTab] = useState<string>(initialStatus);
   const [page, setPage] = useState(initialData?.meta.page ?? 1);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(externalJobId || null);
   const [jobDetailTab, setJobDetailTab] = useState<"info" | "candidates">(initialJobTab);
@@ -162,7 +173,7 @@ export function JobsWorkspace({
       {/* Header Toolbar */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-6 border-b border-slate-200 gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-[#1F2937]">Quản lý Bài đăng</h2>
+          <h2 className="text-2xl font-bold text-[#1F2937]">Quản lý bài đăng</h2>
           <p className="text-sm text-slate-500 mt-1">
             Tạo mới và theo dõi các chiến dịch tuyển dụng của bạn.
           </p>
@@ -172,7 +183,7 @@ export function JobsWorkspace({
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-bold rounded-xl transition-all shadow-md shadow-blue-600/20 active:scale-95"
         >
           <Plus className="w-4 h-4" />
-          Tạo bài tuyển dụng mới
+          Tạo tin tuyển dụng
         </button>
       </div>
 
@@ -182,6 +193,7 @@ export function JobsWorkspace({
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              aria-pressed={activeTab === tab.id}
               onClick={() => {
                 setActiveTab(tab.id);
                 setPage(1);
@@ -203,19 +215,17 @@ export function JobsWorkspace({
               <Search className="h-4 w-4 text-[#3B82F6]" />
             </div>
             <input
-              type="text"
+              type="search"
+              aria-label="Tìm theo vị trí hoặc mã tin"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm kiếm bài đăng, mã Job..."
+              placeholder="Tìm vị trí, mã tin…"
               className="block w-full pl-9 pr-3 py-2 border border-blue-200 rounded-xl text-xs bg-[#EFF6FF] text-[#1F2937] placeholder-blue-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB] transition-all"
             />
           </div>
-          <button className="inline-flex items-center justify-center p-2 border border-blue-200 rounded-xl text-[#2563EB] bg-[#EFF6FF] hover:bg-blue-100 transition-colors">
-            <Filter className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
@@ -226,7 +236,7 @@ export function JobsWorkspace({
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
           </div>
         ) : data?.data && data.data.length > 0 ? (
-          <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm">
             <table className="min-w-full divide-y divide-slate-200">
               <thead className="bg-[#EFF6FF] border-b border-blue-100">
                 <tr>
@@ -234,7 +244,7 @@ export function JobsWorkspace({
                     scope="col"
                     className="px-5 py-3 text-left text-xs font-bold text-[#1F2937] uppercase tracking-wider"
                   >
-                    Vị trí / Mã Job
+                    Vị trí / Mã tin
                   </th>
                   <th
                     scope="col"
@@ -280,38 +290,38 @@ export function JobsWorkspace({
                   const target = job.targetHires ?? 1;
                   const isQuotaReached = hired >= target;
                   const expiry = job.expiryDate ? new Date(job.expiryDate) : null;
-                  const isExpired = expiry ? isPast(expiry) && !isToday(expiry) : false;
-                  const daysLeft = expiry ? differenceInDays(expiry, new Date()) : null;
+                  const closeReason = job.closeReason && closeReasonLabels[job.closeReason];
+                  const openJob = (tab: 'info' | 'candidates') => {
+                    setJobDetailTab(tab);
+                    setSelectedJobId(job.id);
+                  };
 
                   return (
                     <tr
                       key={job.id}
-                      onClick={() => setSelectedJobId(job.id)}
+                      onClick={() => openJob('info')}
                       className="hover:bg-slate-50 transition-colors group cursor-pointer"
                     >
                       <td className="px-5 py-4 whitespace-nowrap">
                         <div className="flex flex-col">
-                          <span className="text-sm font-bold text-[#1F2937] group-hover:text-[#2563EB] transition-colors">
+                          <button type="button" onClick={(event) => {
+                            event.stopPropagation();
+                            openJob('info');
+                          }} className="w-fit text-left text-sm font-bold text-slate-900 hover:text-blue-700 hover:underline focus-visible:underline">
                             {job.title}
-                          </span>
+                          </button>
                           <div className="flex items-center gap-2 mt-1">
                             <span className="text-xs text-[#2563EB] bg-[#EFF6FF] px-2 py-0.5 rounded font-mono font-bold border border-blue-200">
                               {job.jobCode}
                             </span>
                             {job.workingModel && (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                                {job.workingModel === 'ON_SITE'
-                                  ? 'On-site'
-                                  : job.workingModel === 'HYBRID'
-                                    ? 'Hybrid'
-                                    : job.workingModel === 'REMOTE'
-                                      ? 'Remote'
-                                      : 'Shift'}
+                                {workingModelLabels[job.workingModel as keyof typeof workingModelLabels] ?? job.workingModel}
                               </span>
                             )}
                             {job.requiresProofOfWork && (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-[#2563EB] border border-blue-200">
-                                Req Proof
+                                Yêu cầu minh chứng năng lực
                               </span>
                             )}
                           </div>
@@ -324,7 +334,7 @@ export function JobsWorkspace({
                       </td>
                       {/* Headcount column */}
                       <td className="px-4 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center gap-2">
+                        <div>
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold border ${
                               isQuotaReached
@@ -335,50 +345,24 @@ export function JobsWorkspace({
                             <Users className="w-3.5 h-3.5" />
                             {hired}/{target} {isQuotaReached ? '(Đã đủ)' : ''}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => setAdjustQuotaJob(job)}
-                            title="Điều chỉnh chỉ tiêu tuyển dụng"
-                            className="p-1 text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 rounded-md transition-colors"
-                          >
-                            <TrendingUp className="w-4 h-4" />
-                          </button>
                         </div>
                       </td>
                       {/* Expiry Date Column */}
                       <td className="px-4 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center gap-2">
-                          <div className="flex flex-col">
-                            <span className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                              {expiry ? format(expiry, 'dd/MM/yyyy') : 'Không giới hạn'}
-                            </span>
-                            {isExpired && (
-                              <span className="text-[10px] font-extrabold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 w-fit mt-0.5">
-                                Đã hết hạn
-                              </span>
-                            )}
-                            {!isExpired && daysLeft !== null && daysLeft <= 3 && daysLeft >= 0 && (
-                              <span className="text-[10px] font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 w-fit mt-0.5">
-                                Còn {daysLeft === 0 ? 'hôm nay' : `${daysLeft} ngày`}
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setExtendExpiryJob(job)}
-                            title="Gia hạn thời hạn tuyển dụng"
-                            className="p-1 text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 rounded-md transition-colors"
-                          >
-                            <Clock className="w-4 h-4" />
-                          </button>
-                        </div>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
+                          <Calendar aria-hidden="true" className="size-3.5 text-slate-500" />
+                          {expiry ? <time dateTime={job.expiryDate ?? undefined}>{format(expiry, 'dd/MM/yyyy')}</time> : 'Không giới hạn'}
+                        </span>
                       </td>
                       {/* Applications count */}
                       <td className="px-3 py-4 whitespace-nowrap text-center">
-                        <div className="inline-flex items-center justify-center px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#2563EB] text-xs font-bold border border-blue-200">
-                          {job._count?.applications || 0}
-                        </div>
+                        <button type="button" onClick={(event) => {
+                          event.stopPropagation();
+                          openJob('candidates');
+                        }} aria-label={`Xem ${job._count?.applications ?? 0} ứng viên của ${job.title}`}
+                          className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-full border border-blue-200 bg-blue-50 px-2 text-xs font-semibold text-blue-700 underline underline-offset-2 hover:bg-blue-100">
+                          {job._count?.applications ?? 0}
+                        </button>
                       </td>
                       {/* Status Column */}
                       <td
@@ -387,22 +371,20 @@ export function JobsWorkspace({
                       >
                         <div className="flex flex-col gap-1">
                           <select
+                            aria-label={`Trạng thái của ${job.title}`}
                             value={job.status}
                             onChange={(e) => handleStatusChange(job.id, e.target.value)}
-                            className={`text-xs font-bold rounded-full px-3 py-1 outline-none cursor-pointer border ${
+                            className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                               job.status === 'PUBLISHED'
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                : job.status === 'DRAFT'
-                                  ? 'bg-amber-50 text-amber-700 border-amber-300'
-                                  : job.status === 'PAUSED'
-                                    ? 'bg-slate-100 text-slate-700 border-slate-300'
-                                    : 'bg-red-50 text-red-700 border-red-300'
+                                : 'bg-slate-50 text-slate-700 border-slate-300'
                             }`}
                           >
-                            <option value="DRAFT">Nháp</option>
+                            <option value="DRAFT">Bản nháp</option>
                             <option value="PUBLISHED">Đang mở</option>
                             <option value="PAUSED">Tạm dừng</option>
-                            <option value="CLOSED">Đóng</option>
+                            <option value="CLOSED">Đã đóng</option>
+                            {job.status === 'ARCHIVED' && <option value="ARCHIVED">Đã lưu trữ</option>}
                           </select>
                           {job.status === "PAUSED" &&
                             job.closeReason === "APPLICANT_CAP_REACHED" && (
@@ -413,16 +395,8 @@ export function JobsWorkspace({
                                 hạn.
                               </div>
                             )}
-                          {job.status === 'CLOSED' && job.closeReason && (
-                            <span className="text-[10px] font-bold text-slate-500">
-                              {job.closeReason === 'QUOTA_REACHED'
-                                ? '• Đủ chỉ tiêu'
-                                : job.closeReason === 'EXPIRED'
-                                  ? '• Hết hạn'
-                                  : job.closeReason === 'APPLICANT_CAP_REACHED'
-                                    ? '• Đủ giới hạn ứng viên Free'
-                                    : '• Đóng thủ công'}
-                            </span>
+                          {job.status === 'CLOSED' && closeReason && (
+                            <span className="whitespace-normal text-xs text-slate-600">{closeReason}</span>
                           )}
                         </div>
                       </td>
@@ -431,39 +405,31 @@ export function JobsWorkspace({
                         className="px-5 py-4 whitespace-nowrap text-right text-sm font-medium"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
-                            onClick={() => setSelectedJobId(job.id)}
-                            title="Xem chi tiết & ứng viên"
-                            className="p-1.5 text-slate-400 hover:text-[#2563EB] rounded-md hover:bg-blue-50 transition-colors"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => {
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button type="button" aria-label={`Thao tác cho tin ${job.title}`}
+                              className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600">
+                              <MoreHorizontal aria-hidden="true" className="size-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => openJob('info')}>
+                              <Eye aria-hidden="true" /> Xem chi tiết
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => {
                               setEditingJob(job);
                               setIsWizardOpen(true);
-                            }}
-                            title="Sửa JD"
-                            className="p-1.5 text-slate-400 hover:text-[#2563EB] rounded-md hover:bg-blue-50 transition-colors"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => setAdjustQuotaJob(job)}
-                            title="Tăng chỉ tiêu"
-                            className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-md hover:bg-emerald-50 transition-colors"
-                          >
-                            <TrendingUp className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => setExtendExpiryJob(job)}
-                            title="Gia hạn JD"
-                            className="p-1.5 text-slate-400 hover:text-blue-600 rounded-md hover:bg-blue-50 transition-colors"
-                          >
-                            <Clock className="w-4 h-4" />
-                          </button>
-                        </div>
+                            }}>
+                              <Pencil aria-hidden="true" /> Sửa tin tuyển dụng
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setAdjustQuotaJob(job)}>
+                              <TrendingUp aria-hidden="true" /> Điều chỉnh chỉ tiêu
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setExtendExpiryJob(job)}>
+                              <Clock aria-hidden="true" /> Gia hạn tin
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </td>
                     </tr>
                   );

@@ -460,6 +460,15 @@ export class InterviewsService {
     const interview = await this.prisma.interview.findUnique({
       where: { id },
       include: {
+        round: {
+          select: {
+            id: true,
+            order: true,
+            title: true,
+            status: true,
+            resultScore: true,
+          },
+        },
         application: {
           select: {
             id: true,
@@ -478,7 +487,11 @@ export class InterviewsService {
               select: {
                 id: true,
                 userId: true,
-                user: { select: { fullName: true, email: true, phone: true } },
+                fullName: true,
+                email: true,
+                user: {
+                  select: { fullName: true, email: true, phone: true, avatarUrl: true },
+                },
               },
             },
           },
@@ -507,9 +520,20 @@ export class InterviewsService {
       }
     }
 
+    const candidate = interview.application.candidate;
     return {
       ...interview,
       score: interview.score !== null ? Number(interview.score) : null,
+      application: {
+        ...interview.application,
+        candidate: {
+          ...candidate,
+          fullName: candidate.user?.fullName || candidate.fullName,
+          email: candidate.user?.email || candidate.email,
+          phone: candidate.user?.phone,
+          avatarUrl: candidate.user?.avatarUrl,
+        },
+      },
     };
   }
 

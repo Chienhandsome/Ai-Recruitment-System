@@ -14,10 +14,12 @@ describe('RecruitersService', () => {
     };
     jobPosting: {
       count: jest.Mock;
+      findMany: jest.Mock;
     };
     application: {
       count: jest.Mock;
       groupBy: jest.Mock;
+      findMany: jest.Mock;
     };
     aiMatchingResult: {
       findMany: jest.Mock;
@@ -43,10 +45,12 @@ describe('RecruitersService', () => {
       },
       jobPosting: {
         count: jest.fn(),
+        findMany: jest.fn(),
       },
       application: {
         count: jest.fn(),
         groupBy: jest.fn(),
+        findMany: jest.fn(),
       },
       aiMatchingResult: {
         findMany: jest.fn(),
@@ -78,6 +82,39 @@ describe('RecruitersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('includes pending rescheduled interviews and links to the exact interview', async () => {
+    prisma.recruiterProfile.findUnique.mockResolvedValue({ id: 'recruiter-1' });
+    prisma.jobPosting.count.mockResolvedValue(0);
+    prisma.jobPosting.findMany.mockResolvedValue([]);
+    prisma.application.count.mockResolvedValue(0);
+    prisma.interview.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    prisma.interview.findMany.mockResolvedValue([]);
+    prisma.application.findMany.mockResolvedValue([
+      {
+        id: 'app-1',
+        job: { id: 'job-1', title: 'Frontend', jobCode: 'JOB-1' },
+        candidate: { id: 'candidate-1', fullName: 'Ứng viên' },
+        aiInterviewSessions: [{ id: 'ai-1', status: 'COMPLETED' }],
+        interviews: [{ id: 'interview-1', scheduledAt: new Date() }],
+      },
+    ]);
+
+    const result = await service.getDashboardActionHub('user-1', 'job-1');
+
+    expect(prisma.interview.count).toHaveBeenCalledWith({
+      where: {
+        application: { job: { id: 'job-1', recruiterId: 'recruiter-1' } },
+        candidateResponse: 'RESCHEDULE_REQUESTED',
+        status: { in: ['SCHEDULED', 'RESCHEDULED'] },
+      },
+    });
+    expect(result.kpis.pendingActions).toBe(1);
+    expect(result.pendingCandidateActions[0]).toMatchObject({
+      actionType: 'RESCHEDULE_REQUEST',
+      rescheduleInterviewId: 'interview-1',
+    });
   });
 
   describe('getDashboardAnalytics', () => {

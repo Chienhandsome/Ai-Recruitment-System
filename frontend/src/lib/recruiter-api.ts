@@ -680,6 +680,7 @@ export interface PendingCandidateActionItem {
   updatedAt: string;
   rescheduleNote?: string | null;
   rescheduleDate?: string | null;
+  rescheduleInterviewId?: string | null;
 }
 
 export interface RecruiterActionHubData {
@@ -729,9 +730,7 @@ export async function getRecruiterAnalytics(
   if (res.status === 403) {
     const errBody = await res.json().catch(() => null);
     const message = errBody?.message || 'Feature recruitmentStats is not included in current plan';
-    const err = new Error(message);
-    (err as any).status = 403;
-    throw err;
+    throw Object.assign(new Error(message), { status: 403 });
   }
 
   if (!res.ok) {

@@ -22,7 +22,7 @@ export type RecruiterSection = 'dashboard' | 'jobs' | 'interviews' | 'talent-poo
 
 const sections = [
   { id: 'dashboard', label: 'Dashboard', href: '/recruiter/dashboard' },
-  { id: 'jobs', label: 'Quản lý Bài đăng', href: '/recruiter/jobs' },
+  { id: 'jobs', label: 'Quản lý bài đăng', href: '/recruiter/jobs' },
   {
     id: 'interviews',
     label: 'Lịch phỏng vấn',

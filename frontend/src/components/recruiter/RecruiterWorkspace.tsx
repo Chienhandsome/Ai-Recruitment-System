@@ -115,6 +115,8 @@ export function RecruiterWorkspace({
   const [targetJobId, setTargetJobId] = useState<string | null>(null);
   const [targetJobTab, setTargetJobTab] = useState<'info' | 'candidates'>('candidates');
   const [targetAppId, setTargetAppId] = useState<string | null>(null);
+  const [targetInterviewId, setTargetInterviewId] = useState<string | null>(null);
+  const [targetJobsFilter, setTargetJobsFilter] = useState<'ALL' | 'CLOSED'>('ALL');
 
   useEffect(() => {
     if (defaultTab) {
@@ -177,6 +179,8 @@ export function RecruiterWorkspace({
         onNavigate={(section) => {
           if (section === 'talent-pool') return;
           setTargetJobId(null);
+          setTargetInterviewId(null);
+          setTargetJobsFilter('ALL');
           setActiveTab(section);
         }}
         onOpenProfile={() => setIsProfileModalOpen(true)}
@@ -190,11 +194,16 @@ export function RecruiterWorkspace({
           <DashboardTab
             token={token}
             onOpenCreateJob={() => setIsCreateJobOpen(true)}
-            onNavigateToInterviews={() => setActiveTab('interviews')}
+            onNavigateToInterviews={(interviewId) => {
+              setTargetInterviewId(interviewId ?? null);
+              setActiveTab('interviews');
+            }}
             onNavigateToJob={handleNavigateToJob}
             onNavigateToApplication={handleNavigateToApplication}
-            onNavigateToJobsList={() => {
+            onNavigateToJobsList={(status = 'ALL') => {
               setTargetJobId(null);
+              setTargetAppId(null);
+              setTargetJobsFilter(status);
               setActiveTab('jobs');
             }}
           />
@@ -207,6 +216,7 @@ export function RecruiterWorkspace({
             token={token}
             selectedJobId={targetJobId}
             initialJobTab={targetJobTab}
+            initialStatus={targetJobsFilter}
             selectedApplicationId={targetAppId}
             onClearSelectedJob={() => {
               setTargetJobId(null);
@@ -218,7 +228,12 @@ export function RecruiterWorkspace({
 
         {/* Tab 3: Interviews Workspace */}
         {(activeTab === 'interviews' || activeTab === 'candidates') && (
-          <RecruiterInterviewsWorkspace token={token} />
+          <RecruiterInterviewsWorkspace
+            key={targetInterviewId ?? 'all'}
+            token={token}
+            interviewId={targetInterviewId}
+            onShowAll={() => setTargetInterviewId(null)}
+          />
         )}
       </main>
 

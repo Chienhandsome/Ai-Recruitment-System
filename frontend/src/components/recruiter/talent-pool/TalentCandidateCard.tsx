@@ -1,25 +1,45 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowUpRight, CheckCircle2, Loader2, LockKeyhole, MapPin, UserRound } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Contact, Loader2, LockKeyhole, MapPin, UserRound } from 'lucide-react';
 import type { TalentPoolCard } from '@/lib/billing-api';
 
-export function TalentSkills({ skills }: { skills: TalentPoolCard['skills'] }) {
+export function TalentSkills({
+  skills,
+  skillFilter = '',
+}: {
+  skills: TalentPoolCard['skills'];
+  skillFilter?: string;
+}) {
   const [expanded, setExpanded] = useState(false);
+  const filter = skillFilter.trim().toLowerCase();
+  const matches = (name: string) => Boolean(filter) && name.toLowerCase().includes(filter);
+  const ordered = filter
+    ? [
+        ...skills.filter(({ skill }) => matches(skill.name)),
+        ...skills.filter(({ skill }) => !matches(skill.name)),
+      ]
+    : skills;
   return (
     <div className="flex flex-wrap gap-1.5">
-      {(expanded ? skills : skills.slice(0, 5)).map(({ skill }) => (
+      {(expanded ? ordered : ordered.slice(0, 5)).map(({ skill }) => (
         <span
           key={skill.id}
-          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600"
+          className={`max-w-full break-words rounded-md border px-2 py-1 text-xs ${
+            matches(skill.name)
+              ? 'border-blue-200 bg-blue-50 font-semibold text-blue-800'
+              : 'border-slate-200 bg-slate-50 font-medium text-slate-700'
+          }`}
         >
+          {matches(skill.name) && <span className="sr-only">Khớp bộ lọc: </span>}
           {skill.name}
         </span>
       ))}
       {skills.length > 5 && (
         <button
           type="button"
-          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
           className="rounded-md px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600"
         >
           {expanded ? 'Thu gọn' : `+${skills.length - 5} kỹ năng`}
@@ -31,20 +51,19 @@ export function TalentSkills({ skills }: { skills: TalentPoolCard['skills'] }) {
 
 export function TalentCandidateCard({
   candidate,
-  canUnlock,
+  skillFilter,
   busy,
   disabled,
   onView,
-  onUnlock,
+  onContact,
 }: {
   candidate: TalentPoolCard;
-  canUnlock: boolean;
+  skillFilter: string;
   busy: boolean;
   disabled: boolean;
   onView: () => void;
-  onUnlock: () => void;
+  onContact: () => void;
 }) {
-  const [expandedSummary, setExpandedSummary] = useState(false);
   return (
     <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-colors hover:border-blue-200">
       <div className="flex items-start gap-3">
@@ -52,9 +71,9 @@ export function TalentCandidateCard({
           <UserRound className="size-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="break-words text-sm font-extrabold text-slate-900">
+          <h3 className="break-words text-sm font-extrabold text-slate-900">
             {candidate.displayName}
-          </h2>
+          </h3>
           <p className="mt-0.5 break-words text-xs font-medium text-slate-600">
             {candidate.desiredTitle || 'Chưa cập nhật vị trí'}
           </p>
@@ -70,46 +89,43 @@ export function TalentCandidateCard({
           {candidate.locationHint}
         </p>
       )}
-      <div className="my-4 flex-1">
-        <p
-          className={`whitespace-pre-wrap break-words text-xs leading-6 text-slate-600 ${expandedSummary ? '' : 'line-clamp-3'}`}
-        >
-          {candidate.professionalSummary || 'Ứng viên chưa bổ sung giới thiệu.'}
-        </p>
-        {candidate.professionalSummary && candidate.professionalSummary.length > 180 && (
-          <button
-            type="button"
-            onClick={() => setExpandedSummary(!expandedSummary)}
-            className="mt-1 text-xs font-semibold text-blue-700 hover:underline"
-          >
-            {expandedSummary ? 'Thu gọn' : 'Đọc thêm'}
-          </button>
+      <div className="mt-4">
+        {candidate.skills.length > 0 ? (
+          <TalentSkills skills={candidate.skills} skillFilter={skillFilter} />
+        ) : (
+          <p className="text-xs text-slate-500">Chưa bổ sung kỹ năng</p>
         )}
       </div>
-      <TalentSkills skills={candidate.skills} />
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+      <div className="mb-4 mt-3 flex-1">
+        <p className="line-clamp-2 break-words text-sm leading-5 text-slate-600">
+          {candidate.professionalSummary || 'Ứng viên chưa bổ sung giới thiệu.'}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
         <button
           type="button"
           onClick={onView}
           disabled={disabled}
-          className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"
+          className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"
         >
           Xem hồ sơ
           <ArrowUpRight className="size-3.5" />
         </button>
         {candidate.contactUnlocked ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 className="size-3.5" />
-            Đã mở liên hệ
-          </span>
+          <button
+            type="button"
+            onClick={onContact}
+            disabled={disabled}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-800 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"
+          >
+            <Contact aria-hidden="true" className="size-4" />
+            Xem liên hệ
+          </button>
         ) : (
           <button
             type="button"
-            onClick={onUnlock}
-            disabled={!canUnlock || disabled}
-            title={
-              !canUnlock ? 'Bạn đã hết lượt mở khóa' : 'Mở thông tin liên hệ bằng 1 lượt trong gói'
-            }
+            onClick={onContact}
+            disabled={disabled}
             className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
           >
             {busy ? (

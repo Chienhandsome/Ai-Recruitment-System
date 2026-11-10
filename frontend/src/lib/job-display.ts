@@ -27,6 +27,13 @@ export const experienceLevelLabels: Record<string, string> = {
   DIRECTOR: 'Giám đốc',
 };
 
+export const jobCloseReasonLabels: Record<string, string> = {
+  QUOTA_REACHED: 'Đủ chỉ tiêu',
+  EXPIRED: 'Hết hạn',
+  MANUAL_HR: 'Đóng thủ công',
+  APPLICANT_CAP_REACHED: 'Đạt giới hạn ứng viên của gói Free',
+};
+
 export function formatSalary(minSalary: number | null, maxSalary: number | null, currency: string) {
   if (minSalary === null && maxSalary === null) return 'Thỏa thuận';
 

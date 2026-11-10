@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Loader2, Trash2, TriangleAlert, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Loader2, MoreHorizontal, Trash2, TriangleAlert, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   type ApplicationStage,
@@ -10,10 +10,12 @@ import {
   updateApplicationStage,
 } from '@/lib/recruiter-api';
 import { applicationStageLabels } from '@/lib/application-stage';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface ApplicationStageActionsProps {
   token: string;
   applicationId: string;
+  candidateName?: string | null;
   currentStage: ApplicationStage;
   allowedTransitions: ApplicationStage[];
   currentHrNotes?: string | null;
@@ -36,6 +38,7 @@ function noteRequired(current: ApplicationStage, target: ApplicationStage) {
 export function ApplicationStageActions({
   token,
   applicationId,
+  candidateName,
   currentStage,
   allowedTransitions,
   currentHrNotes,
@@ -51,6 +54,16 @@ export function ApplicationStageActions({
   const [submitting, setSubmitting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const deleteTitleId = useId();
+  const deleteDescriptionId = useId();
+
+  useEffect(() => {
+    const dialog = deleteDialog.current;
+    if (!deleteOpen || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [deleteOpen]);
 
   const actionableTransitions = (
     managedInterviewProcess
@@ -159,17 +172,25 @@ export function ApplicationStageActions({
               ? '📅 Lên lịch phỏng vấn'
               : stage === 'OFFERED'
                 ? '🎁 Soạn Thảo Offer'
-                : applicationStageLabels[stage]}
+                : stage === 'SHORTLISTED' ? 'Cho qua vòng hồ sơ' : applicationStageLabels[stage]}
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => setDeleteOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-50"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          Xóa đơn ứng tuyển
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="Thao tác khác với đơn ứng tuyển"
+              className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              <MoreHorizontal aria-hidden="true" className="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setDeleteOpen(true)} className="text-rose-700 focus:text-rose-700">
+              <Trash2 aria-hidden="true" /> Xóa đơn ứng tuyển
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {target && (
@@ -237,8 +258,17 @@ export function ApplicationStageActions({
       )}
 
       {deleteOpen && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-5 shadow-2xl">
+        <dialog
+          ref={deleteDialog}
+          role="alertdialog"
+          aria-labelledby={deleteTitleId}
+          aria-describedby={deleteDescriptionId}
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!deleting) setDeleteOpen(false);
+          }}
+          className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl border border-rose-200 bg-white p-5 shadow-2xl backdrop:bg-slate-950/60"
+        >
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <span className="rounded-xl bg-rose-100 p-2 text-rose-700">
@@ -248,7 +278,7 @@ export function ApplicationStageActions({
                   <p className="text-xs font-bold uppercase tracking-wider text-rose-600">
                     Thao tác không thể hoàn tác
                   </p>
-                  <h3 className="mt-1 text-lg font-extrabold text-slate-900">
+                  <h3 id={deleteTitleId} className="mt-1 text-lg font-extrabold text-slate-900">
                     Xóa vĩnh viễn đơn ứng tuyển?
                   </h3>
                 </div>
@@ -257,20 +287,21 @@ export function ApplicationStageActions({
                 type="button"
                 onClick={() => setDeleteOpen(false)}
                 disabled={deleting}
+                aria-label="Đóng xác nhận xóa"
                 className="rounded-lg p-2 hover:bg-slate-100 disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <p className="mt-4 text-sm leading-6 text-slate-600">
-              Toàn bộ kết quả AI, lịch phỏng vấn, lịch sử trạng thái và thông báo liên quan sẽ bị
-              xóa. Sau đó ứng viên có thể ứng tuyển lại công việc này để phục vụ kiểm thử.
+            <p id={deleteDescriptionId} className="mt-4 break-words text-sm leading-6 text-slate-600">
+              Đơn ứng tuyển{candidateName ? <> của <strong>{candidateName}</strong></> : ' này'} và các kết quả AI, lịch phỏng vấn, lịch sử trạng thái cùng thông báo liên quan sẽ bị xóa. Ứng viên có thể ứng tuyển lại tin này.
             </p>
 
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
+                autoFocus
                 onClick={() => setDeleteOpen(false)}
                 disabled={deleting}
                 className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
@@ -291,8 +322,7 @@ export function ApplicationStageActions({
                 Xóa vĩnh viễn
               </button>
             </div>
-          </div>
-        </div>
+        </dialog>
       )}
     </>
   );

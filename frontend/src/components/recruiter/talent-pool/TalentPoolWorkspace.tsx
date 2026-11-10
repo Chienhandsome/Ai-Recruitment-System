@@ -10,6 +10,7 @@ import {
   Filter,
   Loader2,
   LockKeyhole,
+  Mail,
   RotateCw,
   Search,
   SearchX,
@@ -39,7 +40,7 @@ const emptyFilters: Filters = { search: '', desiredTitle: '', skill: '' };
 const fields = [
   { key: 'search', label: 'Từ khóa', placeholder: 'Tên, giới thiệu...' },
   { key: 'desiredTitle', label: 'Vị trí mong muốn', placeholder: 'Ví dụ: Backend Developer' },
-  { key: 'skill', label: 'Kỹ năng', placeholder: 'Ví dụ: Java, React...' },
+  { key: 'skill', label: 'Kỹ năng', placeholder: 'Ví dụ: React' },
 ] as const;
 const message = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
@@ -61,6 +62,7 @@ export function TalentPoolWorkspace({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<TalentPoolCard | null>(null);
+  const [focusContact, setFocusContact] = useState(false);
   const [inviteCandidate, setInviteCandidate] = useState<TalentPoolCard | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -132,9 +134,10 @@ export function TalentPoolWorkspace({
     }
   };
 
-  const viewProfile = async (candidate: TalentPoolCard) => {
+  const viewProfile = async (candidate: TalentPoolCard, showContact = false) => {
     const id = ++detailRequest.current;
-    setSelected(candidate);
+    setFocusContact(showContact);
+    setSelected({ ...candidate, contact: null });
     setDetailLoading(true);
     setDetailError(null);
     try {
@@ -167,13 +170,19 @@ export function TalentPoolWorkspace({
   };
 
   const unlockProfile = async (candidate: TalentPoolCard) => {
-    if (unlocking.current || quotaStale || !entitlement || entitlement.cvUnlockRemaining <= 0)
-      return;
+    if (
+      unlocking.current ||
+      candidate.contactUnlocked ||
+      quotaStale ||
+      !entitlement?.talentPoolAccess ||
+      entitlement.cvUnlockRemaining <= 0
+    ) return;
     unlocking.current = true;
     setBusyId(candidate.id);
     setDetailError(null);
     const id = ++detailRequest.current;
     setSelected(candidate);
+    setFocusContact(true);
     setDetailLoading(false);
     try {
       const full = await unlockTalentProfile(token, candidate.id);
@@ -226,6 +235,10 @@ export function TalentPoolWorkspace({
     setFilters(emptyFilters);
     void loadPage(1, emptyFilters);
   };
+  const removeFilter = (key: keyof Filters) => {
+    setFilters((current) => ({ ...current, [key]: '' }));
+    void loadPage(1, { ...applied, [key]: '' });
+  };
   const hasFilters = Object.values(applied).some((value) => value.trim());
   const canUnlock =
     !!entitlement?.talentPoolAccess && entitlement.cvUnlockRemaining > 0 && !quotaStale;
@@ -250,6 +263,13 @@ export function TalentPoolWorkspace({
               <p className="mt-1 max-w-xl text-xs leading-6 text-slate-500">
                 Khám phá ứng viên đang tìm việc, xem kinh nghiệm và kết nối với người phù hợp.
               </p>
+              <Link
+                href="/recruiter/talent-invitations"
+                className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-blue-700 hover:border-blue-200 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600"
+              >
+                <Mail aria-hidden="true" className="size-4" />
+                Lời mời đã gửi
+              </Link>
             </div>
           </div>
           {entitlement ? (
@@ -259,13 +279,6 @@ export function TalentPoolWorkspace({
                 <p className="mt-1 text-xs font-extrabold text-slate-800">
                   {entitlement.packageName}
                 </p>
-                <Link
-                  href="/recruiter/talent-invitations"
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline"
-                >
-                  Lời mời đã gửi
-                  <ArrowRight className="size-3.5" />
-                </Link>
               </div>
               {entitlement.talentPoolAccess && (
                 <div className="border-l border-blue-100 pl-5">
@@ -366,29 +379,6 @@ export function TalentPoolWorkspace({
                   Tìm ứng viên
                 </button>
               </form>
-              {hasFilters && (
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                  {fields
-                    .filter(({ key }) => applied[key])
-                    .map(({ key, label }) => (
-                      <span
-                        key={key}
-                        className="max-w-full break-words rounded-lg bg-blue-50 px-2.5 py-1.5 text-[11px] text-blue-700"
-                      >
-                        {label}: <strong>{applied[key]}</strong>
-                      </span>
-                    ))}
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    disabled={pending}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    <X className="size-3" />
-                    Xóa bộ lọc
-                  </button>
-                </div>
-              )}
             </section>
 
             {entitlement?.talentPoolAccess &&
@@ -427,6 +417,32 @@ export function TalentPoolWorkspace({
                   Làm mới danh sách
                 </button>
               </div>
+              {hasFilters && (
+                <div role="group" aria-label="Bộ lọc đang áp dụng" className="mb-4 flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-600">Đang lọc</span>
+                  {fields.filter(({ key }) => applied[key]).map(({ key, label }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={pending}
+                      aria-label={`Bỏ lọc ${label} · ${applied[key]}`}
+                      onClick={() => removeFilter(key)}
+                      className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-left text-xs text-blue-800 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"
+                    >
+                      <span className="min-w-0 break-words">{label} · <strong>{applied[key]}</strong></span>
+                      <X aria-hidden="true" className="size-3.5 shrink-0" />
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    disabled={pending}
+                    className="min-h-8 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                </div>
+              )}
               {error ? (
                 <div
                   role="alert"
@@ -452,11 +468,11 @@ export function TalentPoolWorkspace({
                     <TalentCandidateCard
                       key={candidate.id}
                       candidate={candidate}
-                      canUnlock={canUnlock}
+                      skillFilter={applied.skill}
                       busy={busyId === candidate.id}
                       disabled={busyId !== null}
                       onView={() => void viewProfile(candidate)}
-                      onUnlock={() => void unlockProfile(candidate)}
+                      onContact={() => void viewProfile(candidate, true)}
                     />
                   ))}
                 </div>
@@ -532,6 +548,8 @@ export function TalentPoolWorkspace({
         loading={detailLoading}
         unlocking={busyId !== null}
         canUnlock={canUnlock}
+        focusContact={focusContact}
+        quotaStale={quotaStale}
         error={detailError}
         onClose={() => {
           detailRequest.current++;
@@ -539,7 +557,7 @@ export function TalentPoolWorkspace({
           setDetailLoading(false);
         }}
         onRetry={() => {
-          if (selected) void viewProfile(selected);
+          if (selected) void viewProfile(selected, focusContact);
         }}
         onUnlock={() => {
           if (selected) void unlockProfile(selected);

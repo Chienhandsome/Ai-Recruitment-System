@@ -10,14 +10,7 @@ import { AdjustJobQuotaModal } from './jobs/AdjustJobQuotaModal';
 import { ExtendJobDeadlineModal } from './jobs/ExtendJobDeadlineModal';
 import { format } from 'date-fns';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { workingModelLabels } from '@/lib/job-display';
-
-const closeReasonLabels: Record<string, string> = {
-  QUOTA_REACHED: 'Đủ chỉ tiêu',
-  EXPIRED: 'Hết hạn',
-  MANUAL_HR: 'Đóng thủ công',
-  APPLICANT_CAP_REACHED: 'Đạt giới hạn ứng viên của gói Free',
-};
+import { jobCloseReasonLabels, workingModelLabels } from '@/lib/job-display';
 
 interface JobsWorkspaceProps {
   initialData: JobsResponse | null;
@@ -290,7 +283,7 @@ export function JobsWorkspace({
                   const target = job.targetHires ?? 1;
                   const isQuotaReached = hired >= target;
                   const expiry = job.expiryDate ? new Date(job.expiryDate) : null;
-                  const closeReason = job.closeReason && closeReasonLabels[job.closeReason];
+                  const closeReason = job.closeReason && jobCloseReasonLabels[job.closeReason];
                   const openJob = (tab: 'info' | 'candidates') => {
                     setJobDetailTab(tab);
                     setSelectedJobId(job.id);

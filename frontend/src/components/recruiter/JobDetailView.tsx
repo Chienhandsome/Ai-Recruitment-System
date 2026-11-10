@@ -4,8 +4,8 @@ import React, { useState, useEffect } from "react";
 import {
   ArrowLeft, Edit, Trash2, CheckCircle2, Bot, MapPin, Briefcase,
   DollarSign, Clock, FileText, Award, HelpCircle, User, Sparkles, Filter, Search,
-  GraduationCap, Code, AlertTriangle, ExternalLink, ThumbsUp, ThumbsDown, ChevronRight,
-  Phone, Mail, FolderGit2, ShieldCheck, Calendar, Video, Plus, Loader2, TrendingUp, Users
+  GraduationCap, Code, ExternalLink, ThumbsUp, ThumbsDown, ChevronRight,
+  Phone, Mail, FolderGit2, ShieldCheck, Calendar, Video, Plus, Loader2, TrendingUp, Users, MoreHorizontal
 } from "lucide-react";
 import {
   type JobPostingData,
@@ -28,11 +28,21 @@ import { ScheduleInterviewModal } from "./interviews/ScheduleInterviewModal";
 import { InterviewFeedbackModal } from "./interviews/InterviewFeedbackModal";
 import { AdjustJobQuotaModal } from "./jobs/AdjustJobQuotaModal";
 import { ExtendJobDeadlineModal } from "./jobs/ExtendJobDeadlineModal";
-import { format, isPast, isToday, differenceInDays } from "date-fns";
+import { format, isPast } from "date-fns";
 import { ApplicationStageActions } from "./applications/ApplicationStageActions";
 import { applicationStageLabels, applicationStageStyles } from "@/lib/application-stage";
 import { CandidateScoringWorkspace } from "./CandidateScoringWorkspace";
 import { toast } from "sonner";
+import { employmentTypeLabels, experienceLevelLabels, formatSalary, jobCloseReasonLabels } from "@/lib/job-display";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+
+const jobStatusLabels: Record<string, string> = {
+  PUBLISHED: "Đang mở",
+  DRAFT: "Bản nháp",
+  PAUSED: "Tạm dừng",
+  CLOSED: "Đã đóng",
+  ARCHIVED: "Đã lưu trữ",
+};
 
 interface JobDetailViewProps {
   jobId: string;
@@ -174,6 +184,7 @@ export function JobDetailView({
   const [feedbackInterview, setFeedbackInterview] = useState<InterviewData | null>(null);
   const [selectedApplicationDetail, setSelectedApplicationDetail] =
     useState<RecruiterApplicationDetail | null>(null);
+  const [detailRevision, setDetailRevision] = useState(0);
   const [interviewToEdit, setInterviewToEdit] = useState<InterviewData | null>(null);
   const [acceptingSlotId, setAcceptingSlotId] = useState<string | null>(null);
   const [isQuotaModalOpen, setIsQuotaModalOpen] = useState(false);
@@ -220,7 +231,9 @@ export function JobDetailView({
           const scoreB = b.aiMatchingResults?.[0] ? Number(b.aiMatchingResults[0].overallScore) : 0;
           return scoreB - scoreA;
         });
-        setSelectedAppId(sorted[0].id);
+        setSelectedAppId((current) => sorted.some((application) => application.id === current) ? current : sorted[0].id);
+      } else {
+        setSelectedAppId(null);
       }
     } catch (err) {
       console.error(err);
@@ -247,23 +260,23 @@ export function JobDetailView({
     return () => {
       cancelled = true;
     };
-  }, [selectedAppId, token]);
+  }, [selectedAppId, token, detailRevision]);
 
   const refreshApplications = async () => {
     const applications = await getRecruiterApplications(token, { jobId, limit: 100 });
+    const rows = applications.data.map(listItemToLegacyApplication);
     setJob((current) =>
       current
         ? {
           ...current,
-          applications: applications.data.map(listItemToLegacyApplication),
+          applications: rows,
         }
         : current,
     );
-    if (selectedAppId) {
-      setSelectedApplicationDetail(
-        await getRecruiterApplicationDetail(token, selectedAppId),
-      );
-    }
+    setSelectedAppId((current) => rows.some((application) => application.id === current)
+      ? current
+      : rows[0]?.id ?? null);
+    setDetailRevision((revision) => revision + 1);
   };
 
   const hasPendingEvaluations =
@@ -348,17 +361,32 @@ export function JobDetailView({
     );
   }
 
+  const hired = job.hiredCount ?? (job.applications?.filter((application) => application.currentStage === "HIRED").length || 0);
+  const quota = job.targetHires ?? 1;
+  const progress = quota > 0 ? Math.min(100, Math.round(hired / quota * 100)) : 0;
+  const expiry = job.expiryDate ? new Date(job.expiryDate) : null;
+  const closedForQuota = job.status === "CLOSED" && job.closeReason === "QUOTA_REACHED";
+  const closedForExpiry = job.status === "CLOSED" && job.closeReason === "EXPIRED";
+  const canReopenByQuota = closedForQuota && (!expiry || !isPast(expiry));
+  const prioritizeExpiry = closedForExpiry || (closedForQuota && !canReopenByQuota);
+  const closeReason = job.status === "CLOSED" && job.closeReason ? jobCloseReasonLabels[job.closeReason] : null;
+  const closeReasonText = closeReason && (closedForQuota ? `${closeReason} (${hired}/${quota})` : closeReason);
+  const statusLabel = jobStatusLabels[job.status] ?? "Chưa rõ trạng thái";
+  const experienceLabel = job.experienceLevel
+    ? experienceLevelLabels[job.experienceLevel] ?? job.experienceLevel
+    : "Chưa quy định";
+
   return (
     <div className="flex flex-col h-full space-y-6">
 
       {/* Header & Navigation */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <div className="space-y-1">
-          <button onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#2563EB] mb-2 transition-colors">
-            <ArrowLeft className="w-4 h-4" /> Quay lại Danh sách Bài tuyển dụng
+        <div className="min-w-0 space-y-1">
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#2563EB] mb-2 transition-colors">
+            <ArrowLeft className="w-4 h-4" /> Quay lại danh sách tin
           </button>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-extrabold text-[#1F2937]">{job.title}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="min-w-0 break-words text-xl font-extrabold text-slate-900 sm:text-2xl">{job.title}</h1>
             <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#EFF6FF] text-[#2563EB] font-bold border border-blue-200">
               {job.jobCode}
             </span>
@@ -366,141 +394,101 @@ export function JobDetailView({
                 job.status === "DRAFT" ? "bg-amber-50 text-amber-700 border-amber-200" :
                   "bg-slate-100 text-slate-700 border-slate-300"
               }`}>
-              {job.status === "PUBLISHED" ? "ĐANG TUYỂN" : job.status === "DRAFT" ? "BẢN NHÁP" : job.status}
+              {statusLabel}{closeReasonText && ` · ${closeReasonText}`}
             </span>
           </div>
           <p className="text-xs text-slate-500 font-medium">
-            Tạo ngày: {new Date(job.createdAt).toLocaleDateString("vi-VN")}
+            Ngày tạo {format(new Date(job.createdAt), "dd/MM/yyyy")}
           </p>
+          {closedForQuota && !canReopenByQuota && (
+            <p className="text-xs text-slate-600">Hãy gia hạn trước khi điều chỉnh chỉ tiêu để mở lại.</p>
+          )}
+          {closedForExpiry && hired >= quota && (
+            <p className="text-xs text-slate-600">Cần tăng chỉ tiêu để tin có thể mở lại sau khi gia hạn.</p>
+          )}
         </div>
 
-        {/* Header Quick Actions */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsQuotaModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold rounded-xl border border-emerald-200 transition-colors shadow-sm"
-          >
-            <TrendingUp className="w-4 h-4" /> Chỉ tiêu: {job.hiredCount ?? (job.applications?.filter((a: any) => a.currentStage === "HIRED").length || 0)}/{job.targetHires ?? 1}
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsExpiryModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#EFF6FF] hover:bg-blue-100 text-[#2563EB] text-xs font-bold rounded-xl border border-blue-200 transition-colors shadow-sm"
-          >
-            <Calendar className="w-4 h-4" /> Gia hạn
-          </button>
-          {job.status === "DRAFT" && (
-            <button
-              onClick={() => handleStatusChange("PUBLISHED")}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition-all"
-            >
-              Xuất bản (Publish)
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {canReopenByQuota ? (
+            <button type="button" onClick={() => setIsQuotaModalOpen(true)}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700">
+              <TrendingUp aria-hidden="true" className="size-4" /> Tăng chỉ tiêu và mở lại
             </button>
-          )}
-          {job.status === "PUBLISHED" && (
-            <button
-              onClick={() => handleStatusChange("CLOSED")}
-              className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-xl transition-all"
-            >
-              Đóng tuyển dụng
+          ) : prioritizeExpiry ? (
+            <button type="button" onClick={() => setIsExpiryModalOpen(true)}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700">
+              <Calendar aria-hidden="true" className="size-4" /> Gia hạn tin
             </button>
-          )}
-          <button
-            onClick={() => onEdit(job)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#EFF6FF] hover:bg-blue-100 text-[#2563EB] text-xs font-bold rounded-xl border border-blue-200 transition-colors shadow-sm"
-          >
-            <Edit className="w-4 h-4" /> Chỉnh sửa JD
-          </button>
-          {job.status === "DRAFT" && (
-            <button
-              onClick={handleDelete}
-              className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition-colors"
-              title="Xóa bài nháp"
-            >
-              <Trash2 className="w-4 h-4" />
+          ) : job.status === "DRAFT" ? (
+            <button type="button" onClick={() => handleStatusChange("PUBLISHED")}
+              className="inline-flex min-h-10 items-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700">
+              Xuất bản tin
             </button>
-          )}
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Thao tác với tin tuyển dụng"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600">
+                <MoreHorizontal aria-hidden="true" className="size-4" /> Thao tác
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => onEdit(job)}>
+                <Edit aria-hidden="true" /> Chỉnh sửa tin
+              </DropdownMenuItem>
+              {!canReopenByQuota && (
+                <DropdownMenuItem onSelect={() => setIsQuotaModalOpen(true)}>
+                  <TrendingUp aria-hidden="true" /> Điều chỉnh chỉ tiêu
+                </DropdownMenuItem>
+              )}
+              {!prioritizeExpiry && (
+                <DropdownMenuItem onSelect={() => setIsExpiryModalOpen(true)}>
+                  <Calendar aria-hidden="true" /> Gia hạn tin
+                </DropdownMenuItem>
+              )}
+              {job.status === "PUBLISHED" && (
+                <DropdownMenuItem onSelect={() => handleStatusChange("CLOSED")}>
+                  Đóng tin tuyển dụng
+                </DropdownMenuItem>
+              )}
+              {job.status === "DRAFT" && (
+                <DropdownMenuItem onSelect={handleDelete} className="text-rose-700 focus:text-rose-700">
+                  <Trash2 aria-hidden="true" /> Xóa tin nháp
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
-
-      {/* Alert Banner if Closed for Quota or Expired */}
-      {job.status === "CLOSED" && job.closeReason === "QUOTA_REACHED" && (
-        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <h4 className="text-sm font-bold text-amber-900">
-                Vị trí tuyển dụng đã tự động đóng vì đã tuyển đủ chỉ tiêu ({job.hiredCount ?? (job.applications?.filter((a: any) => a.currentStage === "HIRED").length || 0)}/{job.targetHires ?? 1} người)
-              </h4>
-              <p className="text-xs text-amber-700 mt-0.5">
-                Các ứng viên còn lại trong quy trình được bảo lưu an toàn trong Talent Pool. Bạn có thể tăng thêm chỉ tiêu bất kỳ lúc nào để mở lại tin và tiếp tục tuyển chọn.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => setIsQuotaModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold rounded-xl shadow-md transition-all shrink-0"
-          >
-            <TrendingUp className="w-4 h-4" /> Tăng chỉ tiêu & Mở lại
-          </button>
-        </div>
-      )}
-
-      {job.status === "CLOSED" && job.closeReason === "EXPIRED" && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-          <div className="flex items-start gap-3">
-            <Clock className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-            <div>
-              <h4 className="text-sm font-bold text-rose-900">
-                Tin tuyển dụng đã tự động đóng do quá hạn nộp hồ sơ ({job.expiryDate ? format(new Date(job.expiryDate), "dd/MM/yyyy") : ""})
-              </h4>
-              <p className="text-xs text-rose-700 mt-0.5">
-                Gia hạn ngày hết hạn mới để tự động mở lại tin trên bảng tuyển dụng và tiếp tục nhận hồ sơ từ ứng viên.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => setIsExpiryModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold rounded-xl shadow-md transition-all shrink-0"
-          >
-            <Calendar className="w-4 h-4" /> Gia hạn thời hạn tuyển dụng
-          </button>
-        </div>
-      )}
 
       {/* Tabs Switcher */}
       <div className="flex p-1 bg-[#EFF6FF] rounded-xl border border-blue-100">
         <button
+          type="button"
+          aria-pressed={activeTab === "info"}
           onClick={() => setActiveTab("info")}
           className={`flex-1 py-2.5 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-2 ${activeTab === "info"
               ? "bg-[#2563EB] text-white shadow-md"
               : "text-slate-600 hover:text-[#2563EB]"
             }`}
         >
-          <FileText className="w-4 h-4" /> Thông tin Chi tiết JD
+          <FileText className="w-4 h-4" /> Chi tiết tin
         </button>
         <button
+          type="button"
+          aria-pressed={activeTab === "candidates"}
           onClick={() => setActiveTab("candidates")}
           className={`flex-1 py-2.5 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-2 ${activeTab === "candidates"
               ? "bg-[#2563EB] text-white shadow-md"
               : "text-slate-600 hover:text-[#2563EB]"
             }`}
         >
-          <Bot className="w-4 h-4" /> Đánh giá Ứng viên AI ({job.applications?.length || 0})
+          <Bot className="w-4 h-4" /> Đánh giá ứng viên ({job.applications?.length || 0})
         </button>
       </div>
 
       {/* TAB 1: Job Description Info */}
-      {activeTab === "info" && (() => {
-        const hired = job.hiredCount ?? (job.applications?.filter((a: any) => a.currentStage === "HIRED").length || 0);
-        const quota = job.targetHires ?? 1;
-        const progress = quota > 0 ? Math.min(100, Math.round((hired / quota) * 100)) : 0;
-        const expiry = job.expiryDate ? new Date(job.expiryDate) : null;
-        const isExpired = expiry ? isPast(expiry) && !isToday(expiry) : false;
-        const daysLeft = expiry ? differenceInDays(expiry, new Date()) : null;
-
-        return (
+      {activeTab === "info" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
             {/* Main Info */}
@@ -514,40 +502,24 @@ export function JobDetailView({
                       <Users className="w-5 h-5" />
                     </div>
                     <div>
-                      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Tiến độ Tuyển dụng (Headcount)</span>
+                      <span className="block text-xs font-semibold text-slate-600">Chỉ tiêu tuyển dụng</span>
                       <h3 className="text-lg font-extrabold text-[#1F2937]">
-                        Đã tuyển {hired} / {quota} chỉ tiêu ({progress}%)
+                        Đã tuyển {hired}/{quota} người
                       </h3>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsQuotaModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold rounded-xl shadow-sm transition-all active:scale-95"
-                    >
-                      <TrendingUp className="w-4 h-4" /> Tăng chỉ tiêu (+)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsExpiryModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#EFF6FF] hover:bg-blue-100 text-[#2563EB] text-xs font-bold rounded-xl border border-blue-200 transition-colors"
-                    >
-                      <Calendar className="w-4 h-4" /> Gia hạn tin
-                    </button>
-                  </div>
                 </div>
 
                 {/* Progress bar */}
                 <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs font-bold">
-                    <span className="text-slate-600">Đã hoàn tất tuyển dụng (HIRED): <strong className="text-[#2563EB]">{hired}</strong></span>
+                  <div className="flex justify-between gap-2 text-xs font-semibold text-slate-600">
+                    <span>Tiến độ {progress}%</span>
                     <span className={hired >= quota ? "text-emerald-600 font-extrabold" : "text-slate-600"}>
-                      {hired >= quota ? "✓ ĐÃ ĐẠT CHỈ TIÊU (100%)" : `Còn thiếu ${quota - hired} vị trí`}
+                      {hired >= quota ? "Đã đủ chỉ tiêu" : `Còn ${quota - hired} vị trí`}
                     </span>
                   </div>
-                  <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden p-0.5 border border-slate-200">
+                  <div aria-hidden="true" className="w-full bg-slate-100 h-3 rounded-full overflow-hidden p-0.5 border border-slate-200">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
                         hired >= quota ? "bg-emerald-500" : "bg-[#2563EB]"
@@ -562,8 +534,7 @@ export function JobDetailView({
                   <div className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
                     <Clock className="w-4 h-4 text-slate-400 shrink-0" />
                     <span className="text-slate-600">
-                      Thời hạn: <strong>{expiry ? format(expiry, "dd/MM/yyyy") : "Không giới hạn"}</strong>
-                      {isExpired ? " (Đã hết hạn)" : daysLeft !== null && daysLeft <= 3 && daysLeft >= 0 ? ` (Còn ${daysLeft === 0 ? "hôm nay" : `${daysLeft} ngày`})` : ""}
+                      Hạn nộp · <strong>{expiry ? format(expiry, "dd/MM/yyyy") : "Không giới hạn"}</strong>
                     </span>
                   </div>
                   <div className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
@@ -593,7 +564,9 @@ export function JobDetailView({
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold block uppercase">Hình thức</span>
-                  <span className="text-xs font-bold text-slate-700">{job.employmentType || "Toàn thời gian"}</span>
+                  <span className="text-xs font-bold text-slate-700">
+                    {employmentTypeLabels[job.employmentType as keyof typeof employmentTypeLabels] ?? "Chưa cập nhật"}
+                  </span>
                 </div>
               </div>
 
@@ -604,7 +577,7 @@ export function JobDetailView({
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold block uppercase">Mức lương</span>
                   <span className="text-xs font-bold text-slate-700">
-                    {job.minSalary ? `${job.minSalary.toLocaleString()} - ${job.maxSalary?.toLocaleString()} ${job.currency || 'VND'}` : "Thỏa thuận"}
+                    {formatSalary(job.minSalary ?? null, job.maxSalary ?? null, job.currency || "VND")}
                   </span>
                 </div>
               </div>
@@ -623,7 +596,7 @@ export function JobDetailView({
             {/* Description */}
             <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
               <h3 className="text-base font-extrabold text-[#1F2937] flex items-center gap-2 border-b pb-2">
-                <FileText className="w-5 h-5 text-[#2563EB]" /> Mô tả Công việc (Job Description)
+                <FileText className="w-5 h-5 text-[#2563EB]" /> Mô tả công việc
               </h3>
               <div className="text-xs text-slate-700 leading-relaxed whitespace-pre-line font-medium">
                 {job.description}
@@ -633,7 +606,7 @@ export function JobDetailView({
             {/* Requirements */}
             <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-3">
               <h3 className="text-base font-extrabold text-[#1F2937] flex items-center gap-2 border-b pb-2">
-                <CheckCircle2 className="w-5 h-5 text-[#2563EB]" /> Yêu cầu ứng viên (Requirements)
+                <CheckCircle2 className="w-5 h-5 text-[#2563EB]" /> Yêu cầu ứng viên
               </h3>
               <div className="text-xs text-slate-700 leading-relaxed whitespace-pre-line font-medium">
                 {job.requirements || "Không có yêu cầu chi tiết."}
@@ -652,7 +625,7 @@ export function JobDetailView({
 
               <div className="space-y-3">
                 <div>
-                  <span className="text-xs font-bold text-[#2563EB] block mb-1.5">Bắt buộc (Mandatory):</span>
+                  <span className="mb-1.5 block text-xs font-bold text-blue-700">Kỹ năng bắt buộc</span>
                   <div className="flex flex-wrap gap-1.5">
                     {job.jobSkills?.filter(s => s.requirementType === "MANDATORY").map((s) => (
                       <span key={s.id} className="px-2.5 py-1 bg-blue-50 text-[#2563EB] text-xs font-bold rounded-lg border border-blue-200">
@@ -666,7 +639,7 @@ export function JobDetailView({
                 </div>
 
                 <div>
-                  <span className="text-xs font-bold text-slate-600 block mb-1.5">Ưu tiên / Điểm cộng (Preferred):</span>
+                  <span className="mb-1.5 block text-xs font-bold text-slate-600">Kỹ năng ưu tiên</span>
                   <div className="flex flex-wrap gap-1.5">
                     {job.jobSkills?.filter(s => s.requirementType !== "MANDATORY").map((s) => (
                       <span key={s.id} className="px-2.5 py-1 bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200">
@@ -694,9 +667,9 @@ export function JobDetailView({
                 </div>
 
                 <div className="flex justify-between items-center bg-[#EFF6FF] p-2.5 rounded-lg border border-blue-100">
-                  <span className="text-slate-600 font-medium">Yêu cầu level:</span>
+                  <span className="text-slate-600 font-medium">Cấp bậc yêu cầu</span>
                   <span className="font-extrabold text-[#2563EB]">
-                    {job.experienceLevel || "JUNIOR"} · {job.levelRequirementMode === "REQUIRED" ? "Bắt buộc" : "Cảnh báo"}
+                    {experienceLabel} · {job.levelRequirementMode === "REQUIRED" ? "Bắt buộc" : "Tham khảo"}
                   </span>
                 </div>
 
@@ -706,10 +679,10 @@ export function JobDetailView({
                 </div>
 
                 <div className="flex justify-between items-center bg-[#EFF6FF] p-2.5 rounded-lg border border-blue-100">
-                  <span className="text-slate-600 font-medium">Loại nếu thiếu Skill bắt buộc:</span>
+                  <span className="text-slate-600 font-medium">Loại nếu thiếu kỹ năng bắt buộc</span>
                   <span className={`font-bold px-2 py-0.5 rounded text-[11px] ${job.rejectOnMissingMandatory !== false ? "bg-rose-100 text-rose-700" : "bg-slate-200 text-slate-700"
                     }`}>
-                    {job.rejectOnMissingMandatory !== false ? "Bật (Auto-Reject)" : "Tắt"}
+                    {job.rejectOnMissingMandatory !== false ? "Bật" : "Tắt"}
                   </span>
                 </div>
 
@@ -739,8 +712,7 @@ export function JobDetailView({
 
           </div>
         </div>
-        );
-      })()}
+      )}
 
       {/* TAB 2: AI Candidate Evaluation — Candidate Scoring Workspace */}
       {activeTab === "candidates" && (

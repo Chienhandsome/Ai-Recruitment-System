@@ -3,12 +3,15 @@ import { z } from 'zod';
 export const SkillInfoSchema = z.object({
   name: z.string(),
   isMandatory: z.boolean().default(false),
+  source: z.string().nullish(),
+  requires_interview_verification: z.boolean().nullish(),
 });
 
 export const EvidenceSchema = z.object({
   skillName: z.string(),
   evidenceText: z.string(),
   source: z.string().default('Context'),
+  requires_interview_verification: z.boolean().nullish(),
 });
 
 const ExperienceLevelSchema = z.enum([

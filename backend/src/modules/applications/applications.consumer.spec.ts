@@ -2,7 +2,7 @@
 import { ApplicationsConsumer } from './applications.consumer';
 
 describe('ApplicationsConsumer experience-level persistence', () => {
-  it('persists a validated level assessment with the AI result', async () => {
+  it('persists a validated level assessment and skill sources with the AI result', async () => {
     const tx = {
       aiMatchingResult: {
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -49,10 +49,15 @@ describe('ApplicationsConsumer experience-level persistence', () => {
         other_score: 80,
         strengths: [],
         gaps: [],
-        matched_skills: [],
-        missing_skills: [],
+        matched_skills: [{ name: 'GitHub', source: 'Suy luận từ dự án: Zolo', requires_interview_verification: true }],
+        missing_skills: [{ name: 'Dart', source: null }],
         missing_required_skills: [],
-        evidence: [],
+        evidence: [{
+          skillName: 'GitHub',
+          source: 'Suy luận từ dự án: Zolo',
+          evidenceText: 'Project context',
+          requires_interview_verification: true,
+        }],
         confidence_score: 0.9,
         evidence_confidence: 0.8,
         domain_compatibility: 0.95,
@@ -146,6 +151,9 @@ describe('ApplicationsConsumer experience-level persistence', () => {
         levelGap: 1,
         levelEligible: false,
         levelConfidence: 0.9,
+        matchedSkills: [{ name: 'GitHub', isMandatory: false, source: 'Suy luận từ dự án: Zolo', requires_interview_verification: true }],
+        missingSkills: [{ name: 'Dart', isMandatory: false, source: null }],
+        evidence: [{ skillName: 'GitHub', source: 'Suy luận từ dự án: Zolo', evidenceText: 'Project context', requires_interview_verification: true }],
         inputSnapshot: expect.objectContaining({
           score_breakdown: expect.objectContaining({
             skills: expect.objectContaining({ earned_points: 31 }),

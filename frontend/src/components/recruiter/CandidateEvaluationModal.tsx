@@ -475,7 +475,7 @@ function EducationPillarDetail({ aiResult, job, educations }: { aiResult: any; j
                 <div key={i} className="p-3.5 bg-white rounded-xl border border-purple-100 shadow-2xs space-y-2">
                   <div className="flex justify-between items-start">
                     <div>
-                      <p className="text-xs font-black text-slate-900">🎓 {edu.schoolName}</p>
+                      <p className="text-xs font-black text-slate-900">{edu.schoolName}</p>
                       <p className="text-[11px] font-bold text-purple-700 mt-0.5">{edu.degree}</p>
                     </div>
                     <span className="text-[10px] bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded font-bold shrink-0">

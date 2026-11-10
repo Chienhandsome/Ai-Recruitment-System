@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   User, Sparkles, Code, Briefcase, GraduationCap, Award,
-  ShieldCheck, AlertTriangle, ThumbsUp, ThumbsDown, Mail, Phone,
+  ShieldCheck, AlertTriangle, Mail, Phone,
   DollarSign, FolderGit2, Calendar, CheckCircle2, XCircle, ArrowRight,
   Search, Filter, Clock, ChevronRight, Video, Plus, ExternalLink,
-  HelpCircle, Eye, Info, Check, X, AlertCircle, Globe, Gift, Edit3,
+  HelpCircle, Eye, Info, X, AlertCircle, Globe, Gift, Edit3,
   RotateCcw, Loader2, Play, Bot
 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,6 +15,8 @@ import {
   type RecruiterApplicationDetail,
 } from "@/lib/recruiter-api";
 import { ApplicationStageActions } from "./applications/ApplicationStageActions";
+import { SkillEvidencePanel } from "./applications/SkillEvidencePanel";
+import { AiReviewSummary } from "./applications/AiReviewSummary";
 import { applicationStageLabels, applicationStageStyles } from "@/lib/application-stage";
 import {
   type InterviewData,
@@ -60,6 +62,12 @@ interface CandidateScoringWorkspaceProps {
 const AI_PENDING_STATUSES = new Set([
   "UPLOADED", "QUEUED", "PARSING", "NORMALIZING", "MATCHING", "SCORING"
 ]);
+const matchLabels: Record<string, string> = {
+  HIGH: "Phù hợp cao",
+  MEDIUM: "Phù hợp trung bình",
+  LOW: "Phù hợp thấp",
+};
+const scoreFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
 function isAiEvaluationPending(status: unknown): boolean {
   return typeof status === "string" && AI_PENDING_STATUSES.has(status);
@@ -78,6 +86,11 @@ export function CandidateScoringWorkspace({
 }: CandidateScoringWorkspaceProps) {
   // Local state for search, filter & active explanation dimension
   const [searchQuery, setSearchQuery] = useState("");
+  const [showCandidatePicker, setShowCandidatePicker] = useState(false);
+  const [candidateView, setCandidateView] = useState<"score" | "profile">("score");
+  const evidencePanel = useRef<HTMLDivElement>(null);
+  const candidateSummary = useRef<HTMLElement>(null);
+  const candidateWorkspace = useRef<HTMLDivElement>(null);
   const [levelFilter, setLevelFilter] = useState<"ALL" | "HIGH" | "MEDIUM" | "LOW">("ALL");
   const [activePillar, setActivePillar] = useState<PillarDimension | null>("skills");
   const [showWorkspaceOfferModal, setShowWorkspaceOfferModal] = useState(false);
@@ -150,10 +163,8 @@ export function CandidateScoringWorkspace({
   }, [applications, searchQuery, levelFilter]);
 
   // Determine active candidate
-  const currentAppListItem = useMemo(() => {
-    if (!sortedAndFilteredApps.length) return null;
-    return sortedAndFilteredApps.find((app) => app.id === selectedAppId) || sortedAndFilteredApps[0];
-  }, [sortedAndFilteredApps, selectedAppId]);
+  const currentAppListItem = applications.find((app) => app.id === selectedAppId)
+    ?? sortedAndFilteredApps[0] ?? null;
 
   const activeAppId = currentAppListItem?.id || null;
 
@@ -184,7 +195,7 @@ export function CandidateScoringWorkspace({
     } else {
       setWorkspaceDisputes([]);
     }
-  }, [activeAppId, token]);
+  }, [activeAppId, token, setSelectedDisputeId]);
 
   useEffect(() => {
     loadWorkspaceContract();
@@ -203,9 +214,10 @@ export function CandidateScoringWorkspace({
     ? selectedApplicationDetail
     : null;
 
+  const interviewRounds = detail?.interviewProcess?.rounds;
   const aiInterviewToReview = useMemo(() => {
-    if (!detail?.interviewProcess?.rounds) return null;
-    const rounds = detail.interviewProcess.rounds;
+    if (!interviewRounds) return null;
+    const rounds = interviewRounds;
     for (let i = 0; i < rounds.length; i++) {
       const r = rounds[i];
       const completedSession = (r.aiInterviewSessions || []).find(
@@ -221,7 +233,7 @@ export function CandidateScoringWorkspace({
       }
     }
     return null;
-  }, [detail?.interviewProcess?.rounds]);
+  }, [interviewRounds]);
 
   const snapshot = detail?.profileSnapshot as {
     evaluationInput?: {
@@ -272,6 +284,16 @@ export function CandidateScoringWorkspace({
       }))) || []
   ) as Array<Record<string, any>>;
 
+  const projectNames = projects.map((project) => typeof project.projectName === "string" ? project.projectName : "");
+  const openProfileProject = (index: number) => {
+    setCandidateView("profile");
+    requestAnimationFrame(() => {
+      const project = document.getElementById(`candidate-project-${index}`);
+      project?.focus({ preventScroll: true });
+      project?.scrollIntoView({ block: "start" });
+    });
+  };
+
   const certifications = (((detail?.candidate as any)?.certifications?.length
     ? (detail?.candidate as any).certifications
     : ((snapshotProfile as any)?.certifications ?? []).map((item: any) => ({
@@ -301,7 +323,13 @@ export function CandidateScoringWorkspace({
   const aiResult = (detail?.latestAiResult as any) || (currentAppListItem?.aiMatchingResults?.[0] as any);
   const candUser = detail?.candidate || currentAppListItem?.candidate?.user;
   const desiredTitle = detail?.candidate?.desiredTitle || currentAppListItem?.candidate?.desiredTitle;
-  const overallScore = aiResult ? Math.round(Number(aiResult.overallScore)) : 0;
+  const stage = detail?.currentStage ?? currentAppListItem?.currentStage;
+  const stageLabel = applicationStageLabels[stage as keyof typeof applicationStageLabels] || stage;
+  const stageStyle = applicationStageStyles[stage as keyof typeof applicationStageStyles] || "bg-slate-100 text-slate-700 border-slate-200";
+  const savedScore = aiResult?.overallScore == null ? NaN : Number(aiResult.overallScore);
+  const hasScore = Number.isFinite(savedScore);
+  const hasScoreDetails = hasScore && Boolean(detail?.latestAiResult);
+  const overallScore = hasScore ? Math.round(savedScore) : 0;
   const matchLevel = aiResult?.matchLevel || "UNDETERMINED";
   const isPending = !aiResult && isAiEvaluationPending(currentAppListItem?.processingStatus);
   const isFailed = !aiResult && currentAppListItem?.processingStatus === "FAILED";
@@ -346,7 +374,7 @@ export function CandidateScoringWorkspace({
 
   const displayedBreakdownTotal = +(sPts + ePts + edPts + oPts).toFixed(1);
   const mandatoryRatio = Number(scoringDetails.mandatory_ratio ?? 1);
-  const mandatoryStatus = scoringDetails.mandatory_status || "PASS";
+  const mandatoryStatus = scoringDetails.mandatory_status;
   const mandatoryFailures: Array<{
     type?: string;
     requirement?: string;
@@ -432,7 +460,19 @@ export function CandidateScoringWorkspace({
         {/* ======================================================================= */}
         {/* LEFT COLUMN: CANDIDATE MASTER LIST (lg:col-span-4)                      */}
         {/* ======================================================================= */}
-        <div className="lg:col-span-4 space-y-3">
+        <button
+          type="button"
+          aria-expanded={showCandidatePicker}
+          aria-controls="scoring-candidate-picker"
+          onClick={() => setShowCandidatePicker((visible) => !visible)}
+          className="min-h-10 justify-self-start rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600 lg:hidden"
+        >
+          {showCandidatePicker ? "Ẩn danh sách ứng viên" : "Đổi ứng viên"}
+        </button>
+        <div
+          id="scoring-candidate-picker"
+          className={`${showCandidatePicker ? "block" : "hidden"} min-w-0 space-y-3 lg:sticky lg:top-[4.75rem] lg:col-span-4 lg:block lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:p-1`}
+        >
           {/* Search & Filter Header */}
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
@@ -457,7 +497,7 @@ export function CandidateScoringWorkspace({
             </div>
 
             {/* Match Level Filter Chips */}
-            <div className="flex items-center gap-1.5 pt-1 overflow-x-auto text-[11px] font-bold">
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setLevelFilter("ALL")}
@@ -478,7 +518,7 @@ export function CandidateScoringWorkspace({
                     : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
                 }`}
               >
-                Cao (≥80đ)
+                Phù hợp cao
               </button>
               <button
                 type="button"
@@ -506,7 +546,7 @@ export function CandidateScoringWorkspace({
           </div>
 
           {/* Candidate List Cards */}
-          <div className="space-y-2 max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
+          <div className="space-y-2">
             {sortedAndFilteredApps.length > 0 ? (
               sortedAndFilteredApps.map((app, idx) => {
                 const appAi = app.aiMatchingResults?.[0];
@@ -516,29 +556,32 @@ export function CandidateScoringWorkspace({
                 const appPending = !appAi && isAiEvaluationPending(app.processingStatus);
 
                 return (
-                  <div
+                  <button
                     key={app.id}
-                    onClick={() => onSelectApplication(app.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onSelectApplication(app.id);
+                    type="button"
+                    onClick={() => {
+                      setShowCandidatePicker(false);
+                      setCandidateView("score");
+                      onSelectApplication(app.id);
+                      if (showCandidatePicker) {
+                        requestAnimationFrame(() => {
+                          candidateSummary.current?.focus({ preventScroll: true });
+                          candidateSummary.current?.scrollIntoView({ block: "start" });
+                        });
                       }
                     }}
-                    aria-label={`Ứng viên ${appUser?.fullName || "Ứng viên"}, điểm AI: ${score} trên 100`}
-                    aria-selected={isSelected}
-                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative ${
+                    aria-label={`Ứng viên ${appUser?.fullName || "Ứng viên"} · ${appAi ? `${score}/100 điểm phù hợp` : appPending ? "Đang phân tích" : "Chưa có điểm"}`}
+                    aria-pressed={isSelected}
+                    className={`relative block w-full rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
                       isSelected
                         ? "bg-[#EFF6FF] border-[#2563EB] shadow-md ring-2 ring-[#2563EB]/20 z-10"
                         : "bg-white border-slate-200 hover:border-blue-300 hover:bg-slate-50/80"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    <span className="flex items-start justify-between gap-3">
                       {/* Rank & Avatar & Name */}
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${
                             idx === 0
                               ? "bg-amber-100 text-amber-800 border border-amber-300"
@@ -550,34 +593,37 @@ export function CandidateScoringWorkspace({
                           }`}
                         >
                           #{idx + 1}
-                        </div>
+                        </span>
 
-                        <div className="w-9 h-9 rounded-full bg-[#2563EB] text-white font-black flex items-center justify-center text-xs overflow-hidden shrink-0 shadow-2xs">
+                        <span className="w-9 h-9 rounded-full bg-[#2563EB] text-white font-black flex items-center justify-center text-xs overflow-hidden shrink-0 shadow-2xs">
                           {appUser?.avatarUrl ? (
                             <img src={appUser.avatarUrl} alt="" className="w-full h-full object-cover" />
                           ) : (
                             appUser?.fullName?.charAt(0) || "U"
                           )}
-                        </div>
+                        </span>
 
-                        <div className="min-w-0">
-                          <h4 className="font-extrabold text-xs text-[#1F2937] truncate">
+                        <span className="min-w-0">
+                          <span className="block font-extrabold text-xs text-[#1F2937] truncate">
                             {appUser?.fullName || "Ứng viên"}
-                          </h4>
-                          <p className="text-[11px] text-slate-500 truncate">
+                          </span>
+                          <span className="block text-[11px] text-slate-500 truncate">
                             {app.candidate?.desiredTitle || "Ứng viên"}
-                          </p>
-                        </div>
-                      </div>
+                          </span>
+                        </span>
+                      </span>
 
                       {/* Score Badge */}
-                      <div className="text-right shrink-0">
+                      <span className="text-right shrink-0">
                         {appPending ? (
                           <span className="text-[10px] font-bold px-2 py-1 rounded-md bg-blue-50 text-[#2563EB] animate-pulse">
                             Đang chấm...
                           </span>
+                        ) : !appAi ? (
+                          <span className="text-xs text-slate-600">Chưa có điểm</span>
                         ) : (
-                          <div className="flex flex-col items-end">
+                          <span className="flex flex-col items-end">
+                            <span className="mb-1 text-[10px] font-medium text-slate-600">Điểm phù hợp CV–JD</span>
                             <span
                               className={`text-base font-black leading-none ${
                                 score >= (job.autoShortlistThreshold || 80)
@@ -598,15 +644,16 @@ export function CandidateScoringWorkspace({
                                   : "bg-rose-50 text-rose-700 border-rose-200"
                               }`}
                             >
-                              {appAi?.matchLevel || "LOW"}
+                              {matchLabels[appAi.matchLevel] ?? "Chưa phân loại"}
                             </span>
-                          </div>
+                          </span>
                         )}
-                      </div>
-                    </div>
+                      </span>
+                    </span>
 
                     {/* Bottom Metadata: Stage */}
-                    <div className="flex items-center justify-end gap-2 mt-2.5 pt-2 border-t border-slate-100 text-[10px]">
+                    <span className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
+                      <span className="font-medium text-slate-600">Trạng thái tuyển dụng</span>
                       <span
                         className={`font-bold px-2 py-0.5 rounded border ${
                           applicationStageStyles[app.currentStage as keyof typeof applicationStageStyles] ||
@@ -615,8 +662,8 @@ export function CandidateScoringWorkspace({
                       >
                         {applicationStageLabels[app.currentStage as keyof typeof applicationStageLabels] || app.currentStage}
                       </span>
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 );
               })
             ) : (
@@ -630,11 +677,47 @@ export function CandidateScoringWorkspace({
         {/* ======================================================================= */}
         {/* RIGHT COLUMN: CANDIDATE DETAIL & SCORING STUDIO (lg:col-span-8)         */}
         {/* ======================================================================= */}
-        <div className="lg:col-span-8 space-y-4">
+        <div ref={candidateWorkspace} className="min-w-0 scroll-mt-32 space-y-4 lg:col-span-8 lg:scroll-mt-20">
           {currentAppListItem ? (
             <>
-              {/* 1. STICKY CANDIDATE HEADER */}
-              <div className="sticky top-2 z-20 bg-white/95 backdrop-blur-md p-5 rounded-2xl border border-slate-200 shadow-md space-y-4">
+              <div className="z-20 space-y-2 rounded-xl bg-[#F8FAFC] pb-1 lg:sticky lg:top-[4.75rem]">
+              <header
+                ref={candidateSummary}
+                tabIndex={-1}
+                className="flex scroll-mt-32 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm lg:flex-nowrap"
+              >
+                <h2 className="min-w-0 break-words text-sm font-bold text-slate-950 lg:truncate" title={candUser?.fullName ?? undefined}>
+                  {candUser?.fullName || "Ứng viên"}
+                </h2>
+                <span className="text-xs font-semibold text-slate-700">
+                  {hasScore ? `Phù hợp ${overallScore}/100` : "Chưa có điểm"}
+                </span>
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${stageStyle}`}>{stageLabel}</span>
+              </header>
+              <div role="group" aria-label="Nội dung đánh giá ứng viên" className="flex gap-1 rounded-xl border border-blue-100 bg-blue-50 p-1">
+                {([
+                  { view: "score", label: "Kết quả chấm AI", panelId: "candidate-score" },
+                  { view: "profile", label: "Hồ sơ ứng viên", panelId: "candidate-profile" },
+                ] as const).map(({ view, label, panelId }) => (
+                  <button
+                    key={view}
+                    type="button"
+                    aria-pressed={candidateView === view}
+                    aria-controls={panelId}
+                    onClick={() => {
+                      setCandidateView(view);
+                      candidateWorkspace.current?.scrollIntoView({ block: "start" });
+                    }}
+                    className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                      candidateView === view ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:bg-white/70"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              </div>
+              <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   {/* Candidate Identity */}
                   <div className="flex items-center gap-3.5 min-w-0">
@@ -646,20 +729,7 @@ export function CandidateScoringWorkspace({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-lg font-black text-[#1F2937] truncate">
-                          {candUser?.fullName || "Ứng viên"}
-                        </h2>
-                        <span
-                          className={`text-xs font-black px-2.5 py-0.5 rounded-full border ${
-                            applicationStageStyles[currentAppListItem.currentStage as keyof typeof applicationStageStyles] ||
-                            "bg-slate-100 text-slate-700 border-slate-200"
-                          }`}
-                        >
-                          {applicationStageLabels[currentAppListItem.currentStage as keyof typeof applicationStageLabels] || currentAppListItem.currentStage}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 font-semibold truncate flex items-center gap-2 mt-0.5">
+                      <p className="mt-0.5 flex flex-wrap items-center gap-2 break-all text-xs font-semibold text-slate-600">
                         <span className="text-[#2563EB] font-bold">{desiredTitle || "Ứng viên"}</span>
                         <span>•</span>
                         <span>{candUser?.email}</span>
@@ -670,14 +740,15 @@ export function CandidateScoringWorkspace({
                           </>
                         )}
                       </p>
+                      <p className="mt-1 text-xs text-slate-600">Trạng thái tuyển dụng · {stageLabel}</p>
                     </div>
                   </div>
 
                   {/* AI Overall Score Hero Badge */}
-                  <div className="flex items-center gap-3 bg-gradient-to-br from-slate-50 to-blue-50/50 px-4 py-2.5 rounded-2xl border border-blue-200 shrink-0">
-                    <div className="text-right">
+                  <div className="flex flex-wrap items-start gap-3 rounded-2xl border border-blue-200 bg-slate-50 px-4 py-2.5">
+                    <div>
                       <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
-                        ĐIỂM AI MATCHING
+                        Điểm phù hợp CV–JD
                       </span>
                       <span
                         className={`text-2xl font-black ${
@@ -688,12 +759,13 @@ export function CandidateScoringWorkspace({
                             : "text-amber-500"
                         }`}
                       >
-                        {overallScore}{" "}
-                        <span className="text-xs font-normal text-slate-400">/ 100</span>
+                        {hasScore ? <>{overallScore} <span className="text-xs font-normal text-slate-600">/ 100</span></> : (
+                          <span className="text-sm font-semibold text-slate-600">{isPending ? "Đang phân tích" : "Chưa có điểm"}</span>
+                        )}
                       </span>
                     </div>
 
-                    <div className="flex flex-col items-end gap-1">
+                    {hasScore && <div className="flex flex-col items-start gap-1">
                       <div className="flex items-center gap-1.5 flex-wrap justify-end">
                         <span
                           className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
@@ -704,36 +776,40 @@ export function CandidateScoringWorkspace({
                               : "bg-rose-100 text-rose-800 border-rose-300"
                           }`}
                         >
-                          {matchLevel} MATCH
+                          {matchLabels[matchLevel] ?? "Chưa phân loại"}
                         </span>
                         {mandatoryStatus === "FAIL" ? (
                           <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border bg-rose-100 text-rose-800 border-rose-300 flex items-center gap-1">
                             <XCircle className="w-3 h-3 text-rose-600" />
-                            MANDATORY: CHƯA ĐẠT
+                            Điều kiện bắt buộc · Chưa đạt theo AI
                           </span>
                         ) : mandatoryStatus === "CONDITIONAL_PASS" ? (
                           <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border bg-amber-100 text-amber-900 border-amber-300 flex items-center gap-1 shadow-2xs">
                             <AlertTriangle className="w-3 h-3 text-amber-600" />
-                            MANDATORY: CHUYỂN GIAO (CONDITIONAL PASS)
+                            Điều kiện bắt buộc · Đạt có điều kiện theo AI
                           </span>
                         ) : mandatoryStatus === "PASS" ? (
                           <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border bg-emerald-100 text-emerald-800 border-emerald-300 flex items-center gap-1">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            MANDATORY: ĐẠT
+                            Điều kiện bắt buộc · Đạt theo AI
                           </span>
-                        ) : (
+                        ) : mandatoryStatus === "NOT_APPLICABLE" ? (
                           <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border bg-slate-100 text-slate-700 border-slate-300">
-                            MANDATORY: N/A
+                            Điều kiện bắt buộc · Không áp dụng
                           </span>
-                        )}
+                        ) : null}
                       </div>
-                      {aiResult?.confidenceScore !== undefined && (
-                        <span className="text-[10px] font-bold text-slate-500 flex items-center gap-1">
-                          <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                          Phủ dữ liệu {Math.round(Number(aiResult.confidenceScore) * 100)}%
-                        </span>
+                      {aiResult?.confidenceScore != null && Number.isFinite(Number(aiResult.confidenceScore)) && (
+                        <details className="max-w-xs text-xs text-slate-700">
+                          <summary className="cursor-pointer rounded font-semibold underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-blue-600">
+                            Độ phủ dữ liệu {Math.round(Number(aiResult.confidenceScore) * 100)}%
+                          </summary>
+                          <p className="mt-1 leading-relaxed">
+                            Dựa trên tổng số mục kỹ năng, kinh nghiệm, dự án, học vấn và chứng chỉ trong hồ sơ. Dưới 3 mục là 30%, từ 3–6 là 60%, từ 7–11 là 85%, từ 12 là 100%.
+                          </p>
+                        </details>
                       )}
-                    </div>
+                    </div>}
                   </div>
                 </div>
 
@@ -753,8 +829,10 @@ export function CandidateScoringWorkspace({
                         onCreated={onRefresh}
                       />
                       <ApplicationStageActions
+                        key={detail.id}
                         token={token}
                         applicationId={detail.id}
+                        candidateName={candUser?.fullName}
                         currentStage={detail.currentStage}
                         allowedTransitions={detail.allowedTransitions}
                         currentHrNotes={detail.hrNotes}
@@ -1230,19 +1308,34 @@ export function CandidateScoringWorkspace({
                 )}
               </div>
 
-              {/* 2. FOUR INTERACTIVE SCORE CARDS (4 TRỌNG SỐ ĐIỂM THÀNH PHẦN) */}
-              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
-                <div className="flex items-center justify-between">
+              <section id="candidate-score" aria-label="Kết quả chấm AI" hidden={candidateView !== "score"} className="space-y-4">
+              {!hasScore && (
+                <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+                  {isPending ? "AI đang chấm hồ sơ." : "Chưa có kết quả chấm AI cho hồ sơ này."}
+                </p>
+              )}
+              {hasScore && !hasScoreDetails && (
+                <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+                  Chưa có dữ liệu điểm thành phần để hiển thị.
+                </p>
+              )}
+              {hasScoreDetails && <>
+              {/* 2. Tổng quan điểm */}
+              <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-[#2563EB]" /> 4 Tiêu Chí Chấm Điểm AI (Interactive Score Cards)
+                      <Sparkles className="w-4 h-4 text-[#2563EB]" /> Tổng quan điểm
                     </h3>
                     <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                      Click vào từng thẻ để xem chi tiết bằng chứng và lý do AI chấm điểm tương ứng.
+                      Chọn một tiêu chí để xem bằng chứng và cách AI chấm điểm.
                     </p>
                   </div>
-                  <span className="text-[11px] font-mono font-bold text-[#2563EB] bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200">
-                    {sPts} + {ePts} + {edPts} + {oPts} = {overallScore} đ
+                  <span className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs text-blue-800">
+                    Tổng thành phần hiển thị {scoreFormat.format(displayedBreakdownTotal)} điểm ·{" "}
+                    {savedScore === overallScore
+                      ? `Điểm lưu ${overallScore}/100`
+                      : `${scoreFormat.format(savedScore)} → ${overallScore}/100 sau làm tròn`}
                   </span>
                 </div>
 
@@ -1283,7 +1376,7 @@ export function CandidateScoringWorkspace({
                 )}
 
                 {/* 4 Cards Grid */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3" role="tablist" aria-label="Tiêu chí chấm điểm AI">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label="Tiêu chí chấm điểm AI">
                   {pillarCards.map((card) => {
                     const Icon = card.icon;
                     const isActive = activePillar === card.id;
@@ -1292,11 +1385,13 @@ export function CandidateScoringWorkspace({
                       <button
                         key={card.id}
                         type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        aria-controls={`panel-${card.id}`}
-                        id={`tab-${card.id}`}
-                        onClick={() => setActivePillar(card.id)}
+                        aria-pressed={isActive}
+                        aria-controls="candidate-evidence"
+                        onClick={() => {
+                          setActivePillar(card.id);
+                          evidencePanel.current?.focus({ preventScroll: true });
+                          evidencePanel.current?.scrollIntoView({ block: "start" });
+                        }}
                         className={`p-3.5 rounded-xl border text-left transition-all relative overflow-hidden group focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
                           isActive
                             ? `${card.activeBorder} shadow-sm`
@@ -1368,10 +1463,12 @@ export function CandidateScoringWorkspace({
               {/* 3. DYNAMIC EXPLANATION PANEL (CHỈ DUY NHẤT 1 PANEL ĐƯỢC HIỂN THỊ) */}
               {/* ================================================================= */}
               <div
-                id={`panel-${activePillar}`}
-                role="tabpanel"
-                aria-labelledby={`tab-${activePillar}`}
-                className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-5"
+                id="candidate-evidence"
+                ref={evidencePanel}
+                tabIndex={-1}
+                role="region"
+                aria-label="Giải thích và bằng chứng"
+                className="scroll-mt-36 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:scroll-mt-44"
               >
                 {!activePillar ? (
                   <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-500 text-xs space-y-2">
@@ -1388,8 +1485,8 @@ export function CandidateScoringWorkspace({
                           <Code className="w-5 h-5" />
                         </div>
                         <div>
-                          <h4 className="font-black text-sm text-[#1F2937]">GIẢI THÍCH CHI TIẾT: TIÊU CHÍ KỸ NĂNG CHUYÊN MÔN</h4>
-                          <p className="text-xs text-slate-500">Đối chiếu danh mục kỹ năng JD với bằng chứng thực tế trong hồ sơ</p>
+                          <h4 className="font-bold text-sm text-slate-900">Đối chiếu kỹ năng với yêu cầu của tin</h4>
+                          <p className="text-xs text-slate-600">Xem nguồn và các kỹ năng cần xác minh thêm.</p>
                         </div>
                       </div>
                       <div className="text-right bg-blue-50 px-3.5 py-1.5 rounded-xl border border-blue-200 shrink-0">
@@ -1398,119 +1495,13 @@ export function CandidateScoringWorkspace({
                       </div>
                     </div>
 
-                    {/* 1. JD Requirements vs Matched Evidence */}
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h5 className="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600" /> 1. Bằng chứng Kỹ năng Xác thực thành công ({aiResult?.matchedSkills?.length || 0})
-                        </h5>
-                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          Đã xác thực qua AI Embedder & Bằng chứng thực tế
-                        </span>
-                      </div>
-
-                      {aiResult?.matchedSkills && aiResult.matchedSkills.length > 0 ? (
-                        <div className="space-y-3">
-                          {aiResult.matchedSkills.map((sk: any, i: number) => {
-                            const skName = typeof sk === "string" ? sk : sk?.name || "";
-                            const isMand = typeof sk === "object" ? Boolean(sk?.isMandatory) : !(aiResult?.missingRequiredSkills || []).includes(skName);
-                            const ev = (aiResult?.evidence || []).find((e: any) => e.skillName === skName || e.skill_name === skName);
-
-                            return (
-                              <div
-                                key={i}
-                                className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2.5 text-xs shadow-2xs"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-black text-emerald-950 text-sm flex items-center gap-1.5">
-                                      <Check className="w-4 h-4 text-emerald-700 shrink-0" /> {skName}
-                                    </span>
-                                    {sk.proficiencyLevel && (
-                                      <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-white text-emerald-800 border border-emerald-300">
-                                        Cấp độ: {sk.proficiencyLevel}
-                                      </span>
-                                    )}
-                                  </div>
-                                  {sk.is_conditional_pass ? (
-                                    <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1 shadow-2xs">
-                                      <AlertTriangle className="w-3 h-3 text-amber-600" />
-                                      Tiêu chí Chuyển giao (Conditional Pass) ✓
-                                    </span>
-                                  ) : sk.source?.startsWith("Kỹ năng chuyển giao") || sk.transfer_credit ? (
-                                    <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-300">
-                                      Chuyển giao năng lực ({Math.round((sk.transfer_credit || 0.8) * 100)}%) ✓
-                                    </span>
-                                  ) : (
-                                    <span className={`text-[10px] font-black px-2.5 py-1 rounded-full ${
-                                      isMand ? "bg-emerald-200 text-emerald-900 border border-emerald-300" : "bg-emerald-100 text-emerald-800"
-                                    }`}>
-                                      {isMand ? "Tiêu chí Tiên quyết (Mandatory) ✓" : "Kỹ năng Bổ trợ ✓"}
-                                    </span>
-                                  )}
-                                </div>
-
-                                {/* Transferable skill explanation box */}
-                                {(sk.transfer_explanation || sk.source?.startsWith("Kỹ năng chuyển giao")) && (
-                                  <div className="p-2.5 bg-blue-50/80 border border-blue-200 rounded-lg text-blue-950 text-[11px] space-y-1">
-                                    <div className="font-bold flex items-center gap-1 text-[#2563EB]">
-                                      <Sparkles className="w-3.5 h-3.5" />
-                                      <span>
-                                        Cơ chế chuyển giao: {sk.source_skill ? `Từ '${sk.source_skill}' (${sk.source_years || 0} năm)` : 'Nền tảng tương thích'} ➔ Kế thừa {sk.actual_years || 0} năm ({sk.transfer_direction || 'PEER'})
-                                      </span>
-                                    </div>
-                                    {sk.transfer_explanation && (
-                                      <p className="text-slate-600 italic">"{sk.transfer_explanation}"</p>
-                                    )}
-                                  </div>
-                                )}
-
-                                {/* Years Gap / Seniority Analysis */}
-                                {sk.years_gap?.penalty_msg ? (
-                                  <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-[11px] font-medium flex items-start gap-1.5">
-                                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                                    <span>{sk.years_gap.penalty_msg}</span>
-                                  </div>
-                                ) : sk.years_gap?.bonus_msg ? (
-                                  <div className="p-2.5 bg-emerald-100/80 border border-emerald-300 rounded-lg text-emerald-900 text-[11px] font-medium flex items-start gap-1.5">
-                                    <Sparkles className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
-                                    <span>{sk.years_gap.bonus_msg}</span>
-                                  </div>
-                                ) : null}
-
-                                {/* Quote Evidence Box */}
-                                {ev ? (
-                                  <div className="bg-white p-3 rounded-xl border border-emerald-200 shadow-2xs space-y-1.5">
-                                    <div className="flex items-center justify-between text-[11px]">
-                                      <span className="font-bold text-[#2563EB] flex items-center gap-1">
-                                        📌 Bằng chứng trích xuất từ: <strong>{ev.source}</strong>
-                                      </span>
-                                      {ev.confidence && (
-                                        <span className="text-slate-400 font-medium text-[10px]">
-                                          Độ khớp: {Math.round(Number(ev.confidence) * 100)}%
-                                        </span>
-                                      )}
-                                    </div>
-                                    <p className="italic text-xs text-slate-700 leading-relaxed bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                                      "{ev.evidenceText}"
-                                    </p>
-                                  </div>
-                                ) : (
-                                  <p className="text-[11px] text-slate-500 italic bg-white/70 p-2 rounded-lg border border-emerald-100">
-                                    Xác thực thông qua ngữ cảnh công việc và dữ liệu hồ sơ khai báo.
-                                  </p>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-slate-500 text-xs italic">
-                          Chưa tìm thấy bằng chứng kỹ năng khớp trực tiếp với yêu cầu JD.
-                        </div>
-                      )}
-                    </div>
-
+                    <SkillEvidencePanel
+                      matched={aiResult?.matchedSkills}
+                      evidence={aiResult?.evidence}
+                      projectNames={projectNames}
+                      onViewProject={openProfileProject}
+                      requiredSkills={job.jobSkills?.filter((skill) => skill.requirementType === "MANDATORY").map(({ skill }) => skill.name) ?? []}
+                    />
                     {/* 2. Missing Skills Analysis */}
                     {aiResult?.missingSkills && aiResult.missingSkills.length > 0 && (
                       <div className="space-y-3 pt-3 border-t border-slate-100">
@@ -1638,13 +1629,13 @@ export function CandidateScoringWorkspace({
                       {/* Level Evidence Items Checklist */}
                       {aiResult?.levelEvidence && (
                         <div className="pt-2 border-t border-slate-200 space-y-1.5">
-                          <span className="font-bold text-slate-700 block text-xs">Bằng chứng xác thực thâm niên & cấp bậc:</span>
+                          <span className="font-bold text-slate-700 block text-xs">Nguồn đánh giá thâm niên và cấp bậc</span>
                           <ul className="space-y-1">
                             {(Array.isArray(aiResult.levelEvidence)
                               ? aiResult.levelEvidence
                               : Array.isArray(aiResult.levelEvidence?.evidence)
                               ? aiResult.levelEvidence.evidence
-                              : ["Đã xác thực qua lịch sử công tác."]
+                              : []
                             ).map((it: string, idx: number) => (
                               <li key={idx} className="flex items-start gap-1.5 text-slate-700 text-xs">
                                 <span className="text-emerald-600 font-bold">✓</span>
@@ -1856,85 +1847,27 @@ export function CandidateScoringWorkspace({
                   </div>
                 )}
 
-                {/* ================================================================= */}
-                {/* 3B. DEDICATED STRENGTHS & GAPS STUDIO (ĐIỂM MẠNH & RỦI RO TỔNG THỂ) */}
-                {/* ================================================================= */}
                 {aiResult && (
-                  <div className="pt-4 border-t border-slate-200 space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Left: Strengths */}
-                      <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl space-y-2.5">
-                        <div className="flex items-center justify-between pb-2 border-b border-emerald-200/60">
-                          <span className="text-xs font-black text-emerald-900 flex items-center gap-1.5 uppercase tracking-wider">
-                            <ThumbsUp className="w-4 h-4 text-emerald-600" /> Điểm Mạnh Nổi Bật ({aiResult.strengths?.length || 0})
-                          </span>
-                          <span className="text-[10px] font-bold bg-emerald-200/70 text-emerald-900 px-2 py-0.5 rounded-full">
-                            CỘNG ĐIỂM
-                          </span>
-                        </div>
-                        {aiResult.strengths && aiResult.strengths.length > 0 ? (
-                          <ul className="space-y-1.5 text-xs text-slate-700">
-                            {aiResult.strengths.map((str: string, idx: number) => (
-                              <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                                <span className="text-emerald-600 font-bold shrink-0 mt-0.5">✓</span>
-                                <span>{str}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-xs text-slate-400 italic">Chưa ghi nhận điểm mạnh nổi trội.</p>
-                        )}
-                      </div>
-
-                      {/* Right: Gaps & Risks */}
-                      <div className="p-4 bg-rose-50/80 border border-rose-200 rounded-2xl space-y-2.5">
-                        <div className="flex items-center justify-between pb-2 border-b border-rose-200/60">
-                          <span className="text-xs font-black text-rose-900 flex items-center gap-1.5 uppercase tracking-wider">
-                            <ThumbsDown className="w-4 h-4 text-rose-600" /> Hạn Chế & Rủi Ro Cần Lưu Ý ({aiResult.gaps?.length || 0})
-                          </span>
-                          <span className="text-[10px] font-bold bg-rose-200/70 text-rose-900 px-2 py-0.5 rounded-full">
-                            TRỪ ĐIỂM
-                          </span>
-                        </div>
-                        {aiResult.gaps && aiResult.gaps.length > 0 ? (
-                          <ul className="space-y-1.5 text-xs text-slate-700">
-                            {aiResult.gaps.map((gap: string, idx: number) => (
-                              <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                                <span className="text-rose-600 font-bold shrink-0 mt-0.5">⚠️</span>
-                                <span>{gap}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-xs text-emerald-700 font-medium italic">Không phát hiện rủi ro hay thiếu sót đáng kể.</p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Executive AI Reasoning Summary */}
-                    {aiResult?.reasoningSummary && (
-                      <div className="p-4 bg-gradient-to-r from-blue-50/90 to-indigo-50/60 border border-blue-200 rounded-2xl space-y-1.5 text-xs">
-                        <span className="font-black text-[#2563EB] uppercase tracking-wider block text-[11px] flex items-center gap-1.5">
-                          <Sparkles className="w-4 h-4" /> TỔNG KẾT SUY LUẬN TỪ AI MATCHING ENGINE:
-                        </span>
-                        <p className="text-slate-800 leading-relaxed italic bg-white/80 p-3 rounded-xl border border-blue-100">
-                          "{aiResult.reasoningSummary}"
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                  <AiReviewSummary
+                    summary={aiResult.reasoningSummary}
+                    strengths={aiResult.strengths}
+                    gaps={aiResult.gaps}
+                    projectNames={projectNames}
+                    onViewProject={openProfileProject}
+                  />
                 )}
               </div>
 
+              </>}
+              </section>
               {/* ================================================================= */}
               {/* 4. FULL CANDIDATE PROFILE (THÔNG TIN HỒ SƠ CHI TIẾT)              */}
               {/* ================================================================= */}
-              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-5">
+              <section id="candidate-profile" aria-label="Hồ sơ ứng viên" hidden={candidateView !== "profile"} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <User className="w-4 h-4 text-[#2563EB]" /> Hồ Sơ Ứng Viên Chi Tiết (Full Candidate Profile)
+                    <User className="w-4 h-4 text-[#2563EB]" /> Hồ sơ ứng viên
                   </h3>
-                  <span className="text-[11px] text-slate-400 font-medium">Đối chiếu hồ sơ gốc</span>
                 </div>
 
                 {/* Professional Summary */}
@@ -1946,6 +1879,79 @@ export function CandidateScoringWorkspace({
                     </p>
                   </div>
                 )}
+
+                {/* Real-World Projects */}
+                <div className="space-y-3">
+                  <h5 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <FolderGit2 className="w-3.5 h-3.5 text-[#2563EB]" /> Dự án thực tế ({projects.length})
+                  </h5>
+                  {projects.length > 0 ? (
+                    <div className="space-y-3">
+                      {projects.map((proj: any, idx: number) => (
+                        <div key={idx} id={`candidate-project-${idx}`} tabIndex={-1} className="scroll-mt-36 space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs focus:outline-2 focus:outline-blue-600 lg:scroll-mt-44">
+                          <div className="flex items-center justify-between">
+                            <h6 className="font-black text-slate-900">{proj.projectName}</h6>
+                            {proj.projectRole && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">{proj.projectRole}</span>
+                            )}
+                          </div>
+                          {proj.description && <p className="text-slate-600 text-[11px] leading-relaxed">{proj.description}</p>}
+                          {proj.technologies && proj.technologies.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-1">
+                              {proj.technologies.map((t: string, tIdx: number) => (
+                                <span key={tIdx} className="px-2 py-0.5 text-[10px] font-bold bg-white text-slate-700 rounded border border-slate-200">
+                                  {t}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">Chưa cập nhật dự án.</p>
+                  )}
+                </div>
+
+                {/* Declared Skills */}
+                <div className="space-y-3">
+                  <h5 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <Code className="w-3.5 h-3.5 text-[#2563EB]" /> Kỹ năng tự khai báo ({candidateSkills.length})
+                  </h5>
+                  {candidateSkills.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                      {candidateSkills.map((sk: any, idx: number) => (
+                        <span key={idx} className="px-2.5 py-1 text-xs font-bold rounded-lg bg-white text-slate-800 border border-slate-300 shadow-2xs">
+                          {sk.skill?.name || "Kỹ năng"} <span className="text-[10px] text-[#2563EB] font-mono">({sk.proficiencyLevel})</span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">Chưa cập nhật danh sách kỹ năng.</p>
+                  )}
+                </div>
+
+                {/* Education */}
+                <div className="space-y-3">
+                  <h5 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <GraduationCap className="w-3.5 h-3.5 text-[#2563EB]" /> Học vấn & Bằng cấp ({educations.length})
+                  </h5>
+                  {educations.length > 0 ? (
+                    <div className="space-y-2">
+                      {educations.map((edu: any, idx: number) => (
+                        <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
+                          <div className="flex justify-between font-bold text-slate-900">
+                            <span>{edu.schoolName}</span>
+                            <span className="text-slate-500 font-normal text-[10px]">{edu.degree}</span>
+                          </div>
+                          <p className="text-slate-600">Chuyên ngành: <strong>{edu.major}</strong></p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">Chưa cập nhật học vấn.</p>
+                  )}
+                </div>
 
                 {/* Work Experiences */}
                 <div className="space-y-3">
@@ -1979,85 +1985,14 @@ export function CandidateScoringWorkspace({
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">Chưa cập nhật kinh nghiệm làm việc.</p>
+                    <p className="text-xs text-slate-500">Chưa cập nhật kinh nghiệm làm việc.</p>
                   )}
                 </div>
 
-                {/* Real-World Projects */}
-                <div className="space-y-3">
-                  <h5 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <FolderGit2 className="w-3.5 h-3.5 text-[#2563EB]" /> Dự án thực tế ({projects.length})
-                  </h5>
-                  {projects.length > 0 ? (
-                    <div className="space-y-3">
-                      {projects.map((proj: any, idx: number) => (
-                        <div key={idx} className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-xs">
-                          <div className="flex items-center justify-between">
-                            <h6 className="font-black text-slate-900">{proj.projectName}</h6>
-                            {proj.projectRole && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">{proj.projectRole}</span>
-                            )}
-                          </div>
-                          {proj.description && <p className="text-slate-600 text-[11px] leading-relaxed">{proj.description}</p>}
-                          {proj.technologies && proj.technologies.length > 0 && (
-                            <div className="flex flex-wrap gap-1 pt-1">
-                              {proj.technologies.map((t: string, tIdx: number) => (
-                                <span key={tIdx} className="px-2 py-0.5 text-[10px] font-bold bg-white text-slate-700 rounded border border-slate-200">
-                                  {t}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">Chưa cập nhật dự án.</p>
-                  )}
-                </div>
+              </section>
 
-                {/* Education */}
-                <div className="space-y-3">
-                  <h5 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <GraduationCap className="w-3.5 h-3.5 text-[#2563EB]" /> Học vấn & Bằng cấp ({educations.length})
-                  </h5>
-                  {educations.length > 0 ? (
-                    <div className="space-y-2">
-                      {educations.map((edu: any, idx: number) => (
-                        <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
-                          <div className="flex justify-between font-bold text-slate-900">
-                            <span>🎓 {edu.schoolName}</span>
-                            <span className="text-slate-500 font-normal text-[10px]">{edu.degree}</span>
-                          </div>
-                          <p className="text-slate-600">Chuyên ngành: <strong>{edu.major}</strong></p>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">Chưa cập nhật học vấn.</p>
-                  )}
-                </div>
-
-                {/* Declared Skills */}
-                <div className="space-y-3">
-                  <h5 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <Code className="w-3.5 h-3.5 text-[#2563EB]" /> Kỹ năng tự khai báo ({candidateSkills.length})
-                  </h5>
-                  {candidateSkills.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                      {candidateSkills.map((sk: any, idx: number) => (
-                        <span key={idx} className="px-2.5 py-1 text-xs font-bold rounded-lg bg-white text-slate-800 border border-slate-300 shadow-2xs">
-                          {sk.skill?.name || "Kỹ năng"} <span className="text-[10px] text-[#2563EB] font-mono">({sk.proficiencyLevel})</span>
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">Chưa cập nhật danh sách kỹ năng.</p>
-                  )}
-                </div>
-
-                {/* Interviews List */}
-                <div className="space-y-3">
+              {/* Interviews List */}
+              <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                     <h5 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-[#2563EB]" /> Lịch phỏng vấn & Đánh giá (
@@ -2277,7 +2212,6 @@ export function CandidateScoringWorkspace({
                   ) : (
                     <p className="text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">Chưa có lịch phỏng vấn.</p>
                   )}
-                </div>
               </div>
             </>
           ) : (

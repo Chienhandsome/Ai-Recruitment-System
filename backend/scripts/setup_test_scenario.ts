@@ -115,7 +115,7 @@ async function main() {
   // --------------------------------------------------------------------------------
   // 3. TẠO ỨNG VIÊN "ĐA CHIỀU / VÙNG XÁM": CÓ NĂNG LỰC NHƯNG THIẾU KINH NGHIỆM & THIẾU IB DIPLOMA
   // --------------------------------------------------------------------------------
-  console.log('\n🎓 2. Đang tạo hồ sơ ứng viên "Vùng xám" (Thiếu 1 năm kinh nghiệm, khuyết kỹ năng IB)...');
+  console.log('\n 2. Đang tạo hồ sơ ứng viên "Vùng xám" (Thiếu 1 năm kinh nghiệm, khuyết kỹ năng IB)...');
 
   const candEmail = 'candidate_difficult@recruitment.com';
   const candPassword = 'Password123@';

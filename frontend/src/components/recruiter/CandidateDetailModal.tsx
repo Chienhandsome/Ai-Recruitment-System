@@ -308,8 +308,8 @@ export function CandidateDetailModal({
                   <GraduationCap className="w-4 h-4 text-[#2563EB]" /> Học vấn & Chứng chỉ
                 </h3>
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 space-y-1">
-                  <p>🎓 <strong>Bằng cấp:</strong> {candidate.educationAnalysis?.degreeLevel || "Đại học"} - {candidate.educationAnalysis?.schoolName || "Đã xác minh"}</p>
-                  <p>📜 <strong>Chứng chỉ:</strong> {candidate.certificateAnalysis?.matchedCertificates?.join(", ") || "Chưa ghi nhận"}</p>
+                  <p><strong>Bằng cấp:</strong> {candidate.educationAnalysis?.degreeLevel || "Đại học"} - {candidate.educationAnalysis?.schoolName || "Đã xác minh"}</p>
+                  <p><strong>Chứng chỉ:</strong> {candidate.certificateAnalysis?.matchedCertificates?.join(", ") || "Chưa ghi nhận"}</p>
                 </div>
               </div>
             </div>

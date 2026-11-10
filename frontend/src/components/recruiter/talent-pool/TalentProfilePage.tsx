@@ -8,7 +8,6 @@ import {
   ExternalLink,
   FileText,
   Loader2,
-  LockKeyhole,
   RefreshCw,
   Send,
   X,
@@ -26,6 +25,7 @@ import { RecruiterHeader } from '../RecruiterHeader';
 import { RecruiterProfileModal } from '../RecruiterProfileModal';
 import { TalentSkills } from './TalentCandidateCard';
 import { InviteTalentModal } from './InviteTalentModal';
+import { TalentContactUnlock } from './TalentContactUnlock';
 
 function webLink(value: string | null | undefined) {
   try {
@@ -189,7 +189,13 @@ export function TalentProfilePage({
     setRevision((value) => value + 1);
   };
   const unlock = async () => {
-    if (acting.current) return;
+    if (
+      acting.current ||
+      !candidate ||
+      candidate.contactUnlocked ||
+      remaining === null ||
+      remaining <= 0
+    ) return;
     acting.current = true;
     setBusy('unlock');
     setActionError(null);
@@ -441,16 +447,13 @@ export function TalentProfilePage({
                     ) : (
                       <div>
                         <p className="mb-4 text-sm leading-6">
-                          Mở khóa để xem thông tin liên hệ và CV gốc. Xem lại không mất thêm lượt.
+                          Mở khóa để xem thông tin liên hệ và CV gốc.
                         </p>
-                        <button
-                          onClick={() => void unlock()}
-                          disabled={!!busy || remaining === null || remaining <= 0}
-                          className={`${button} w-full bg-blue-600 text-white hover:bg-blue-700`}
-                        >
-                          <LockKeyhole className="size-4" />
-                          {busy === 'unlock' ? 'Đang mở khóa...' : 'Mở khóa · 1 lượt'}
-                        </button>
+                        <TalentContactUnlock
+                          canUnlock={!busy && remaining !== null && remaining > 0}
+                          unlocking={busy === 'unlock'}
+                          onUnlock={() => void unlock()}
+                        />
                         <p className="mt-3 text-xs text-slate-500">
                           {remaining === null
                             ? 'Chưa xác định hạn mức.'

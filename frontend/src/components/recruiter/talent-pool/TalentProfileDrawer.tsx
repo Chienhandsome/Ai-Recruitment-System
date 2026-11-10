@@ -8,7 +8,6 @@ import {
   ExternalLink,
   GraduationCap,
   Loader2,
-  LockKeyhole,
   Mail,
   MapPin,
   Phone,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { TalentPoolCard } from '@/lib/billing-api';
 import { TalentSkills } from './TalentCandidateCard';
+import { TalentContactUnlock } from './TalentContactUnlock';
 
 function safeWebLink(value: string) {
   try {
@@ -40,6 +40,8 @@ export function TalentProfileDrawer({
   loading,
   unlocking,
   canUnlock,
+  focusContact,
+  quotaStale,
   error,
   onClose,
   onRetry,
@@ -50,6 +52,8 @@ export function TalentProfileDrawer({
   loading: boolean;
   unlocking: boolean;
   canUnlock: boolean;
+  focusContact: boolean;
+  quotaStale: boolean;
   error: string | null;
   onClose: () => void;
   onRetry: () => void;
@@ -57,7 +61,9 @@ export function TalentProfileDrawer({
   onInvite: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const contactHeading = useRef<HTMLHeadingElement>(null);
   const open = candidate !== null;
+  const contactUnlocked = candidate?.contactUnlocked;
   useEffect(() => {
     const element = dialog.current;
     if (!element || !open) return;
@@ -69,6 +75,13 @@ export function TalentProfileDrawer({
       document.body.style.overflow = previousOverflow;
     };
   }, [open]);
+
+  useEffect(() => {
+    const heading = contactHeading.current;
+    if (!open || !focusContact || loading || !heading) return;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
+  }, [open, focusContact, loading, contactUnlocked]);
 
   return (
     <dialog
@@ -132,11 +145,15 @@ export function TalentProfileDrawer({
               </section>
             )}
             <section className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
-              <h3 className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+              <h3 ref={contactHeading} tabIndex={-1} className="flex scroll-mt-4 items-center gap-2 rounded-sm text-sm font-extrabold text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600">
                 <ShieldCheck className="size-4 text-blue-600" />
                 Thông tin liên hệ
               </h3>
-              {candidate.contactUnlocked && candidate.contact ? (
+              {loading ? (
+                <p role="status" className="mt-2 text-sm text-slate-600">Đang kiểm tra thông tin liên hệ…</p>
+              ) : error ? (
+                <p className="mt-2 text-sm text-slate-600">Chưa tải được thông tin liên hệ.</p>
+              ) : candidate.contactUnlocked && candidate.contact ? (
                 <div className="mt-3 space-y-3 text-sm">
                   <a
                     href={`mailto:${candidate.contact.email}`}
@@ -182,11 +199,29 @@ export function TalentProfileDrawer({
                     ) : null;
                   })}
                 </div>
+              ) : candidate.contactUnlocked ? (
+                <p className="mt-2 text-sm text-slate-600">Chưa có thông tin liên hệ để hiển thị.</p>
               ) : (
-                <p className="mt-2 text-xs leading-5 text-slate-600">
-                  {candidate.privacyNote ||
-                    'Thông tin liên hệ được ẩn để bảo vệ quyền riêng tư. Mở khóa bằng 1 lượt trong gói của bạn.'}
-                </p>
+                <div className="mt-3 space-y-3">
+                  <p className="text-sm leading-5 text-slate-600">
+                    {candidate.privacyNote || 'Thông tin liên hệ được ẩn cho đến khi mở khóa.'}
+                  </p>
+                  <TalentContactUnlock
+                    key={candidate.id}
+                    canUnlock={canUnlock}
+                    unlocking={unlocking}
+                    confirmInitially={focusContact}
+                    onUnlock={onUnlock}
+                  />
+                  {!canUnlock && (
+                    <p className="text-xs text-slate-600">
+                      {quotaStale ? 'Làm mới danh sách để cập nhật số lượt còn lại.' : 'Bạn không còn lượt mở liên hệ.'}{' '}
+                      <Link href="/recruiter/billing" className="font-semibold text-blue-700 underline">
+                        Xem gói dịch vụ
+                      </Link>
+                    </p>
+                  )}
+                </div>
               )}
             </section>
             {error ? (
@@ -272,7 +307,7 @@ export function TalentProfileDrawer({
             >
               <ExternalLink className="size-4" /> Xem hồ sơ đầy đủ
             </Link>
-            {candidate.contactUnlocked ? (
+            {candidate.contactUnlocked && !loading && !error && (
               <div className="space-y-3">
                 <p className="flex items-center justify-center gap-2 text-xs font-semibold text-emerald-700">
                   <CheckCircle2 className="size-4" />
@@ -288,33 +323,6 @@ export function TalentProfileDrawer({
                   Mời ứng tuyển
                 </button>
               </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={onUnlock}
-                  disabled={!canUnlock || unlocking || loading || !!error}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 py-3 text-xs font-bold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
-                >
-                  {unlocking ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <LockKeyhole className="size-4" />
-                  )}
-                  {unlocking ? 'Đang mở liên hệ...' : 'Mở liên hệ · 1 lượt'}
-                </button>
-                {!canUnlock && (
-                  <p className="mt-2 text-center text-xs text-slate-600">
-                    Bạn đã hết lượt.{' '}
-                    <Link
-                      href="/recruiter/billing"
-                      className="font-semibold text-blue-700 underline"
-                    >
-                      Xem gói dịch vụ
-                    </Link>
-                  </p>
-                )}
-              </>
             )}
           </footer>
         </div>

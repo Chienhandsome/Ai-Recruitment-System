@@ -206,14 +206,9 @@ export default async function CandidateHomePage({
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h2 id="job-results-heading" className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
-                    {isRecommendedTab ? 'Đề xuất nổi bật' : 'Việc làm mới nhất'}
+                    {isRecommendedTab ? 'Đề xuất dựa trên hồ sơ của bạn' : 'Việc làm mới nhất'}
                   </h2>
-                  {isRecommendedTab && (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#1D4ED8]">
-                      <Sparkles className="size-3.5" />
-                      Cá nhân hóa
-                    </span>
-                  )}
+
                 </div>
                 <p className="mt-1.5 text-sm text-slate-500">
                   {jobs.meta.total > 0

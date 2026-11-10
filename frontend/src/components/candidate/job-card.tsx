@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock3,
   MapPin,
-  Sparkles,
   WalletCards,
 } from 'lucide-react';
 import type { CandidateJobSummary } from '@/lib/candidate-api';
@@ -54,7 +53,7 @@ export function JobCard({ job }: { job: CandidateJobSummary }) {
             <p className="min-w-0 truncate pt-0.5 text-sm font-medium text-slate-500">{companyName}</p>
             {match && typeof job.matchScore === 'number' && job.matchScore > 0 && (
               <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${match.className}`}>
-                <Sparkles className="size-3.5" />
+                <span>mức độ phù hợp</span>
                 <span className="font-mono">{job.matchScore}%</span>
                 <span className="hidden 2xl:inline">{match.label}</span>
               </span>

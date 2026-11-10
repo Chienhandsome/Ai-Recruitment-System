@@ -663,12 +663,12 @@ export function CandidatePremiumActions({
         </div>
       </div>
 
-      <div className={`flex flex-col ${compact ? "gap-1.5" : "gap-2"}`}>
+      <div className={`flex ${compact ? "flex-wrap gap-2" : "flex-col gap-2"}`}>
         <Button
           type="button"
           variant="outline"
           size={compact ? "sm" : "default"}
-          className="w-full justify-center border-slate-200 font-semibold text-[#1F2937] hover:border-[#93C5FD] hover:bg-white hover:text-[#2563EB]"
+          className={`${compact ? "" : "w-full"} justify-center border-slate-200 font-semibold text-[#1F2937] hover:border-[#93C5FD] hover:bg-white hover:text-[#2563EB]`}
           disabled={analyzing || loadingSaved}
           onClick={() => void handleAnalyze()}
         >
@@ -681,13 +681,14 @@ export function CandidatePremiumActions({
         </Button>
         <Button
           type="button"
+          variant={compact ? "outline" : "default"}
           size={compact ? "sm" : "default"}
-          className="w-full justify-center bg-[#2563EB] font-semibold hover:bg-[#1D4ED8]"
+          className={compact ? "font-semibold text-slate-700" : "w-full justify-center bg-[#2563EB] font-semibold hover:bg-[#1D4ED8]"}
           disabled={mocking}
           onClick={() => void openMockDialog()}
         >
           <Video className="mr-2 size-4" />
-          Mock interview AI
+          Luyện phỏng vấn với AI
         </Button>
       </div>
 

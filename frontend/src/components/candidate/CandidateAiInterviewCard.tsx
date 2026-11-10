@@ -1,9 +1,7 @@
 'use client';
 
-import React from 'react';
 import {
   Bot,
-  Calendar,
   Clock,
   ExternalLink,
   CheckCircle2,
@@ -17,18 +15,20 @@ import { type AiInterviewSession, type AiInterviewStatus } from '@/lib/interview
 
 interface CandidateAiInterviewCardProps {
   session: AiInterviewSession;
+  status: AiInterviewStatus;
   roundIndex?: number;
+  contactHref?: string;
 }
 
 const aiStatusLabels: Record<AiInterviewStatus, { label: string; bg: string; text: string; border: string }> = {
   CREATED: {
-    label: 'Chưa làm bài • Sẵn sàng',
+    label: 'Chưa bắt đầu',
     bg: 'bg-blue-50',
     text: 'text-[#2563EB]',
     border: 'border-blue-200',
   },
   IN_PROGRESS: {
-    label: 'Đang làm dở',
+    label: 'Đang thực hiện',
     bg: 'bg-indigo-50',
     text: 'text-indigo-700',
     border: 'border-indigo-200',
@@ -46,7 +46,7 @@ const aiStatusLabels: Record<AiInterviewStatus, { label: string; bg: string; tex
     border: 'border-slate-300',
   },
   TERMINATED: {
-    label: 'Đã dừng / Hủy',
+    label: 'Đã kết thúc',
     bg: 'bg-rose-50',
     text: 'text-rose-700',
     border: 'border-rose-200',
@@ -55,25 +55,13 @@ const aiStatusLabels: Record<AiInterviewStatus, { label: string; bg: string; tex
 
 export function CandidateAiInterviewCard({
   session,
+  status,
   roundIndex = 1,
+  contactHref,
 }: CandidateAiInterviewCardProps) {
-  const statusConfig = aiStatusLabels[session.status] || aiStatusLabels.CREATED;
+  const statusConfig = aiStatusLabels[status];
   const expiresAt = new Date(session.expiresAt);
-  const isExpired = Date.now() > expiresAt.getTime() || session.status === 'EXPIRED';
-  const canStart = !isExpired && (session.status === 'CREATED' || session.status === 'IN_PROGRESS');
-
-  // Calculate remaining time
-  const msRemaining = expiresAt.getTime() - Date.now();
-  let remainingText = '';
-  if (msRemaining > 0 && canStart) {
-    const hours = Math.floor(msRemaining / (1000 * 60 * 60));
-    const days = Math.floor(hours / 24);
-    if (days > 0) {
-      remainingText = `(Còn khoảng ${days} ngày ${hours % 24} giờ)`;
-    } else {
-      remainingText = `(Còn khoảng ${hours} giờ)`;
-    }
-  }
+  const canStart = status === 'CREATED' || status === 'IN_PROGRESS';
 
   return (
     <div className="rounded-2xl border border-blue-100 bg-[#EFF6FF]/40 p-4 sm:p-5 shadow-xs transition-all hover:shadow-sm">
@@ -91,12 +79,12 @@ export function CandidateAiInterviewCard({
         <span
           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusConfig.bg} ${statusConfig.text} ${statusConfig.border}`}
         >
-          {session.status === 'COMPLETED' ? (
+          {status === 'COMPLETED' ? (
             <CheckCircle2 className="w-3 h-3" />
-          ) : session.status === 'EXPIRED' || session.status === 'TERMINATED' ? (
+          ) : status === 'EXPIRED' || status === 'TERMINATED' ? (
             <XCircle className="w-3 h-3" />
           ) : (
-            <Bot className="w-3 h-3 animate-pulse" />
+            <Bot className="w-3 h-3" />
           )}
           {statusConfig.label}
         </span>
@@ -108,9 +96,6 @@ export function CandidateAiInterviewCard({
           <h4 className="text-sm sm:text-base font-bold text-[#1F2937] leading-snug">
             {session.round?.title || 'Phỏng vấn sơ tuyển năng lực qua Trợ lý AI'}
           </h4>
-          <p className="text-xs text-slate-600 mt-1">
-            Buổi phỏng vấn tương tác âm thanh & video trực tuyến trên trình duyệt. Trợ lý AI sẽ lần lượt đặt các câu hỏi chuyên môn và tình huống để ghi nhận câu trả lời của bạn.
-          </p>
         </div>
 
         {/* Schedule & Expiry Time */}
@@ -127,21 +112,20 @@ export function CandidateAiInterviewCard({
                 year: 'numeric',
               })}
             </span>
-            {remainingText && (
-              <span className="text-[#2563EB] font-medium">{remainingText}</span>
-            )}
           </div>
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Được bảo mật & tự động chấm điểm</span>
-          </div>
+          {canStart && (
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Được bảo mật & tự động chấm điểm</span>
+            </div>
+          )}
         </div>
 
         {/* Status Callout or Launch Action */}
         {canStart ? (
           <div className="mt-3 pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-blue-200/80 shadow-2xs">
             <div className="space-y-0.5 text-xs">
-              <span className="font-bold text-[#1F2937] block">Sẵn sàng thực hiện bài thi</span>
+              <span className="font-bold text-[#1F2937] block">Phỏng vấn trực tuyến trên trình duyệt</span>
               <span className="text-slate-500 block">
                 Hãy chuẩn bị nơi yên tĩnh, webcam và micro hoạt động tốt trước khi bắt đầu.
               </span>
@@ -153,11 +137,11 @@ export function CandidateAiInterviewCard({
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition-all active:scale-[0.98] shrink-0"
             >
               <Video className="w-4 h-4" />
-              <span>Vào làm bài phỏng vấn AI</span>
+              <span>{status === 'IN_PROGRESS' ? 'Tiếp tục phỏng vấn AI' : 'Bắt đầu phỏng vấn AI'}</span>
               <ExternalLink className="w-3.5 h-3.5 opacity-80" />
             </a>
           </div>
-        ) : session.status === 'COMPLETED' ? (
+        ) : status === 'COMPLETED' ? (
           <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
@@ -172,7 +156,7 @@ export function CandidateAiInterviewCard({
               )}
             </div>
           </div>
-        ) : session.status === 'TERMINATED' ? (
+        ) : status === 'TERMINATED' ? (
           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start gap-2.5">
             <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
             <div>
@@ -188,8 +172,13 @@ export function CandidateAiInterviewCard({
             <div>
               <span className="font-bold block">Link phỏng vấn đã hết hạn</span>
               <span className="text-slate-600 block">
-                Hạn chót làm bài thi phỏng vấn đã qua. Nếu bạn gặp sự cố kỹ thuật hoặc lý do bất khả kháng, vui lòng liên hệ nhà tuyển dụng để xin gia hạn hoặc cấp link mới.
+                Bạn có thể liên hệ nhà tuyển dụng để hỏi về việc gia hạn hoặc xin liên kết mới.
               </span>
+              {contactHref && (
+                <a href={contactHref} className="mt-1.5 inline-block font-semibold text-blue-700 underline underline-offset-2">
+                  Liên hệ nhà tuyển dụng
+                </a>
+              )}
             </div>
           </div>
         )}

@@ -9,6 +9,7 @@ import { CandidateApplicationInterviews } from '@/components/candidate/Candidate
 import { CandidateOfferCard } from '@/components/candidate/offers/CandidateOfferCard';
 import { CandidatePremiumActions } from '@/components/candidate/CandidatePremiumActions';
 import { createClient } from '@/lib/supabase/server';
+import { ApplicationStageFilter } from './application-stage-filter';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +32,14 @@ function applicationsHref(stage: CandidateApplicationStage | undefined, page: nu
   if (page > 1) params.set('page', String(page));
   return `/candidate/applications${params.size ? `?${params.toString()}` : ''}`;
 }
+
+const stageOptions = [
+  { href: applicationsHref(undefined, 1), label: 'Tất cả trạng thái' },
+  ...stages.map((stage) => ({
+    href: applicationsHref(stage, 1),
+    label: applicationStageLabels[stage],
+  })),
+];
 
 function processingCopy(status: string) {
   if (status === 'COMPLETED') return 'Hồ sơ đã được tiếp nhận và phân tích.';
@@ -73,6 +82,9 @@ export default async function CandidateApplicationsPage({
     page: applicationId ? 1 : page,
     limit: 20,
   });
+  // Capture one server timestamp so the initial client render uses the same deadline checks.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
 
   return (
     <div className="min-h-full bg-[#F8FAFC]">
@@ -88,10 +100,10 @@ export default async function CandidateApplicationsPage({
                 Đơn ứng tuyển
               </h1>
               <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-slate-600">
-                Theo dõi tiến trình hồ sơ, phỏng vấn và công cụ AI hỗ trợ cho từng tin.
+                Xem trạng thái hồ sơ và các vòng phỏng vấn của bạn.
               </p>
             </div>
-            <Button asChild className="shrink-0 bg-[#2563EB] hover:bg-[#1D4ED8]">
+            <Button asChild variant="outline" className="w-fit shrink-0">
               <Link href="/candidate/jobs">
                 Tìm việc khác
                 <ArrowRight className="ml-1.5 size-4" />
@@ -99,45 +111,21 @@ export default async function CandidateApplicationsPage({
             </Button>
           </div>
 
-          <nav
-            className="mt-5 -mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
-            aria-label="Lọc theo trạng thái"
-          >
-            {applicationId && (
+          <div className="mt-5">
+            {applicationId ? (
               <Link
-                href="/candidate/applications"
-                className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-bold text-blue-700"
+                href={applicationsHref(undefined, 1)}
+                className="text-sm font-semibold text-blue-700 hover:underline"
               >
-                Đang xem hồ sơ được liên kết · Xem tất cả
+                Xem tất cả đơn
               </Link>
+            ) : (
+              <ApplicationStageFilter
+                selectedHref={applicationsHref(stage, 1)}
+                options={stageOptions}
+              />
             )}
-            <Link
-              href={applicationsHref(undefined, 1)}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                !stage
-                  ? 'border-[#2563EB] bg-[#2563EB] text-white'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-[#93C5FD] hover:text-[#2563EB]'
-              }`}
-            >
-              Tất cả
-            </Link>
-            {stages.map((value) => {
-              const active = stage === value;
-              return (
-                <Link
-                  key={value}
-                  href={applicationsHref(value, 1)}
-                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                    active
-                      ? 'border-[#2563EB] bg-[#2563EB] text-white'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-[#93C5FD] hover:text-[#2563EB]'
-                  }`}
-                >
-                  {applicationStageLabels[value]}
-                </Link>
-              );
-            })}
-          </nav>
+          </div>
         </header>
 
         {applications.data.length === 0 ? (
@@ -145,12 +133,20 @@ export default async function CandidateApplicationsPage({
             <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#EFF6FF] text-[#2563EB]">
               <BriefcaseBusiness className="size-7" strokeWidth={1.6} />
             </div>
-            <h2 className="mt-4 text-lg font-extrabold text-[#1F2937]">{applicationId ? 'Không tìm thấy hồ sơ được liên kết' : 'Chưa có đơn ứng tuyển'}</h2>
+            <h2 className="mt-4 text-lg font-extrabold text-[#1F2937]">
+              {applicationId ? 'Không tìm thấy hồ sơ được liên kết' : stage ? 'Không có đơn ở trạng thái này' : 'Chưa có đơn ứng tuyển'}
+            </h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
-              {applicationId ? 'Hồ sơ không thuộc tài khoản hiện tại hoặc không còn tồn tại. Chọn Xem tất cả để trở về danh sách của bạn.' : 'Khám phá các vị trí phù hợp và gửi hồ sơ đầu tiên của bạn.'}
+              {applicationId
+                ? 'Hồ sơ không thuộc tài khoản hiện tại hoặc không còn tồn tại.'
+                : stage
+                  ? `Chưa có đơn nào ở trạng thái “${applicationStageLabels[stage]}”.`
+                  : 'Khám phá các vị trí phù hợp và gửi hồ sơ đầu tiên của bạn.'}
             </p>
             <Button asChild className="mt-5 bg-[#2563EB] hover:bg-[#1D4ED8]">
-              <Link href="/candidate/jobs">Tìm việc làm</Link>
+              {applicationId || stage
+                ? <Link href="/candidate/applications">Xem tất cả đơn</Link>
+                : <Link href="/candidate/jobs">Tìm việc làm</Link>}
             </Button>
           </section>
         ) : (
@@ -185,9 +181,9 @@ export default async function CandidateApplicationsPage({
                                 : applicationStageStyles[application.currentStage]
                             }`}
                           >
-                            {application.currentStage === 'OFFERED' &&
+                            Trạng thái hồ sơ · {application.currentStage === 'OFFERED' &&
                             application.offer?.status === 'ACCEPTED'
-                              ? 'Đã đồng ý Offer (Chờ ký HĐ)'
+                              ? 'Đã đồng ý đề nghị, chờ ký hợp đồng'
                               : applicationStageLabels[application.currentStage]}
                           </span>
                           {unread && (
@@ -217,9 +213,11 @@ export default async function CandidateApplicationsPage({
                           </span>
                         </div>
 
-                        <p className="mt-2 text-xs font-medium text-slate-500">
-                          {processingCopy(application.processingStatus)}
-                        </p>
+                        {(application.currentStage === 'RECEIVED' || application.currentStage === 'SCREENING') && (
+                          <p className="mt-2 text-xs font-medium text-slate-500">
+                            {processingCopy(application.processingStatus)}
+                          </p>
+                        )}
                       </div>
 
                       <Button
@@ -254,6 +252,7 @@ export default async function CandidateApplicationsPage({
                           interviews={application.interviews || []}
                           aiSessions={application.aiInterviewSessions || []}
                           token={session.access_token}
+                          now={now}
                           recruiterInfo={application.job.recruiter}
                         />
                       </div>

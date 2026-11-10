@@ -1,15 +1,20 @@
 'use client';
 
-import React from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { CandidateInterviewCard } from './CandidateInterviewCard';
 import { CandidateAiInterviewCard } from './CandidateAiInterviewCard';
+import {
+  getCandidateAiInterviewStatus,
+  getCandidateInterviewState,
+} from '@/lib/candidate-interview-state';
 import { type InterviewData, type AiInterviewSession } from '@/lib/interview-api';
 
 interface CandidateApplicationInterviewsProps {
   interviews?: InterviewData[];
   aiSessions?: AiInterviewSession[];
   token: string;
+  now: number;
   recruiterInfo?: {
     title?: string | null;
     fullName?: string | null;
@@ -22,14 +27,12 @@ export function CandidateApplicationInterviews({
   interviews = [],
   aiSessions = [],
   token,
+  now,
   recruiterInfo,
 }: CandidateApplicationInterviewsProps) {
   const router = useRouter();
 
-  if (
-    (!interviews || interviews.length === 0) &&
-    (!aiSessions || aiSessions.length === 0)
-  ) {
+  if (interviews.length === 0 && aiSessions.length === 0) {
     return null;
   }
 
@@ -45,8 +48,60 @@ export function CandidateApplicationInterviews({
     sortedInterviews.every((i) => i.round?.status === 'PASSED') &&
     (aiSessions.length === 0 || aiSessions.every((s) => s.status === 'COMPLETED'));
 
+  const contactHref = recruiterInfo?.email
+    ? `mailto:${recruiterInfo.email}`
+    : recruiterInfo?.phone
+      ? `tel:${recruiterInfo.phone}`
+      : undefined;
+
+  const rounds = [
+    ...aiSessions.map((session, index) => {
+      const status = getCandidateAiInterviewStatus(session, now);
+      const order = session.round?.order || index + 1;
+      return {
+        order,
+        dueAt: Date.parse(session.expiresAt),
+        inHistory: status !== 'CREATED' && status !== 'IN_PROGRESS',
+        expired: status === 'EXPIRED',
+        card: (
+          <CandidateAiInterviewCard
+            key={session.id}
+            session={session}
+            status={status}
+            roundIndex={order}
+            contactHref={contactHref}
+          />
+        ),
+      };
+    }),
+    ...sortedInterviews.map((interview, index) => {
+      const state = getCandidateInterviewState(interview, now);
+      const order = interview.round?.order || aiSessions.length + index + 1;
+      return {
+        order,
+        dueAt: Date.parse(interview.scheduledAt),
+        inHistory: state.inHistory,
+        expired: interview.round?.status === 'EXPIRED',
+        card: (
+          <CandidateInterviewCard
+            key={interview.id}
+            interview={interview}
+            state={state}
+            token={token}
+            recruiterInfo={recruiterInfo}
+            roundIndex={order}
+            onRefresh={() => router.refresh()}
+          />
+        ),
+      };
+    }),
+  ];
+  const active = rounds.filter((round) => !round.inHistory).sort((a, b) => a.dueAt - b.dueAt);
+  const history = rounds.filter((round) => round.inHistory).sort((a, b) => a.order - b.order);
+  const expiredCount = history.filter((round) => round.expired).length;
+
   return (
-    <div className="mt-4 space-y-3">
+    <div className="space-y-3">
       {allPassed && (
         <div className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 shadow-2xs">
           <span className="text-base">🎉</span>
@@ -54,33 +109,30 @@ export function CandidateApplicationInterviews({
         </div>
       )}
 
-      {/* Render AI Sessions */}
-      {aiSessions.map((session, index) => (
-        <CandidateAiInterviewCard
-          key={session.id}
-          session={session}
-          roundIndex={session.round?.order || index + 1}
-        />
-      ))}
+      {active.length > 0 ? (
+        <section className="space-y-2.5">
+          <h3 className="text-sm font-bold text-slate-900">Các vòng phỏng vấn đang mở</h3>
+          {active.map((round) => round.card)}
+        </section>
+      ) : !allPassed && (
+        <p className="text-sm text-slate-600">Hiện không có vòng phỏng vấn đang mở.</p>
+      )}
 
-      {/* Render Human Interviews */}
-      {sortedInterviews.map((interview, index) => (
-        <CandidateInterviewCard
-          key={interview.id}
-          interview={interview}
-          token={token}
-          recruiterInfo={recruiterInfo}
-          roundIndex={
-            interview.round?.order ||
-            (aiSessions.length > 0
-              ? aiSessions.length + index + 1
-              : sortedInterviews.length > 1
-                ? index + 1
-                : 1)
-          }
-          onRefresh={() => router.refresh()}
-        />
-      ))}
+      {history.length > 0 && (
+        <details className="group/history rounded-xl border border-slate-200 bg-slate-50">
+          <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
+            <span>
+              Lịch sử phỏng vấn <span className="font-normal text-slate-600">
+                ({history.length}){expiredCount > 0 && ` · ${expiredCount} hết hạn`}
+              </span>
+            </span>
+            <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/history:rotate-180" />
+          </summary>
+          <div className="space-y-2.5 px-3 pb-3">
+            {history.map((round) => round.card)}
+          </div>
+        </details>
+      )}
     </div>
   );
 }

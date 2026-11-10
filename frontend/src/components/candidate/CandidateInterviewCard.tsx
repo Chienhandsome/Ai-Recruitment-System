@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -30,9 +30,11 @@ import {
   downloadIcsFile,
 } from '@/lib/interview-api';
 import { CandidateRescheduleModal } from './CandidateRescheduleModal';
+import type { getCandidateInterviewState } from '@/lib/candidate-interview-state';
 
 interface CandidateInterviewCardProps {
   interview: InterviewData;
+  state: ReturnType<typeof getCandidateInterviewState>;
   token: string;
   recruiterInfo?: {
     title?: string | null;
@@ -46,6 +48,7 @@ interface CandidateInterviewCardProps {
 
 export function CandidateInterviewCard({
   interview,
+  state,
   token,
   recruiterInfo,
   onRefresh,
@@ -110,8 +113,12 @@ export function CandidateInterviewCard({
 
   const isPending = responseStatus === 'PENDING';
   const isRescheduled = responseStatus === 'RESCHEDULE_REQUESTED';
-  const isAccepted = responseStatus === 'ACCEPTED';
   const isDeclined = responseStatus === 'DECLINED';
+  const meetingUrl =
+    interview.type !== 'OFFLINE' && /^https?:\/\//i.test(interview.locationOrLink ?? '')
+      ? interview.locationOrLink
+      : null;
+  const canRespond = state.canRespond && (isPending || isRescheduled);
 
   return (
     <>
@@ -167,10 +174,18 @@ export function CandidateInterviewCard({
                   </span>
                 )}
               </>
-            ) : interview.status === 'CANCELLED' ? (
+            ) : interview.status === 'CANCELLED' || interview.round?.status === 'CANCELLED' ? (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-rose-50 text-rose-700 border-rose-200">
                 <XCircle className="size-3 text-rose-600" />
                 Đã hủy
+              </span>
+            ) : interview.round?.status === 'EXPIRED' || (state.past && !isRescheduled && !isDeclined) ? (
+              <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                {interview.round?.status === 'EXPIRED' ? 'Đã hết hạn' : 'Đã qua giờ hẹn'}
+              </span>
+            ) : interview.status === 'IN_PROGRESS' && !isRescheduled && !isDeclined ? (
+              <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                Đang diễn ra
               </span>
             ) : (
               /* Candidate Response Badge */
@@ -203,7 +218,7 @@ export function CandidateInterviewCard({
             </div>
           </div>
 
-          {interview.locationOrLink && (
+          {interview.locationOrLink && !meetingUrl && (
             <div className="flex items-center gap-2 bg-white/70 p-2.5 rounded-xl border border-blue-100/60 overflow-hidden">
               {interview.type === 'ONLINE' ? (
                 <Video className="size-4 text-[#2563EB] shrink-0" />
@@ -211,20 +226,9 @@ export function CandidateInterviewCard({
                 <MapPin className="size-4 text-[#2563EB] shrink-0" />
               )}
               <div className="truncate">
-                {interview.locationOrLink.startsWith('http') ? (
-                  <a
-                    href={interview.locationOrLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-bold text-[#2563EB] hover:underline flex items-center gap-1"
-                  >
-                    Vào phòng họp trực tuyến <ExternalLink className="size-3" />
-                  </a>
-                ) : (
-                  <span className="truncate text-slate-800" title={interview.locationOrLink}>
-                    {interview.locationOrLink}
-                  </span>
-                )}
+                <span className="truncate text-slate-800" title={interview.locationOrLink}>
+                  {interview.locationOrLink}
+                </span>
               </div>
             </div>
           )}
@@ -239,7 +243,7 @@ export function CandidateInterviewCard({
         )}
 
         {/* No-Show Grace Period Banner */}
-        {interview.round?.status === 'NO_SHOW' && (
+        {interview.round?.status === 'NO_SHOW' && canRespond && (
           <div className="rounded-xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-amber-950 space-y-1.5 shadow-2xs">
             <div className="flex items-center gap-1.5 font-bold text-amber-900">
               <AlertTriangle className="size-4 text-amber-600 shrink-0" />
@@ -248,7 +252,7 @@ export function CandidateInterviewCard({
             <p className="text-amber-800 leading-relaxed">
               Hệ thống ghi nhận bạn đã vắng mặt trong buổi phỏng vấn này. Theo chính sách, bạn có{' '}
               <strong className="underline text-amber-950 font-bold">24 giờ</strong> để bấm nút{' '}
-              <strong>"Đề xuất dời lịch ngay"</strong> bên dưới nhằm chọn lại các khung giờ phù hợp. Sau 24 giờ nếu không có phản hồi, hồ sơ sẽ tự động chuyển sang Chưa phù hợp.
+              <strong>Đề xuất dời lịch ngay</strong> bên dưới nhằm chọn lại các khung giờ phù hợp. Sau 24 giờ nếu không có phản hồi, hồ sơ sẽ tự động chuyển sang Chưa phù hợp.
             </p>
           </div>
         )}
@@ -291,43 +295,22 @@ export function CandidateInterviewCard({
         )}
 
         {/* Action Buttons & Calendar Tools */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          {/* Calendar Export Tool */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowCalendarMenu(!showCalendarMenu)}
-              className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-[#2563EB] shadow-2xs hover:bg-blue-50 transition active:scale-95"
-            >
-              <Calendar className="size-3.5" />
-              Thêm vào lịch
-              <ChevronDown className="size-3 text-slate-400" />
-            </button>
-
-            {showCalendarMenu && (
-              <div className="absolute left-0 bottom-full mb-1.5 z-20 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-150">
-                <button
-                  type="button"
-                  onClick={handleGoogleCalendar}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#2563EB] transition"
-                >
-                  <ExternalLink className="size-3.5" /> Google Calendar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadIcs}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#2563EB] transition"
-                >
-                  <Download className="size-3.5" /> Tải file .ics (Outlook / Apple)
-                </button>
-              </div>
+        {(canRespond || state.canAddToCalendar || (state.canJoin && meetingUrl)) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {state.canJoin && meetingUrl && (
+              <a
+                href={meetingUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1D4ED8]"
+              >
+                <Video className="size-3.5" /> Vào phòng họp trực tuyến
+                <ExternalLink className="size-3" />
+              </a>
             )}
-          </div>
 
-          {/* RSVP Actions for Candidate */}
-          <div className="flex items-center gap-2">
-            {(isPending || isRescheduled) && (
-              <>
+            {canRespond && (
+              <div className="flex flex-wrap items-center gap-2">
                 {interview.round?.status === 'NO_SHOW' ? (
                   <button
                     type="button"
@@ -336,7 +319,7 @@ export function CandidateInterviewCard({
                     className="flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#1d4ed8] active:scale-95 transition"
                   >
                     <CalendarClock className="size-3.5" />
-                    Đề xuất dời lịch ngay (Còn 24h)
+                    Đề xuất dời lịch ngay
                   </button>
                 ) : (
                   <button
@@ -380,24 +363,44 @@ export function CandidateInterviewCard({
                     )}
                   </button>
                 )}
-              </>
+              </div>
             )}
 
-            {interview.status === 'COMPLETED' ? (
-              <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-100/70 border border-emerald-200 px-3 py-1.5 rounded-xl">
-                <CheckCircle2 className="size-4 text-emerald-600" /> Buổi phỏng vấn đã hoàn tất
-              </span>
-            ) : interview.status === 'CANCELLED' ? (
-              <span className="flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-100/70 border border-rose-200 px-3 py-1.5 rounded-xl">
-                <XCircle className="size-4 text-rose-600" /> Buổi phỏng vấn đã kết thúc
-              </span>
-            ) : isAccepted ? (
-              <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-100/70 border border-emerald-200 px-3 py-1.5 rounded-xl">
-                <CheckCircle2 className="size-4 text-emerald-600" /> Đã sẵn sàng tham gia
-              </span>
-            ) : null}
+            {state.canAddToCalendar && (
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-expanded={showCalendarMenu}
+                  onClick={() => setShowCalendarMenu((open) => !open)}
+                  className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-[#2563EB] shadow-2xs hover:bg-blue-50 transition active:scale-95"
+                >
+                  <Calendar className="size-3.5" />
+                  Thêm vào lịch
+                  <ChevronDown className="size-3 text-slate-400" />
+                </button>
+
+                {showCalendarMenu && (
+                  <div className="absolute left-0 bottom-full mb-1.5 z-20 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+                    <button
+                      type="button"
+                      onClick={handleGoogleCalendar}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#2563EB] transition"
+                    >
+                      <ExternalLink className="size-3.5" /> Google Calendar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadIcs}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#2563EB] transition"
+                    >
+                      <Download className="size-3.5" /> Tải file .ics (Outlook / Apple)
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
         {/* Emergency HR Contact Footer */}
         {recruiterInfo && (recruiterInfo.email || recruiterInfo.phone) && (

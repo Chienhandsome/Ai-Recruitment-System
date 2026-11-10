@@ -629,7 +629,7 @@ function CandidateBillingWorkspaceContent({
                   }`}
                 >
                   <CreditCard className="h-4 w-4" />
-                  {current ? "Đang dùng" : "Chọn gói & thanh toán"}
+                  {current ? "Đang dùng" : "Đăng kí gói"}
                 </button>
               ) : (
                 <div className="mt-5 rounded-xl bg-slate-50 py-2.5 text-center text-sm font-medium text-slate-500">

@@ -3,7 +3,7 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { Crown, LogOut, Sparkles, User } from "lucide-react"
+import { Crown, FileText, LogOut, Mail, Sparkles, User } from "lucide-react"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -103,6 +103,18 @@ export function UserMenu({ fullName, avatarUrl, packageCode }: UserMenuProps) {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/candidate/applications" className="flex items-center gap-2">
+            <FileText className="h-4 w-4" />
+            Đơn ứng tuyển
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/candidate/invitations" className="flex items-center gap-2">
+            <Mail className="h-4 w-4" />
+            Lời mời ứng tuyển
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/candidate/profile" className="flex items-center gap-2">
             <User className="h-4 w-4" />

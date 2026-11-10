@@ -90,9 +90,7 @@ export function RecruiterHeader({
           </span>
           <span className="text-lg font-extrabold tracking-tight text-[#0F172A]">
             SmartRecruit
-            <span className="ml-1.5 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-xs font-bold text-[#2563EB]">
-              AI HR
-            </span>
+
           </span>
         </Link>
         <nav

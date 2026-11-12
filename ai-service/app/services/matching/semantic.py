@@ -1,3 +1,4 @@
+from collections import OrderedDict
 import contextvars
 import logging
 import os
@@ -11,6 +12,8 @@ from app.core.config import settings
 from app.ports.embedding_port import EmbeddingProviderError
 
 logger = logging.getLogger("ai_matching.semantic")
+
+MAX_EMBEDDING_CACHE_SIZE = 4096
 
 
 class SemanticMatcher:
@@ -27,6 +30,7 @@ class SemanticMatcher:
             cls._instance._embedding_cache = contextvars.ContextVar(
                 "semantic_embedding_cache", default=None
             )
+            cls._instance._global_cache = OrderedDict()
             if model_name is None:
                 fine_tuned_path = os.path.join(
                     os.path.dirname(
@@ -71,6 +75,7 @@ class SemanticMatcher:
 
             logger.info("Loading local SentenceTransformer model: %s", self._model_name)
             self._model = SentenceTransformer(self._model_name)
+            self._model.max_seq_length = 128
             self._initialized = True
             logger.info("SentenceTransformer model loaded successfully")
         except Exception as exc:
@@ -82,6 +87,18 @@ class SemanticMatcher:
             self._model = None
             self._initialized = False
 
+    def _cache_key(self, text: str) -> tuple:
+        backend_id = id(self._modal_client) if self._provider == "modal" else id(self._model)
+        return (self._provider, backend_id, text)
+
+    def _put_global_cache(self, text: str, vec: np.ndarray) -> None:
+        key = self._cache_key(text)
+        if key in self._global_cache:
+            self._global_cache.move_to_end(key)
+        self._global_cache[key] = vec
+        if len(self._global_cache) > MAX_EMBEDDING_CACHE_SIZE:
+            self._global_cache.popitem(last=False)
+
     def prefetch(self, texts: List[str]) -> None:
         """Embed all unique evaluation texts in one provider batch."""
         unique_texts = list(
@@ -92,24 +109,43 @@ class SemanticMatcher:
             return
 
         self.initialize()
-        if self._provider == "modal":
-            vectors = self._modal_client.embed(unique_texts)
-        elif self._model is not None:
-            vectors = self._model.encode(
-                unique_texts,
-                convert_to_numpy=True,
-                normalize_embeddings=True,
-                show_progress_bar=False,
-            )
-        else:
-            return
+        cache = {}
+        missing_texts = []
+        for t in unique_texts:
+            key = self._cache_key(t)
+            if key in self._global_cache:
+                self._global_cache.move_to_end(key)
+                cache[t] = self._global_cache[key]
+            else:
+                missing_texts.append(t)
 
-        self._embedding_cache.set(
-            {
-                text: np.asarray(vector, dtype=float)
-                for text, vector in zip(unique_texts, vectors, strict=True)
-            }
-        )
+        if missing_texts:
+            try:
+                if self._provider == "modal":
+                    vectors = self._modal_client.embed(missing_texts)
+                elif self._model is not None:
+                    vectors = self._model.encode(
+                        missing_texts,
+                        batch_size=8,
+                        convert_to_numpy=True,
+                        normalize_embeddings=True,
+                        show_progress_bar=False,
+                    )
+                else:
+                    return
+
+                for text, vector in zip(missing_texts, vectors, strict=True):
+                    arr = np.asarray(vector, dtype=float)
+                    cache[text] = arr
+                    self._put_global_cache(text, arr)
+            except Exception as exc:
+                logger.warning("Prefetch embedding failed, falling back to on-demand/Jaccard: %s", exc)
+                if "not enough memory" in str(exc).lower():
+                    import gc
+                    self._model = None
+                    gc.collect()
+
+        self._embedding_cache.set(cache)
 
     def clear_cache(self) -> None:
         self._embedding_cache.set(None)
@@ -169,7 +205,16 @@ class SemanticMatcher:
     def _vectors_for(self, texts: List[str]) -> List[np.ndarray]:
         self.initialize()
         cache = dict(self._embedding_cache.get() or {})
-        missing_texts = list(dict.fromkeys(text for text in texts if text not in cache))
+        missing_texts = []
+        for text in dict.fromkeys(texts):
+            if text in cache:
+                continue
+            key = self._cache_key(text)
+            if key in self._global_cache:
+                self._global_cache.move_to_end(key)
+                cache[text] = self._global_cache[key]
+            else:
+                missing_texts.append(text)
 
         if missing_texts:
             if self._provider == "modal":
@@ -177,6 +222,7 @@ class SemanticMatcher:
             elif self._model is not None:
                 vectors = self._model.encode(
                     missing_texts,
+                    batch_size=8,
                     convert_to_numpy=True,
                     normalize_embeddings=True,
                     show_progress_bar=False,
@@ -185,9 +231,11 @@ class SemanticMatcher:
                 raise RuntimeError("Local embedding model is unavailable")
 
             for text, vector in zip(missing_texts, vectors, strict=True):
-                cache[text] = np.asarray(vector, dtype=float)
-            self._embedding_cache.set(cache)
+                arr = np.asarray(vector, dtype=float)
+                cache[text] = arr
+                self._put_global_cache(text, arr)
 
+        self._embedding_cache.set(cache)
         return [cache[text] for text in texts]
 
     @staticmethod

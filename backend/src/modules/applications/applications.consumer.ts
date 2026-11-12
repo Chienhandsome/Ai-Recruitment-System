@@ -128,6 +128,12 @@ export class ApplicationsConsumer implements OnModuleInit {
                   validatedResult.mandatory_score_cap ?? null,
                 score_adjustment: validatedResult.score_adjustment ?? 0,
                 evidence_confidence: validatedResult.evidence_confidence ?? 1,
+                temporal_recency_score:
+                  validatedResult.temporal_recency_score ?? 1,
+                inflation_flags: validatedResult.inflation_flags ?? [],
+                career_velocity: validatedResult.career_velocity ?? null,
+                llm_reasoning: validatedResult.llm_reasoning ?? null,
+                llm_adjudication: validatedResult.llm_adjudication ?? null,
               },
               candidateExperienceLevel:
                 experienceAssessment?.candidate_level ?? null,

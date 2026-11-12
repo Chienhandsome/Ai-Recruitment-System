@@ -4,6 +4,8 @@ Uses Google Gemini (with Structured Output) to evaluate project depth,
 business impact, and resolve borderline / ambiguous qualification criteria.
 Does NOT generate interview questions (as requested).
 """
+from collections import OrderedDict
+import hashlib
 import logging
 from typing import Any, Dict, Optional, Tuple
 from google import genai
@@ -14,6 +16,7 @@ from app.core.config import settings
 from app.schemas.matching import CandidateProfilePayload, JobPayload
 
 logger = logging.getLogger(__name__)
+MAX_LLM_CACHE_SIZE = 512
 
 
 class LLMAdjudicationResult(BaseModel):
@@ -90,7 +93,9 @@ class LLMAdjudicator:
         self._api_key = api_key or settings.gemini_api_key
         self._model_name = model_name or settings.llm_model
         self._client = None
-        self._transfer_cache: Dict[Tuple[str, str, str], SkillTransferJudgement] = {}
+        self._quota_exhausted = False
+        self._transfer_cache: OrderedDict[Tuple[str, str, str], SkillTransferJudgement] = OrderedDict()
+        self._adjudicate_cache: OrderedDict[str, LLMAdjudicationResult] = OrderedDict()
         if self._api_key:
             try:
                 self._client = genai.Client(api_key=self._api_key)
@@ -99,7 +104,7 @@ class LLMAdjudicator:
 
     @property
     def is_available(self) -> bool:
-        return bool(self._api_key and self._client is not None)
+        return bool(self._api_key and self._client is not None and not self._quota_exhausted)
 
     def adjudicate(
         self,
@@ -115,13 +120,23 @@ class LLMAdjudicator:
         if not self.is_available:
             return None
 
-        # Optimization: Only run LLM adjudication on non-trivial candidates (e.g. score >= 45.0)
-        # to avoid wasting API quota on completely unrelated profiles.
-        base_score = final_scores.get("overall_score", 0.0)
-        if base_score < 45.0:
+        has_borderline_skills = any(
+            m.get("requires_interview_verification")
+            or "Kỹ năng chuyển giao" in m.get("source", "")
+            for m in match_metrics.get("skills", {}).get("matched", [])
+        )
+
+        # Optimization: Only run LLM adjudication on borderline candidates (45.0 <= score <= 82.0)
+        # or candidates with transferable/borderline skills to avoid wasting API quota and shifting calibrated high matches.
+        base_score = float(final_scores.get("overall_score", 0.0) or 0.0)
+        if base_score < 45.0 or (base_score > 82.0 and not has_borderline_skills):
             return None
 
         prompt = self._build_prompt(cand_profile, job, match_metrics, base_score)
+        cache_key = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        if cache_key in self._adjudicate_cache:
+            self._adjudicate_cache.move_to_end(cache_key)
+            return self._adjudicate_cache[cache_key]
 
         try:
             response = self._client.models.generate_content(
@@ -138,6 +153,13 @@ class LLMAdjudicator:
                 return None
 
             result = LLMAdjudicationResult.model_validate_json(response.text)
+            if not has_borderline_skills:
+                result.borderline_skill_confirmed = True
+
+            self._adjudicate_cache[cache_key] = result
+            if len(self._adjudicate_cache) > MAX_LLM_CACHE_SIZE:
+                self._adjudicate_cache.popitem(last=False)
+
             logger.info(
                 "[LLMAdjudicator] Candidate: %s, Impact: %.1f, Confirmed: %s, Reason: %s",
                 getattr(cand_profile.profile, "desired_title", "Candidate"),
@@ -147,12 +169,16 @@ class LLMAdjudicator:
             )
             return result
         except errors.APIError as exc:
+            if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
+                self._quota_exhausted = True
             logger.warning("[LLMAdjudicator] Gemini API error: %s", exc)
             return None
         except ValidationError as exc:
             logger.warning("[LLMAdjudicator] Schema validation error: %s", exc)
             return None
         except Exception as exc:
+            if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
+                self._quota_exhausted = True
             logger.warning("[LLMAdjudicator] Unexpected error during adjudication: %s", exc)
             return None
 
@@ -165,7 +191,7 @@ class LLMAdjudicator:
     ) -> Optional[SkillTransferJudgement]:
         """
         Adjudicate whether candidate_skill can transfer to target_skill across any industry.
-        Uses in-memory cache to ensure instant O(1) response on repeated pairs.
+        Uses bounded LRU in-memory cache to ensure instant O(1) response on repeated pairs.
         """
         if not self.is_available:
             return None
@@ -176,6 +202,7 @@ class LLMAdjudicator:
             (domain_context or "").strip().lower(),
         )
         if cache_key in self._transfer_cache:
+            self._transfer_cache.move_to_end(cache_key)
             return self._transfer_cache[cache_key]
 
         prompt = f"""THẨM ĐỊNH KHẢ NĂNG CHUYỂN GIAO KỸ NĂNG:
@@ -201,6 +228,8 @@ Hãy thẩm định xem trong thực tế tuyển dụng của ngành nghề nà
                 return None
             result = SkillTransferJudgement.model_validate_json(response.text)
             self._transfer_cache[cache_key] = result
+            if len(self._transfer_cache) > MAX_LLM_CACHE_SIZE:
+                self._transfer_cache.popitem(last=False)
             logger.info(
                 "[LLMAdjudicator] Skill Transfer '%s' -> '%s' (Domain: %s): Transferable=%s, Credit=%.2f, Reason: %s",
                 candidate_skill,
@@ -212,6 +241,8 @@ Hãy thẩm định xem trong thực tế tuyển dụng của ngành nghề nà
             )
             return result
         except Exception as exc:
+            if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
+                self._quota_exhausted = True
             logger.warning("[LLMAdjudicator] Error judging skill transfer: %s", exc)
             return None
 

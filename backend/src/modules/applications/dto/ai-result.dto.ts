@@ -85,6 +85,13 @@ export const MandatoryFailureSchema = z.object({
   reason: z.string().optional(),
 });
 
+export const LlmAdjudicationSchema = z.object({
+  project_impact_score: z.number().default(0).optional(),
+  borderline_skill_confirmed: z.boolean().default(true).optional(),
+  seniority_depth_multiplier: z.number().default(1.0).optional(),
+  concise_reasoning: z.string().default('').optional(),
+});
+
 export const AiResultSchema = z.object({
   overall_score: z.number().default(0),
   match_level: z
@@ -119,6 +126,8 @@ export const AiResultSchema = z.object({
   career_velocity: z.record(z.string(), z.any()).nullable().optional(),
   summary: z.string().default(''),
   experience_assessment: ExperienceAssessmentSchema.nullable().optional(),
+  llm_reasoning: z.string().nullable().optional(),
+  llm_adjudication: LlmAdjudicationSchema.nullable().optional(),
 });
 
 export type AiResultDto = z.infer<typeof AiResultSchema>;

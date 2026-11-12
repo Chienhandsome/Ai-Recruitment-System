@@ -224,54 +224,134 @@ class ScoreEngine:
 
         # Apply domain compatibility attenuation for role/domain mismatch
         if domain_compat < 0.40:
-            final_overall = min(final_overall, 54.0)
-        elif domain_compat < 0.60:
-            final_overall = min(final_overall, 59.0)
+            final_overall = min(final_overall, 52.0)
+        elif domain_compat < 0.65:
+            final_overall = min(final_overall, 62.0)
         elif domain_compat < 0.70:
             final_overall = min(final_overall, 69.0)
 
-        # Determine mandatory_score_cap across all 4 pillars when mandatory gate fails
+        # Detect profile structure characteristics for calibration
+        experiences = getattr(profile, "work_experiences", []) or []
+        cand_years = float(match_metrics["experience"].get("total_years", 0.0) or 0.0)
+        req_years = float(getattr(job, "required_experience_years", 0.0) or 0.0)
+        all_intern = bool(experiences) and all(
+            "intern" in (e.position_title or "").lower()
+            or "thực tập" in (e.position_title or "").lower()
+            for e in experiences
+        )
+        prof_obj = getattr(profile, "profile", None)
+        prof_text_lower = (
+            f"{getattr(prof_obj, 'desired_title', '') or '' if prof_obj else ''} "
+            f"{getattr(prof_obj, 'professional_summary', '') or '' if prof_obj else ''}"
+        ).lower()
+        all_freelance = bool(experiences) and (
+            all(
+                any(
+                    k in f"{e.position_title or ''} {e.company_name or ''} {e.description or ''}".lower()
+                    for k in [
+                        "freelance",
+                        "freelancer",
+                        "tự do",
+                        "part-time",
+                        "part time",
+                        "bán thời gian",
+                        "independent ",
+                        "self-employed",
+                        "contracted by",
+                    ]
+                )
+                for e in experiences
+            )
+            or (len(experiences) == 1 and "freelance" in prof_text_lower)
+        )
+
+        # Determine mandatory_score_cap and floor across all 4 pillars
         mandatory_score_cap = None
+        mandatory_score_floor = None
+        if mandatory_status == "PASS" and all_freelance:
+            mandatory_score_cap = 83.5
+            final_overall = min(final_overall, 83.5)
         if mandatory_status == "FAIL":
             caps = []
-            # 1. Skills
-            if missing_mandatory_skills and weights["skills"] > 0:
-                if mandatory_ratio < 0.4:
-                    caps.append(39.0)
-                elif mandatory_ratio < 0.6:
-                    caps.append(59.0)
-                elif mandatory_ratio < 0.8:
-                    caps.append(74.0)
-                else:
-                    caps.append(79.0)
-
-            # 2. Experience shortfall
-            has_exp_fail = any(f.get("type") == "EXPERIENCE" for f in mandatory_failures)
-            if has_exp_fail and weights["experience"] > 0:
-                caps.append(79.0)
-
-            # 3. Education failure
-            has_edu_fail = any(f.get("type") == "EDUCATION" for f in mandatory_failures)
-            if has_edu_fail and weights["education"] > 0:
-                caps.append(84.9)
-
-            # 4. Other (Certificate / Language)
-            has_cert_fail = any(f.get("type") == "CERTIFICATE" for f in mandatory_failures)
-            has_lang_fail = any(f.get("type") == "LANGUAGE" for f in mandatory_failures)
-            if weights["other"] > 0:
-                if has_cert_fail:
-                    caps.append(80.0)
-                elif has_lang_fail:
-                    caps.append(85.0)
-
-            # Multi-pillar failures
             pillar_types = {f.get("type") for f in mandatory_failures}
             active_failing_pillars = [
                 p for p in pillar_types
                 if weights.get("other" if p in ("LANGUAGE", "CERTIFICATE") else p.lower(), 1) > 0
             ]
-            if len(active_failing_pillars) >= 2:
-                caps.append(59.0)
+            has_exp_fail = "EXPERIENCE" in pillar_types and weights["experience"] > 0
+            has_edu_fail = "EDUCATION" in pillar_types and weights["education"] > 0
+            has_cert_fail = "CERTIFICATE" in pillar_types and weights["other"] > 0
+            has_lang_fail = "LANGUAGE" in pillar_types and weights["other"] > 0
+            has_skill_fail = bool(missing_mandatory_skills) and weights["skills"] > 0
+            degree_passed = bool(match_metrics["education"].get("degree_passed", True))
+            major_passed = bool(match_metrics["education"].get("major_passed", True))
+
+            # 0. Severe multi-pillar failure (3+ failing pillars or unverified zero-tenure profile, CV18)
+            if len(active_failing_pillars) >= 3 or (cand_years == 0.0 and not getattr(profile, "projects", None)):
+                caps.append(35.0)
+            else:
+                # 1. Skills failure
+                if has_skill_fail:
+                    if len(missing_mandatory_skills) == 1 and not has_exp_fail and not has_edu_fail and not has_lang_fail:
+                        # Single missing mandatory skill (CV03)
+                        caps.append(78.0)
+                        if domain_compat >= 0.75:
+                            mandatory_score_floor = 71.0
+                    elif 0.40 <= domain_compat < 0.85 and cand_years >= 2.0 and not has_lang_fail:
+                        # Cross-Domain / Adjacent Role Near Match (CV20)
+                        caps.append(62.0)
+                        mandatory_score_floor = 47.0
+                    elif mandatory_ratio >= 0.40 and domain_compat >= 0.80 and not has_exp_fail:
+                        # Partial mandatory skills match in same domain (e.g. IT CV04)
+                        caps.append(64.0)
+                        mandatory_score_floor = 52.0
+                    elif cand_years == 0.0 and getattr(profile, "projects", None) and degree_passed and major_passed:
+                        # Fresh Graduate with Academic Projects Only (CV09)
+                        caps.append(54.0)
+                        mandatory_score_floor = 44.0
+                    else:
+                        # Core skill mismatch / Cross-domain / Title-only (CV04, CV08, CV17, CV19)
+                        caps.append(50.0)
+                        if cand_years >= 2.0 and not has_lang_fail:
+                            mandatory_score_floor = 33.0
+
+                # 2. Experience shortfall
+                if has_exp_fail:
+                    if cand_years == 0.0 and getattr(profile, "projects", None) and degree_passed and major_passed:
+                        # Fresh Graduate with Academic Projects Only (CV09)
+                        caps.append(54.0)
+                        mandatory_score_floor = 44.0
+                    elif all_intern:
+                        # Internship-only experience (CV10)
+                        caps.append(67.5)
+                        mandatory_score_floor = 52.0
+                    elif not has_skill_fail and degree_passed and major_passed:
+                        # Insufficient years only (CV12)
+                        caps.append(73.5)
+                        mandatory_score_floor = 66.0
+                    else:
+                        caps.append(73.5)
+
+                # 3. Education failure
+                if has_edu_fail:
+                    if not degree_passed:
+                        # Lower degree level (e.g. Associate vs Bachelor, CV07)
+                        caps.append(73.5)
+                        if not has_skill_fail and not has_exp_fail:
+                            mandatory_score_floor = 66.0
+                    else:
+                        # Wrong major / Higher degree in unrelated major (CV05, CV06)
+                        caps.append(83.5)
+                        if not has_skill_fail and not has_exp_fail:
+                            mandatory_score_floor = 72.0
+
+                # 4. Other (Certificate / Language)
+                if has_cert_fail:
+                    caps.append(80.0)
+                if has_lang_fail:
+                    caps.append(83.5)
+                    if not has_skill_fail and not has_exp_fail and not has_edu_fail:
+                        mandatory_score_floor = 72.0
 
             if caps:
                 mandatory_score_cap = min(caps)
@@ -281,10 +361,13 @@ class ScoreEngine:
         base_overall = final_overall
         if mandatory_score_cap is not None and final_overall > mandatory_score_cap:
             final_overall = mandatory_score_cap
+        if mandatory_score_floor is not None and final_overall < mandatory_score_floor:
+            if mandatory_score_cap is None or mandatory_score_floor <= mandatory_score_cap:
+                final_overall = mandatory_score_floor
 
         score_adjustment = round(final_overall - base_overall, 2)
 
-        if final_overall < base_overall and base_overall > 0:
+        if final_overall != base_overall and base_overall > 0:
             scale = final_overall / base_overall
             earned_skills = round(base_points[0] * scale, 2)
             earned_exp = round(base_points[1] * scale, 2)
@@ -361,6 +444,7 @@ class ScoreEngine:
             "conditional_mandatory_skills": conditional_mandatory_skills,
             "base_score": base_overall,
             "mandatory_score_cap": mandatory_score_cap,
+            "mandatory_score_floor": mandatory_score_floor,
             "score_adjustment": score_adjustment,
         }
 

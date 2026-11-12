@@ -1,0 +1,50 @@
+title: TAL-UC-002 — Mở khóa hồ sơ và yêu cầu xem/tải CV trong Talent Pool
+actor u "Nhà tuyển dụng"
+boundary web "Next.js" "Giao diện Talent Pool"
+control api "BillingController" "Mở khóa & xem CV"
+control ent "EntitlementsService" "Kiểm tra quyền lợi gói"
+control tsvc "TalentPoolService" "Xử lý mở khóa hồ sơ"
+control rsvc "TalentResumeService" "Cấp quyền xem/tải CV"
+entity db "PrismaService" "Truy cập dữ liệu"
+u -> web : Chọn ứng viên và\nnhấn Mở khóa hồ sơ
+web -> api : POST /billing/talent-pool/:id/unlock
+api -> tsvc : Yêu cầu mở khóa hồ sơ ứng viên
+tsvc -> ent : Kiểm tra quyền (assertTalentPool)
+ent -> db : Truy vấn PackageEntitlement hiện hành
+db --> ent : Thông tin quyền lợi gói
+ent --> tsvc : Quyền truy cập và cvUnlockRemaining
+alt: Không có quyền Talent Pool
+tsvc --> api : 403 Forbidden
+api --> web : Trả lỗi quyền lợi gói
+web --> u : Hiển thị thông báo nâng cấp gói
+else: Có quyền Talent Pool
+tsvc -> db : Tìm CandidateProfile công khai\nvà bản ghi CvUnlock
+db --> tsvc : Hồ sơ ứng viên và trạng thái mở khóa
+alt: Hồ sơ không tồn tại hoặc đã ẩn
+tsvc --> api : 404 Not Found
+api --> web : Trả lỗi không tìm thấy hồ sơ
+web --> u : Báo chọn lại ứng viên công khai khác
+else: Hồ sơ đã được mở khóa trước đó
+tsvc --> api : Hồ sơ ứng viên đã giải mã đầy đủ
+api --> web : 200 OK Thông tin liên hệ ứng viên
+web --> u : Hiển thị liên hệ và nút xem/tải CV
+else: Mở khóa mới nhưng cvUnlockRemaining <= 0
+tsvc --> api : 403 Forbidden (Hết lượt mở khóa CV)
+api --> web : Trả lỗi hết hạn mức mở khóa
+web --> u : Hiển thị modal mua thêm gói mở khóa
+else: Còn lượt mở khóa hợp lệ
+tsvc -> db : Giao dịch trừ 1 cvUnlockRemaining\nvà tạo bản ghi CvUnlock
+db --> tsvc : Hồ sơ ứng viên đầy đủ sau mở khóa
+tsvc --> api : Hồ sơ đã mở khóa kèm liên hệ
+api --> web : 200 OK Thông tin liên hệ và CV
+web --> u : Hiển thị họ tên, email, SĐT và CV
+u -> web : Nhấn xem trước hoặc tải CV
+web -> api : POST /billing/talent-pool/:id/resume-access
+api -> rsvc : Kiểm tra CvUnlock và cấp quyền CV
+rsvc -> db : Truy vấn CvUnlock và Resume chính
+db --> rsvc : Thông tin Resume hợp lệ
+rsvc --> api : Đường dẫn xem trước hoặc tải CV
+api --> web : 200 OK URL truy cập CV
+web --> u : Mở xem trước hoặc tải tệp CV
+end
+end

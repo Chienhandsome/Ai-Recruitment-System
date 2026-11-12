@@ -1,0 +1,31 @@
+title: APP-UC-003 — Xem hồ sơ ứng tuyển và đánh giá AI
+lane U "Nhà tuyển dụng"
+lane S "Hệ thống"
+start st U
+action open_app U "Chọn hồ sơ ứng tuyển cần xem đánh giá AI"
+decision auth_ok S "Phiên và quyền truy cập hợp lệ?"
+action auth_err S "Từ chối truy cập hoặc báo không tìm thấy"
+action load_app S "Truy vấn Application, Snapshot và AiMatchingResult"
+decision eval_state S "Đang chờ/xử lý chấm điểm nền?"
+action show_pending S "Hiển thị hồ sơ kèm trạng thái đang xử lý"
+action check_fail S "Kiểm tra kết quả chấm điểm AI"
+decision is_failed S "Chấm điểm thất bại (FAILED)?"
+action show_fail S "Hiển thị hồ sơ kèm cảnh báo lỗi đánh giá AI"
+action build_report S "Tổng hợp điểm 4 trụ cột, kỹ năng khớp/thiếu và giải trình XAI"
+action render_ui S "Hiển thị báo cáo đánh giá AI đa chiều"
+end done S
+st -> open_app
+open_app -> auth_ok
+auth_ok -> auth_err : Không
+auth_ok -> load_app : Có
+load_app -> eval_state
+eval_state -> check_fail : Đã xử lý xong
+eval_state -> show_pending : Đang xử lý
+show_pending -> open_app : Xem lại [back]
+check_fail -> is_failed
+is_failed -> build_report : Thành công
+is_failed -> show_fail : Thất bại
+build_report -> render_ui
+auth_err -> done
+show_fail -> done
+render_ui -> done

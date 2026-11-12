@@ -1,0 +1,61 @@
+title: CTR-UC-003 — Ký số hợp đồng lao động điện tử qua Email OTP
+actor u "Người ký hợp đồng"
+boundary web "Next.js" "Giao diện ký hợp đồng"
+control api "ContractsController" "Nhận OTP & chữ ký"
+control svc "ContractsService" "Xử lý OTP & băm SHA-256"
+control mail "EmailService" "Gửi email mã OTP"
+entity db "PrismaService" "Truy cập dữ liệu"
+u -> web : Mở hợp đồng và nhấn\nYêu cầu mã OTP
+web -> api : POST /contracts/:id/request-otp
+api -> svc : Yêu cầu khởi tạo mã OTP ký hợp đồng
+svc -> db : Kiểm tra quyền, trạng thái hợp đồng\nvà lịch sử OTP trong 60s
+db --> svc : Thông tin hợp đồng và lịch sử OTP
+alt: Không có quyền hoặc hợp đồng đã SIGNED
+svc --> api : 403 Từ chối truy cập
+api --> web : Trả lỗi quyền hoặc trạng thái
+web --> u : Hiển thị thông báo từ chối
+else: Chưa qua 60 giây chờ gửi lại OTP
+svc --> api : 400 Bad Request (Giới hạn 60s)
+api --> web : Báo chờ đủ 60 giây
+web --> u : Yêu cầu thử lại sau 60 giây
+else: Đủ điều kiện cấp OTP
+svc -> db : Hủy OTP cũ và lưu\nContractSigningOtp mới (5 phút)
+db --> svc : Bản ghi OTP mới
+svc -> mail : Gửi mã OTP 6 chữ số tới email
+mail --> svc : Kết quả gửi email
+svc --> api : Xác nhận đã gửi OTP tới email
+api --> web : 200 OK Mở khung nhập OTP
+web --> u : Mở cửa sổ nhập OTP và vẽ chữ ký
+u -> web : Vẽ chữ ký điện tử, nhập OTP\nvà nhấn Xác nhận ký
+web -> api : POST /contracts/:id/e-sign
+api -> svc : Xác thực OTP và ký kèm IP/User-Agent
+svc -> db : Truy vấn ContractSigningOtp còn hạn
+db --> svc : Bản ghi OTP hiện hành
+alt: Nhập sai OTP (dưới 3 lần thử)
+svc -> db : Tăng bộ đếm attempts
+db --> svc : Số lần thử còn lại
+svc --> api : 400 Bad Request (Sai mã OTP)
+api --> web : Trả cảnh báo số lần thử còn lại
+web --> u : Yêu cầu nhập lại mã OTP
+else: OTP hết hạn hoặc sai đủ 3 lần (bị khóa)
+svc -> db : Hủy hiệu lực mã OTP hiện tại
+db --> svc : Đã khóa mã OTP
+svc --> api : 400 Bad Request (OTP hết hiệu lực)
+api --> web : Trả lỗi OTP hết hiệu lực
+web --> u : Yêu cầu nhận mã OTP mới
+else: Mã OTP hợp lệ
+svc -> db : Đánh dấu OTP đã dùng, lưu chữ ký,\nauditCertificate và băm SHA-256
+db --> svc : Hợp đồng đã cập nhật chữ ký
+alt: Cả hai bên đã hoàn tất ký kết
+svc -> db : Cập nhật hợp đồng SIGNED và\nchuyển Application sang HIRED
+db --> svc : Kết quả hoàn tất ký kết
+svc --> api : 200 OK Hợp đồng SIGNED hoàn chỉnh
+api --> web : Phản hồi hợp đồng niêm phong SHA-256
+web --> u : Hiển thị Đã ký kết và chứng thư số
+else: Mới hoàn tất chữ ký của một bên
+svc --> api : 200 OK Đã ghi nhận chữ ký một bên
+api --> web : Phản hồi chờ bên còn lại ký
+web --> u : Thông báo đã ký và chờ đối tác ký
+end
+end
+end

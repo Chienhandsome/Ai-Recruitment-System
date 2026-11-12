@@ -1,0 +1,38 @@
+title: APP-UC-003 — Xem hồ sơ ứng tuyển và đánh giá AI đa chiều
+actor u "Nhà tuyển dụng"
+boundary web "Next.js" "Giao diện chi tiết ứng viên"
+control api "ApplicationsController" "Xác thực & nhận yêu cầu"
+control acc "ApplicationAccessService" "Kiểm tra phạm vi"
+control svc "ApplicationsService" "Hồ sơ & kết quả AI"
+entity db "PrismaService" "Truy cập dữ liệu"
+u -> web : Mở chi tiết hồ sơ\nứng tuyển cần thẩm định
+web -> api : GET /applications/:id
+alt: Phiên không hợp lệ hoặc không có vai trò RECRUITER
+api --> web : 401/403 Từ chối truy cập
+web --> u : Hiển thị thông báo lỗi phân quyền
+else: Phiên hợp lệ
+api -> svc : Lấy chi tiết đơn ứng tuyển
+svc -> acc : Xác định phạm vi được phép xem
+acc -> db : Truy vấn RecruiterProfile\nvà phạm vi công ty
+db --> acc : Điều kiện lọc phạm vi
+acc --> svc : Phạm vi truy cập hợp lệ
+svc -> db : Truy vấn Application, Job,\nCandidate và AiMatchingResult
+db --> svc : Dữ liệu hồ sơ ứng tuyển hoặc rỗng
+alt: Không tìm thấy đơn trong phạm vi quản lý
+svc --> api : 404 Not Found
+api --> web : Trả lỗi không tìm thấy hồ sơ
+web --> u : Hiển thị thông báo không tìm thấy
+else: Đơn đang chờ chấm điểm (QUEUED/MATCHING)
+svc --> api : Hồ sơ kèm trạng thái đang xử lý
+api --> web : Phản hồi trạng thái đang chấm điểm
+web --> u : Hiển thị trạng thái để xem lại sau
+else: Chấm điểm AI thất bại (FAILED)
+svc --> api : Hồ sơ kèm trạng thái lỗi chấm điểm
+api --> web : Phản hồi cảnh báo lỗi đánh giá AI
+web --> u : Hiển thị hồ sơ và cảnh báo lỗi AI
+else: Đã có kết quả đánh giá AI (EVALUATED)
+svc --> api : Hồ sơ kèm điểm 4 trụ cột,\nkỹ năng và giải trình XAI
+api --> web : 200 OK Báo cáo đánh giá AI đa chiều
+web --> u : Hiển thị biểu đồ năng lực,\ntỷ lệ khớp và giải trình XAI
+end
+end

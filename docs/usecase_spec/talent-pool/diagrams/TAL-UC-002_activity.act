@@ -1,0 +1,45 @@
+title: TAL-UC-002 — Mở khóa hồ sơ và yêu cầu xem/tải CV
+lane U "Nhà tuyển dụng"
+lane S "Hệ thống"
+start st U
+action req_unlock U "Chọn ứng viên trong Talent Pool và nhấn mở khóa"
+decision auth_ok S "Đủ quyền RECRUITER và gói có Talent Pool?"
+action auth_err S "Từ chối truy cập"
+action check_vis S "Truy vấn trạng thái hiển thị hồ sơ"
+decision visible_ok S "Hồ sơ đang hiển thị công khai?"
+action vis_err S "Báo không tìm thấy hồ sơ công khai"
+action check_unlock S "Kiểm tra lịch sử mở khóa trước đó"
+action return_existing S "Trả ngay thông tin liên hệ đã mở khóa"
+decision already_unlocked S "Đã mở khóa trước đó?"
+decision has_credit S "Còn lượt mở khóa CV (> 0)?"
+action credit_err S "Từ chối và báo hết lượt mở khóa CV"
+action tx_unlock S "Trừ 1 lượt cvUnlockRemaining và tạo bản ghi CvUnlock"
+action return_card S "Hiển thị đầy đủ thông tin liên hệ và thông tin CV"
+action req_cv U "Yêu cầu xem trước hoặc tải CV chính"
+action cv_err S "Từ chối cấp tệp CV"
+decision cv_ok S "Quyền mở khóa và tệp CV hợp lệ?"
+action grant_cv S "Cấp đường dẫn xem/tải tệp CV"
+end done S
+st -> req_unlock
+req_unlock -> auth_ok
+auth_ok -> auth_err : Không
+auth_ok -> check_vis : Có
+check_vis -> visible_ok
+visible_ok -> check_unlock : Có
+visible_ok -> vis_err : Không
+vis_err -> req_unlock : Chọn lại [back]
+check_unlock -> already_unlocked
+already_unlocked -> return_existing : Đã mở khóa [side]
+return_existing -> req_cv
+already_unlocked -> has_credit : Chưa mở khóa
+has_credit -> tx_unlock : Có
+has_credit -> credit_err : Không
+tx_unlock -> return_card
+return_card -> req_cv
+req_cv -> cv_ok
+cv_ok -> cv_err : Không [side]
+cv_ok -> grant_cv : Có
+auth_err -> done
+credit_err -> done
+cv_err -> done
+grant_cv -> done

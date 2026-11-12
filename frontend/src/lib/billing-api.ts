@@ -136,12 +136,19 @@ export function getMyEntitlement(
 export function createPackageOrder(
   accessToken: string,
   packageCode:
+<<<<<<< Updated upstream
     | "HR_TEST"
     | "HR_STARTER"
     | "HR_PRO"
     | "CANDIDATE_TEST"
     | "CANDIDATE_PRO"
     | "CANDIDATE_PREMIUM"
+=======
+    | 'HR_STARTER'
+    | 'HR_PRO'
+    | 'CANDIDATE_PRO'
+    | 'CANDIDATE_PREMIUM'
+>>>>>>> Stashed changes
     | (string & {}),
 ) {
   return billingRequest<PackageOrder>("/billing/orders", accessToken, {

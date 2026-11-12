@@ -1,0 +1,50 @@
+title: CV-UC-001 — Tải CV để phân tích hồ sơ
+lane U "Ứng viên"
+lane S "Hệ thống"
+start st U
+action submit U "Chọn và gửi CV"
+decision session S "Phiên hợp lệ?"
+action auth_error S "Từ chối yêu cầu"
+action check_profile S "Kiểm tra hồ sơ ứng viên"
+decision profile S "Có hồ sơ ứng viên?"
+action profile_error S "Báo không tìm thấy hồ sơ"
+action check_file S "Kiểm tra định dạng MIME và dung lượng file"
+decision valid S "File hợp lệ?"
+action file_error S "Báo thiếu file, sai MIME hoặc quá 5 MB"
+action store S "Tạo CV PENDING, lưu file và đặt CV chính"
+decision stored S "Lưu thành công?"
+action store_error S "Đánh dấu FAILED và báo lỗi tải CV"
+action dispatch S "Tạo URL tạm và gửi yêu cầu phân tích"
+decision queued S "Publish thành công?"
+action pending S "Trả PENDING kèm cảnh báo chờ gửi lại"
+action status S "Cập nhật trạng thái PROCESSING"
+decision synced S "Đồng bộ trạng thái thành công?"
+action sync_warning S "Trả PENDING kèm cảnh báo đang đồng bộ"
+action accepted S "Trả thông tin CV và PROCESSING"
+end done S
+st -> submit
+submit -> session
+session -> auth_error : Không
+session -> check_profile : Có
+check_profile -> profile
+profile -> check_file : Có
+profile -> profile_error : Không
+check_file -> valid
+valid -> store : Có
+valid -> file_error : Không
+file_error -> submit : Chọn lại file [back]
+store -> stored
+stored -> dispatch : Có
+stored -> store_error : Không
+store_error -> submit : Tải lại CV [back]
+dispatch -> queued
+queued -> status : Có
+queued -> pending : Không
+status -> synced
+synced -> accepted : Có
+synced -> sync_warning : Không
+auth_error -> done
+profile_error -> done
+pending -> done
+sync_warning -> done
+accepted -> done

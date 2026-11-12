@@ -2,12 +2,14 @@ import { PackageAudience } from '@prisma/client';
 
 export const PACKAGE_CODES = {
   HR_FREE: 'HR_FREE',
+  /** @deprecated Removed PayOS test package — kept for legacy orders/entitlements */
   HR_TEST: 'HR_TEST',
   HR_STARTER: 'HR_STARTER',
   HR_PRO: 'HR_PRO',
   /** @deprecated Merged into HR_PRO — kept for legacy orders/entitlements */
   HR_PREMIUM: 'HR_PREMIUM',
   CANDIDATE_FREE: 'CANDIDATE_FREE',
+  /** @deprecated Removed PayOS test package — kept for legacy orders/entitlements */
   CANDIDATE_TEST: 'CANDIDATE_TEST',
   CANDIDATE_PRO: 'CANDIDATE_PRO',
   CANDIDATE_PREMIUM: 'CANDIDATE_PREMIUM',

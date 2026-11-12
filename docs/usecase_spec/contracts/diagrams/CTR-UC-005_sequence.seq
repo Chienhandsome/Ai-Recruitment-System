@@ -1,0 +1,48 @@
+title: CTR-UC-005 — Gửi yêu cầu bảo hành tuyển dụng và bồi hoàn lượt mở khóa CV
+actor u "Nhà tuyển dụng"
+boundary web "Next.js" "Giao diện bảo hành"
+control api "ContractsController" "Nhận yêu cầu bảo hành"
+control svc "ContractsService" "Thẩm định & bồi hoàn"
+control notif "NotificationsService" "Gửi thông báo các bên"
+entity db "PrismaService" "Truy cập dữ liệu"
+u -> web : Chọn hợp đồng SIGNED, nhập\nlý do và đính kèm bằng chứng
+alt: Thiếu lý do hoặc chưa đính kèm bằng chứng
+web --> u : Báo lỗi và yêu cầu bổ sung thông tin
+else: Biểu mẫu hợp lệ
+web -> api : POST /contracts/:id/warranty/claim
+api -> svc : Kiểm tra điều kiện và tạo yêu cầu
+svc -> db : Truy vấn Contract, thời hạn 30 ngày\nvà WarrantyClaim hiện có
+db --> svc : Thông tin hợp đồng và lịch sử bảo hành
+alt: Không đủ quyền, đã yêu cầu trước đó hoặc quá hạn 30 ngày
+svc --> api : 400/403 Từ chối yêu cầu bảo hành
+api --> web : Trả thông báo lỗi điều kiện bảo hành
+web --> u : Hiển thị lý do không đủ điều kiện
+else: Đủ điều kiện bảo hành
+svc -> db : Tạo WarrantyClaim (PENDING)\nvà ghi ContractHistory
+db --> svc : Bản ghi WarrantyClaim mới
+svc -> notif : Gửi thông báo cho HR và Ứng viên
+notif --> svc : Đã gửi thông báo
+svc --> api : 200 OK Hồ sơ chờ duyệt (PENDING)
+api --> web : Phản hồi mã hồ sơ bảo hành
+web --> u : Hiển thị trạng thái Chờ thẩm định
+alt: Quản trị viên thẩm định và phê duyệt bồi hoàn
+api -> svc : Phê duyệt bảo hành (adminApproveWarranty)
+svc -> db : Cập nhật APPROVED, hoàn +1 lượt mở khóa,\ngia hạn Job 30 ngày và trừ điểm ứng viên
+db --> svc : Kết quả giao dịch bồi hoàn
+svc -> notif : Gửi thông báo phê duyệt bồi hoàn
+notif --> svc : Đã gửi thông báo
+svc --> api : 200 OK Đã phê duyệt và hoàn credit
+api --> web : Cập nhật trạng thái bảo hành thành công
+web --> u : Thông báo đã hoàn +1 lượt mở khóa CV
+else: Quản trị viên từ chối yêu cầu bảo hành
+api -> svc : Từ chối bảo hành (adminRejectWarranty)
+svc -> db : Cập nhật WarrantyClaim sang REJECTED
+db --> svc : Kết quả cập nhật
+svc -> notif : Gửi thông báo từ chối kèm lý do
+notif --> svc : Đã gửi thông báo
+svc --> api : 200 OK Đã từ chối yêu cầu bảo hành
+api --> web : Cập nhật trạng thái từ chối
+web --> u : Hiển thị lý do từ chối bảo hành
+end
+end
+end

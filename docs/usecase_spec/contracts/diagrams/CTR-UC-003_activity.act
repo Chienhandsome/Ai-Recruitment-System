@@ -1,0 +1,45 @@
+title: CTR-UC-003 — Ký OTP hoặc tải bản ký theo luồng hỗ trợ
+lane U "Người ký hợp đồng"
+lane S "Hệ thống"
+start st U
+action req_otp U "Mở hợp đồng và yêu cầu mã OTP ký số"
+decision access_ok S "Đủ quyền truy cập và hợp đồng chưa SIGNED?"
+action access_err S "Từ chối yêu cầu"
+action check_rate S "Kiểm tra thời gian chờ gửi lại OTP"
+decision rate_ok S "Ngoài thời gian chờ 60 giây?"
+action rate_err S "Báo đợi đủ 60 giây trước khi gửi lại"
+action send_otp S "Sinh mã OTP 6 số (hạn 5 phút) và gửi qua email"
+action submit_sign U "Vẽ chữ ký điện tử, nhập mã OTP và xác nhận ký"
+action otp_lock S "Hủy hiệu lực OTP và yêu cầu nhận mã mới"
+decision otp_active S "Mã OTP còn hạn và dưới 3 lần sai?"
+action check_code S "Đối soát giá trị mã OTP 6 số"
+decision otp_match S "Mã OTP khớp đúng?"
+action otp_retry S "Tăng số lần thử sai và báo số lần còn lại"
+action seal_doc S "Đánh dấu OTP đã dùng, lưu chữ ký, IP, User-Agent và băm SHA-256"
+decision both_signed S "Cả hai bên đã hoàn tất ký?"
+action partial_done S "Lưu trạng thái đã ký một bên và thông báo đối tác"
+action full_done S "Chuyển hợp đồng sang SIGNED, đơn sang HIRED và thông báo"
+end done S
+st -> req_otp
+req_otp -> access_ok
+access_ok -> access_err : Không
+access_ok -> check_rate : Có
+check_rate -> rate_ok
+rate_ok -> send_otp : Có
+rate_ok -> rate_err : Không
+rate_err -> req_otp : Yêu cầu lại [back]
+send_otp -> submit_sign
+submit_sign -> otp_active
+otp_active -> otp_lock : Hết hạn / Khóa [side]
+otp_lock -> req_otp : Nhận mã mới [back]
+otp_active -> check_code : Còn hiệu lực
+check_code -> otp_match
+otp_match -> seal_doc : Khớp đúng
+otp_match -> otp_retry : Sai mã OTP
+otp_retry -> submit_sign : Nhập lại [back]
+seal_doc -> both_signed
+both_signed -> full_done : Đủ 2 bên
+both_signed -> partial_done : Chưa đủ 2 bên
+access_err -> done
+partial_done -> done
+full_done -> done

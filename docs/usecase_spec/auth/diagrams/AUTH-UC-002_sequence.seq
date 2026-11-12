@@ -1,0 +1,42 @@
+title: AUTH-UC-002 — Đăng nhập bằng mật khẩu hoặc Google
+actor u "Người dùng"
+boundary web "Next.js" "Giao diện đăng nhập"
+actor supa "Supabase Auth"
+control api "AuthController" "Xác thực & đồng bộ"
+control svc "AuthService" "Hồ sơ & vai trò"
+entity db "PrismaService" "Truy cập dữ liệu"
+u -> web : Nhập email/mật khẩu\nhoặc chọn Google
+alt: Dữ liệu biểu mẫu không hợp lệ
+web --> u : Hiển thị lỗi và yêu cầu nhập lại
+else: Dữ liệu hợp lệ
+web -> supa : Yêu cầu xác thực mật khẩu/OAuth
+supa --> web : Kết quả xác thực
+alt: Xác thực thất bại hoặc người dùng hủy
+web --> u : Báo lỗi đăng nhập để thử lại
+else: Cấp phiên Supabase thành công
+web -> api : Gửi bootstrap/me kèm Bearer token
+alt: Token không hợp lệ
+api --> web : 401 Unauthorized
+web --> u : Yêu cầu đăng nhập lại
+else: Token hợp lệ
+api -> svc : Đồng bộ và truy vấn người dùng
+svc -> db : Tìm User, UserRole và Profile
+db --> svc : Bản ghi người dùng hoặc rỗng
+alt: Tài khoản bị khóa hoặc không ACTIVE
+svc --> api : 403 Forbidden
+api --> web : Từ chối truy cập
+web --> u : Báo tài khoản bị khóa
+else: Tài khoản OAuth mới chưa chọn vai trò
+svc --> api : Yêu cầu chọn vai trò (ROLE_REQUIRED)
+api --> web : Trả trạng thái cần chọn vai trò
+web --> u : Điều hướng trang chọn vai trò
+else: Tài khoản hợp lệ và đã có vai trò
+svc -> db : Cập nhật lastLoginAt
+db --> svc : Hồ sơ đã cập nhật kèm vai trò
+svc --> api : Thông tin người dùng và role
+api --> web : Phản hồi hồ sơ phiên đăng nhập
+web --> u : Điều hướng dashboard theo vai trò
+end
+end
+end
+end

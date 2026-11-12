@@ -1,0 +1,41 @@
+title: INT-UC-005 — Xác minh email và tham gia phiên phỏng vấn AI
+actor u "Ứng viên"
+boundary iweb "Interview Web" "Giao diện phỏng vấn AI"
+control isvc "InterviewService" "Phỏng vấn & giám sát"
+control aisvc "AiInterviewsService" "Đồng bộ tuyển dụng"
+entity db "PrismaService" "Truy cập dữ liệu"
+u -> iweb : Mở launch_url và\nyêu cầu mã OTP
+iweb -> isvc : Yêu cầu gửi và xác thực OTP
+alt: Liên kết hết hạn hoặc đã dùng
+isvc --> iweb : Từ chối mở phòng phỏng vấn
+iweb --> u : Hiển thị thông báo liên kết hết hạn
+else: Nhập sai mã OTP khi liên kết còn hạn
+isvc --> iweb : Báo mã OTP không hợp lệ
+iweb --> u : Yêu cầu nhập lại mã OTP
+else: Xác thực OTP thành công
+isvc --> iweb : Cấp participant token một lần
+u -> iweb : Cấp quyền Camera/Mic\nvà nhấn bắt đầu
+alt: Thiếu quyền thiết bị Camera/Microphone
+iweb --> u : Yêu cầu cấp lại quyền thiết bị
+else: Thiết bị sẵn sàng
+loop: Lặp qua từng câu hỏi trong phiên phỏng vấn
+iweb -> isvc : Yêu cầu câu hỏi và\ntổng hợp giọng nói (synthesize)
+isvc --> iweb : Nội dung câu hỏi và âm thanh MP3
+iweb --> u : Phát câu hỏi và hiển thị phụ đề
+u -> iweb : Trả lời qua Mic (kèm tín hiệu\ngiám sát tab/camera)
+iweb -> isvc : Gửi âm thanh trả lời (transcribe)\nvà sự kiện bảo mật
+isvc --> iweb : Văn bản nhận diện và\ncâu hỏi tiếp theo
+end
+alt: Vi phạm quy chế vượt ngưỡng cho phép
+isvc --> iweb : Đóng phiên với trạng thái TERMINATED
+iweb --> u : Thông báo dừng phiên do vi phạm
+else: Hoàn thành đủ số lượng câu hỏi
+isvc --> iweb : Đóng phiên với trạng thái COMPLETED
+iweb --> u : Thông báo hoàn tất phỏng vấn AI
+end
+isvc -> aisvc : Gửi callback HMAC-SHA256 kèm\ntranscript, video và security_events
+aisvc -> db : Xác minh chữ ký và lưu\nAiInterviewSession
+db --> aisvc : Kết quả cập nhật
+aisvc --> isvc : 200 OK Đã tiếp nhận callback
+end
+end

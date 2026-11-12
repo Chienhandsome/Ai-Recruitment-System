@@ -11,6 +11,15 @@ describe('UploadResumeUseCase', () => {
       originalFileName: 'resume.pdf',
       createdAt: new Date('2026-08-03T00:00:00Z'),
     };
+    const txMock = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      resume: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
+        update: jest.fn().mockResolvedValue(resume),
+        create: jest.fn().mockResolvedValue(resume),
+      },
+    };
     const prisma = {
       candidateProfile: {
         findUnique: jest.fn().mockResolvedValue({ id: 'candidate' }),
@@ -20,7 +29,7 @@ describe('UploadResumeUseCase', () => {
         create: jest.fn().mockResolvedValue(resume),
         update: jest.fn().mockResolvedValue(undefined),
       },
-      $transaction: jest.fn(),
+      $transaction: jest.fn(async (cb) => (typeof cb === 'function' ? cb(txMock) : cb)),
     };
     const storage = {
       uploadCandidateResume: jest
@@ -58,7 +67,7 @@ describe('UploadResumeUseCase', () => {
       },
     });
     expect(result.warning).toBeDefined();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(prisma.candidateProfile.update).toHaveBeenCalledWith({
       where: { id: 'candidate' },
       data: { primaryResumeId: 'resume' },
@@ -78,6 +87,15 @@ describe('UploadResumeUseCase', () => {
       originalFileName: 'resume.pdf',
       createdAt: new Date('2026-08-03T00:00:00Z'),
     };
+    const txMock = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      resume: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
+        update: jest.fn().mockResolvedValue(resume),
+        create: jest.fn().mockResolvedValue(resume),
+      },
+    };
     const prisma = {
       candidateProfile: {
         findUnique: jest.fn().mockResolvedValue({ id: 'candidate' }),
@@ -87,7 +105,7 @@ describe('UploadResumeUseCase', () => {
         create: jest.fn().mockResolvedValue(resume),
         update: jest.fn().mockResolvedValue(undefined),
       },
-      $transaction: jest.fn(),
+      $transaction: jest.fn(async (cb) => (typeof cb === 'function' ? cb(txMock) : cb)),
     };
     const storage = {
       uploadCandidateResume: jest
@@ -116,7 +134,7 @@ describe('UploadResumeUseCase', () => {
     ).resolves.toEqual(expect.objectContaining({ parsingStatus: 'PENDING' }));
 
     expect(rabbitMQ.publish).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(wakeup.wake).not.toHaveBeenCalled();
   });
 
@@ -125,6 +143,15 @@ describe('UploadResumeUseCase', () => {
       id: 'resume',
       originalFileName: 'resume.pdf',
       createdAt: new Date('2026-08-03T00:00:00Z'),
+    };
+    const txMock = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      resume: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
+        update: jest.fn().mockResolvedValue(resume),
+        create: jest.fn().mockResolvedValue(resume),
+      },
     };
     const prisma = {
       candidateProfile: {
@@ -135,7 +162,7 @@ describe('UploadResumeUseCase', () => {
         create: jest.fn().mockResolvedValue(resume),
         update: jest.fn().mockResolvedValue(undefined),
       },
-      $transaction: jest.fn().mockResolvedValue(undefined),
+      $transaction: jest.fn(async (cb) => (typeof cb === 'function' ? cb(txMock) : cb)),
     };
     const storage = {
       uploadCandidateResume: jest

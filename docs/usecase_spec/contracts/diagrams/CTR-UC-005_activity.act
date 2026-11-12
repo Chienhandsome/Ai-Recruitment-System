@@ -1,0 +1,34 @@
+title: CTR-UC-005 — Gửi yêu cầu bảo hành và phản hồi
+lane U "Nhà tuyển dụng"
+lane S "Hệ thống"
+start st U
+action submit_claim U "Chọn hợp đồng SIGNED, nhập lý do, bằng chứng và gửi yêu cầu bảo hành"
+decision valid_form S "Đầy đủ lý do và bằng chứng hợp lệ?"
+action form_err S "Báo lỗi thiếu lý do hoặc bằng chứng"
+action check_elig S "Kiểm tra điều kiện và thời hạn bảo hành 30 ngày"
+decision eligible_ok S "Đủ quyền, chưa bảo hành và trong hạn 30 ngày?"
+action eligible_err S "Từ chối yêu cầu và báo không đủ điều kiện bảo hành"
+action create_pending S "Tạo WarrantyClaim PENDING, ghi lịch sử và gửi thông báo"
+action save_feedback S "Lưu giải trình và bằng chứng đối chất vào hồ sơ"
+decision has_feedback S "Ứng viên có gửi phản hồi đối chất?"
+decision admin_decision S "Quản trị viên phê duyệt yêu cầu?"
+action reject_claim S "Cập nhật REJECTED kèm lý do và thông báo nhà tuyển dụng"
+action approve_claim S "Cập nhật APPROVED, hoàn +1 lượt mở khóa CV và gia hạn tin 30 ngày"
+end done S
+st -> submit_claim
+submit_claim -> valid_form
+valid_form -> form_err : Không
+form_err -> submit_claim : Bổ sung [back]
+valid_form -> check_elig : Có
+check_elig -> eligible_ok
+eligible_ok -> create_pending : Có
+eligible_ok -> eligible_err : Không
+create_pending -> has_feedback
+has_feedback -> save_feedback : Có phản hồi [side]
+has_feedback -> admin_decision : Không phản hồi
+save_feedback -> admin_decision
+admin_decision -> approve_claim : Phê duyệt
+admin_decision -> reject_claim : Từ chối
+eligible_err -> done
+reject_claim -> done
+approve_claim -> done

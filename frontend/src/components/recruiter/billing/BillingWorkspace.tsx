@@ -16,7 +16,6 @@ import {
   QrCode,
   Sparkles,
   X,
-  Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -157,18 +156,6 @@ function buildPurchasePreview(params: {
   const code = target.code;
   const current = entitlement?.packageCode ?? "HR_FREE";
   const remain = remainingDays(entitlement?.endsAt);
-
-  if (code === "HR_TEST") {
-    return {
-      code,
-      packageName: target.name,
-      amountVnd: target.priceVnd,
-      title: "Đăng ký Gói Test PayOS 10k",
-      explanation: `Thanh toán ${formatVnd(target.priceVnd)} để trải nghiệm thanh toán VietQR thật và dùng thử tính năng gói HR trong ${target.durationDays ?? 3} ngày.`,
-      canProceed: true,
-      note: "Quét mã VietQR chuyển khoản ngân hàng qua cổng PayOS an toàn & tự động kích hoạt.",
-    };
-  }
 
   if (code === "HR_PRO") {
     if (current === "HR_STARTER" && remain != null && remain > 0) {
@@ -636,13 +623,12 @@ function BillingWorkspaceContent({
           </div>
         )}
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {sorted.map((pkg) => {
             const isCurrent = currentEntitlement?.packageCode === pkg.code;
             const payable = pkg.priceVnd > 0;
             const isPro = pkg.code === "HR_PRO";
             const isStarter = pkg.code === "HR_STARTER";
-            const isTest = pkg.code === "HR_TEST";
 
             return (
               <div
@@ -650,24 +636,15 @@ function BillingWorkspaceContent({
                 className={`relative flex flex-col rounded-2xl border bg-white p-5 shadow-sm transition-all ${
                   isPro
                     ? "border-[#2563EB] shadow-md ring-2 ring-[#2563EB]/20"
-                    : isTest
-                      ? "border-amber-400 bg-gradient-to-b from-amber-50/30 to-white shadow-sm hover:border-amber-500"
-                      : isStarter
-                        ? "border-slate-300 hover:border-slate-400"
-                        : "border-slate-200"
+                    : isStarter
+                      ? "border-slate-300 hover:border-slate-400"
+                      : "border-slate-200"
                 }`}
               >
                 {isPro && (
                   <div className="absolute -top-3 right-4">
                     <span className="rounded-full bg-[#2563EB] px-3 py-0.5 text-[11px] font-bold text-white shadow-sm">
                       Phổ biến nhất
-                    </span>
-                  </div>
-                )}
-                {isTest && (
-                  <div className="absolute -top-3 right-4">
-                    <span className="rounded-full bg-amber-600 px-3 py-0.5 text-[11px] font-bold text-white shadow-sm">
-                      Thử nghiệm 10k
                     </span>
                   </div>
                 )}
@@ -683,8 +660,6 @@ function BillingWorkspaceContent({
                   <h3 className="text-lg font-bold text-[#1F2937]">{pkg.name}</h3>
                   {isPro ? (
                     <Sparkles className="h-5 w-5 text-[#2563EB]" />
-                  ) : isTest ? (
-                    <Zap className="h-5 w-5 text-amber-500" />
                   ) : isStarter ? (
                     <Sparkles className="h-5 w-5 text-slate-500" />
                   ) : (
@@ -721,10 +696,8 @@ function BillingWorkspaceContent({
                     onClick={() => openPurchase(pkg)}
                     className={`mt-6 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                       isPro
-                        ? "bg-[#2563EB] hover:bg-blue-700"
-                        : isTest
-                          ? "bg-amber-600 hover:bg-amber-700"
-                          : "bg-slate-900 hover:bg-slate-800"
+                        ? "bg-[#2563EB] hover:bg-[#1D4ED8]"
+                        : "bg-[#1F2937] hover:bg-slate-800"
                     }`}
                   >
                     <CreditCard className="h-4 w-4" />

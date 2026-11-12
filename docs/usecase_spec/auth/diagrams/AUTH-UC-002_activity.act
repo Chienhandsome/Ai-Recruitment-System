@@ -1,0 +1,45 @@
+title: AUTH-UC-002 — Đăng nhập bằng mật khẩu hoặc Google
+lane U "Người dùng"
+lane S "Hệ thống"
+start st U
+action input U "Nhập email/mật khẩu hoặc chọn đăng nhập Google"
+decision valid_input S "Dữ liệu nhập hợp lệ?"
+action input_err S "Hiển thị lỗi định dạng trên biểu mẫu"
+action auth_req S "Gửi yêu cầu xác thực tới Supabase Auth"
+decision auth_ok S "Xác thực thành công?"
+action auth_err S "Báo sai thông tin hoặc hủy đăng nhập"
+action sync_req S "Gọi API đồng bộ hồ sơ nội bộ kèm Bearer token"
+decision token_ok S "Phiên hợp lệ?"
+action token_err S "Từ chối yêu cầu đồng bộ"
+action check_status S "Kiểm tra trạng thái tài khoản nội bộ"
+decision status_ok S "Tài khoản đang ACTIVE?"
+action locked_err S "Từ chối truy cập và báo tài khoản bị khóa"
+action check_role S "Kiểm tra hồ sơ và vai trò người dùng"
+decision has_role S "Đã có hồ sơ và vai trò?"
+action need_role S "Chuyển sang màn hình chọn vai trò"
+action update_login S "Cập nhật lastLoginAt và lấy danh sách vai trò"
+action redirect S "Điều hướng tới dashboard theo vai trò"
+end done S
+st -> input
+input -> valid_input
+valid_input -> input_err : Không
+input_err -> input : Nhập lại [back]
+valid_input -> auth_req : Có
+auth_req -> auth_ok
+auth_ok -> sync_req : Có
+auth_ok -> auth_err : Không
+auth_err -> input : Thử lại [back]
+sync_req -> token_ok
+token_ok -> check_status : Có
+token_ok -> token_err : Không
+check_status -> status_ok
+status_ok -> check_role : Có
+status_ok -> locked_err : Không
+check_role -> has_role
+has_role -> update_login : Đã có
+has_role -> need_role : Chưa có
+update_login -> redirect
+token_err -> done
+locked_err -> done
+need_role -> done
+redirect -> done

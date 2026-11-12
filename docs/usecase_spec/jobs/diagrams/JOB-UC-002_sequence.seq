@@ -1,0 +1,50 @@
+title: JOB-UC-002 — Tạo/cập nhật tin tuyển dụng và cấu hình trọng số AI
+actor u "Nhà tuyển dụng"
+boundary web "Next.js" "Giao diện tin tuyển dụng"
+control api "JobsController" "Nhận dữ liệu JD"
+control svc "JobsService" "Nghiệp vụ tin tuyển dụng"
+control ent "EntitlementsService" "Kiểm tra quyền lợi gói"
+entity db "PrismaService" "Truy cập dữ liệu"
+u -> web : Nhập JD, kỹ năng và\ncấu hình 4 trọng số AI
+alt: Dữ liệu biểu mẫu hoặc tổng trọng số khác 100%
+web --> u : Báo lỗi và yêu cầu hiệu chỉnh lại
+else: Dữ liệu hợp lệ trên giao diện
+web -> api : Gửi yêu cầu POST/PATCH /jobs
+alt: Phiên không hợp lệ hoặc sai vai trò RECRUITER
+api --> web : 401/403 Từ chối truy cập
+web --> u : Hiển thị lỗi phân quyền
+else: Đủ quyền RECRUITER
+api -> svc : Tạo hoặc cập nhật tin tuyển dụng
+svc -> db : Tìm RecruiterProfile của người gọi
+db --> svc : Hồ sơ nhà tuyển dụng hoặc rỗng
+alt: Không có RecruiterProfile
+svc --> api : 403 Forbidden
+api --> web : Trả lỗi hồ sơ nhà tuyển dụng
+web --> u : Hiển thị thông báo lỗi
+else: Có RecruiterProfile
+svc -> ent : Kiểm tra hạn mức (assertCanCreateJob)
+ent -> db : Truy vấn PackageEntitlement\nvà số tin đã tạo
+db --> ent : Thông tin quyền lợi hiện hành
+ent --> svc : Kết quả kiểm tra hạn mức
+alt: Hết hạn mức đăng tin trong gói
+svc --> api : 403 Forbidden (Vượt hạn mức)
+api --> web : Trả lỗi hạn mức gói dịch vụ
+web --> u : Hiển thị thông báo nâng cấp gói
+else: Còn hạn mức hợp lệ
+svc -> db : Kiểm tra JobCategory và jobCode
+db --> svc : Kết quả kiểm tra
+alt: Danh mục ngành nghề không tồn tại
+svc --> api : 400 Bad Request
+api --> web : Trả lỗi danh mục không hợp lệ
+web --> u : Báo lỗi để chọn lại danh mục
+else: Danh mục hợp lệ
+svc -> db : Lưu JobPosting, JobSkill,\nJobCertificate và trọng số AI
+db --> svc : Bản ghi tin tuyển dụng đã lưu
+svc --> api : Thông tin tin tuyển dụng
+api --> web : 201/200 Phản hồi thành công
+web --> u : Thông báo xuất bản/lưu tin thành công
+end
+end
+end
+end
+end

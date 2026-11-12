@@ -14,7 +14,6 @@ import {
   Loader2,
   Sparkles,
   X,
-  Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -56,7 +55,7 @@ type PaymentHistoryItem = {
 };
 
 type PurchasePreview = {
-  code: "CANDIDATE_TEST" | "CANDIDATE_PRO" | "CANDIDATE_PREMIUM";
+  code: "CANDIDATE_PRO" | "CANDIDATE_PREMIUM";
   packageName: string;
   amountVnd: number;
   title: string;
@@ -128,7 +127,7 @@ function remainingDays(endsAt: string | null | undefined) {
 }
 
 function buildPurchasePreview(params: {
-  code: "CANDIDATE_TEST" | "CANDIDATE_PRO" | "CANDIDATE_PREMIUM";
+  code: "CANDIDATE_PRO" | "CANDIDATE_PREMIUM";
   target: ServicePackage;
   entitlement: EntitlementStatus | null;
   proPrice: number;
@@ -147,18 +146,6 @@ function buildPurchasePreview(params: {
   } = params;
   const current = entitlement?.packageCode ?? "CANDIDATE_FREE";
   const remain = remainingDays(entitlement?.endsAt);
-
-  if (code === "CANDIDATE_TEST") {
-    return {
-      code,
-      packageName: target.name,
-      amountVnd: target.priceVnd,
-      title: "Đăng ký Gói Test PayOS 10k",
-      explanation: `Thanh toán ${formatVnd(target.priceVnd)} để trải nghiệm thanh toán VietQR thật và dùng thử tính năng AI Phân tích CV–JD (${target.jdFitQuota ?? 3} lượt) & Mock interview AI (${target.mockInterviewQuota ?? 2} lượt) trong ${target.durationDays ?? 3} ngày.`,
-      canProceed: true,
-      note: "Quét mã VietQR chuyển khoản ngân hàng qua cổng PayOS an toàn & tự động kích hoạt.",
-    };
-  }
 
   if (code === "CANDIDATE_PREMIUM") {
     if (current === "CANDIDATE_PRO" && remain != null && remain > 0) {
@@ -426,7 +413,7 @@ function CandidateBillingWorkspaceContent({
   }, [searchParams, token, router]);
 
   const openPurchase = (
-    code: "CANDIDATE_TEST" | "CANDIDATE_PRO" | "CANDIDATE_PREMIUM",
+    code: "CANDIDATE_PRO" | "CANDIDATE_PREMIUM",
   ) => {
     const target = sorted.find((p) => p.code === code);
     if (!target) return;
@@ -548,7 +535,7 @@ function CandidateBillingWorkspaceContent({
         </p>
       )}
 
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {sorted.map((pkg) => {
           const payable = pkg.code !== "CANDIDATE_FREE";
           const current = entitlement?.packageCode === pkg.code;
@@ -558,9 +545,7 @@ function CandidateBillingWorkspaceContent({
               className={`flex flex-col rounded-2xl border bg-white p-5 shadow-sm transition-all hover:shadow-md ${
                 pkg.code === "CANDIDATE_PREMIUM"
                   ? "border-[#1F2937] ring-1 ring-[#1F2937]"
-                  : pkg.code === "CANDIDATE_TEST"
-                    ? "border-amber-300 bg-amber-50/20"
-                    : "border-slate-200"
+                  : "border-slate-200"
               }`}
             >
               <div className="mb-3 flex items-center justify-between">
@@ -569,18 +554,9 @@ function CandidateBillingWorkspaceContent({
                   <Crown className="h-5 w-5 text-amber-500" />
                 ) : pkg.code === "CANDIDATE_PRO" ? (
                   <Sparkles className="h-5 w-5 text-sky-500" />
-                ) : pkg.code === "CANDIDATE_TEST" ? (
-                  <Zap className="h-5 w-5 text-amber-500" />
                 ) : null}
               </div>
 
-              {pkg.code === "CANDIDATE_TEST" && (
-                <div className="mb-2">
-                  <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                    Thử nghiệm 10k VietQR
-                  </span>
-                </div>
-              )}
               {pkg.code === "CANDIDATE_PRO" && (
                 <div className="mb-2">
                   <span className="inline-block rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800">
@@ -616,17 +592,10 @@ function CandidateBillingWorkspaceContent({
                   disabled={current || busy}
                   onClick={() =>
                     openPurchase(
-                      pkg.code as
-                        | "CANDIDATE_TEST"
-                        | "CANDIDATE_PRO"
-                        | "CANDIDATE_PREMIUM",
+                      pkg.code as "CANDIDATE_PRO" | "CANDIDATE_PREMIUM",
                     )
                   }
-                  className={`mt-5 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50 ${
-                    pkg.code === "CANDIDATE_TEST"
-                      ? "bg-amber-500 text-white hover:bg-amber-600"
-                      : "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
-                  }`}
+                  className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-50"
                 >
                   <CreditCard className="h-4 w-4" />
                   {current ? "Đang dùng" : "Đăng kí gói"}

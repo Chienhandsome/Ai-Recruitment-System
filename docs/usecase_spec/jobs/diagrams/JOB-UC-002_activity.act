@@ -1,0 +1,40 @@
+title: JOB-UC-002 — Tạo/cập nhật tin tuyển dụng
+lane U "Nhà tuyển dụng"
+lane S "Hệ thống"
+start st U
+action fill U "Nhập thông tin JD, kỹ năng và cấu hình 4 trọng số AI"
+decision auth_ok S "Phiên và role RECRUITER hợp lệ?"
+action auth_err S "Từ chối yêu cầu"
+action check_dto S "Kiểm tra dữ liệu JD và tổng trọng số AI"
+decision valid_dto S "Dữ liệu JD và tổng trọng số 100% hợp lệ?"
+action dto_err S "Báo lỗi dữ liệu hoặc trọng số không hợp lệ"
+action check_quota S "Kiểm tra RecruiterProfile và hạn mức đăng tin"
+decision profile_ok S "Có RecruiterProfile và còn hạn mức đăng tin?"
+action quota_err S "Từ chối và báo hết hạn mức đăng tin"
+action check_cat S "Kiểm tra danh mục ngành nghề"
+decision cat_ok S "Danh mục ngành nghề hợp lệ?"
+action cat_err S "Báo lỗi danh mục không tồn tại"
+action gen_code S "Sinh mã jobCode duy nhất"
+action save_job S "Lưu JobPosting, JobSkill, JobCertificate và trọng số AI"
+action resp_ok S "Trả thông tin tin tuyển dụng đã lưu"
+end done S
+st -> fill
+fill -> auth_ok
+auth_ok -> auth_err : Không
+auth_ok -> check_dto : Có
+check_dto -> valid_dto
+valid_dto -> check_quota : Có
+valid_dto -> dto_err : Không
+dto_err -> fill : Hiệu chỉnh [back]
+check_quota -> profile_ok
+profile_ok -> check_cat : Có
+profile_ok -> quota_err : Không
+check_cat -> cat_ok
+cat_ok -> gen_code : Có
+cat_ok -> cat_err : Không
+cat_err -> fill : Chọn lại [back]
+gen_code -> save_job
+save_job -> resp_ok
+auth_err -> done
+quota_err -> done
+resp_ok -> done

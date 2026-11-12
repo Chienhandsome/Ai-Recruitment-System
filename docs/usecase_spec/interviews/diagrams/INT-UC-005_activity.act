@@ -1,0 +1,41 @@
+title: INT-UC-005 — Xác minh email và tham gia phiên phỏng vấn AI
+lane U "Ứng viên"
+lane S "Hệ thống"
+start st U
+action open_link U "Mở liên kết phỏng vấn và nhập mã OTP email"
+decision link_ok S "Liên kết phỏng vấn còn hạn?"
+action link_err S "Từ chối truy cập phòng phỏng vấn"
+action check_otp S "Đối soát mã OTP 6 số"
+decision otp_ok S "Mã OTP hợp lệ?"
+action otp_err S "Báo mã OTP không chính xác"
+action grant_dev U "Cấp quyền Camera/Microphone và bắt đầu"
+action dev_err S "Yêu cầu mở quyền Camera/Microphone"
+decision dev_ok S "Thiết bị hợp lệ?"
+action ask_q S "Phát câu hỏi phỏng vấn bằng giọng nói và phụ đề"
+action answer_q U "Trả lời câu hỏi và gửi phản hồi"
+action term S "Đóng phiên TERMINATED và lưu nhật ký vi phạm"
+decision violation S "Nhận diện STT; vi phạm vượt ngưỡng?"
+decision more_q S "Còn câu hỏi tiếp theo?"
+action finish S "Lưu transcript, video, nhật ký bảo mật và đồng bộ callback"
+end done S
+st -> open_link
+open_link -> link_ok
+link_ok -> link_err : Không
+link_ok -> check_otp : Có
+check_otp -> otp_ok
+otp_ok -> grant_dev : Có
+otp_ok -> otp_err : Không
+otp_err -> open_link : Nhập lại [back]
+grant_dev -> dev_ok
+dev_ok -> dev_err : Không [side]
+dev_err -> grant_dev : Mở quyền [back]
+dev_ok -> ask_q : Có
+ask_q -> answer_q
+answer_q -> violation
+violation -> term : Có [side]
+violation -> more_q : Không
+more_q -> ask_q : Câu tiếp [back]
+more_q -> finish : Đã đủ câu hỏi
+link_err -> done
+term -> done
+finish -> done

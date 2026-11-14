@@ -17,6 +17,7 @@ export const evaluationCandidateInclude = {
 export const evaluationJobInclude = {
   jobSkills: { include: { skill: true } },
   jobCertificates: true,
+  jobLanguages: true,
 } satisfies Prisma.JobPostingInclude;
 
 export const evaluationResumeSelect = {
@@ -246,6 +247,9 @@ export class EvaluationPayloadBuilder {
           school_name: education.schoolName,
           major: education.major,
           degree: education.degree,
+          gpa: education.gpa ?? null,
+          gpa_scale: education.gpaScale ?? null,
+          academic_honors: education.academicHonors ?? null,
           start_date: education.startDate?.toISOString() ?? null,
           end_date: education.endDate?.toISOString() ?? null,
           description: education.description,
@@ -318,9 +322,14 @@ export class EvaluationPayloadBuilder {
           is_mandatory: jobSkill.requirementType === 'MANDATORY',
           minimum_level: jobSkill.minimumProficiency ?? 'BEGINNER',
         })),
-        required_certificates: job.jobCertificates.map((certificate) => ({
+        required_certificates: (job.jobCertificates ?? []).map((certificate) => ({
           certificate_name: certificate.certificateName,
           is_mandatory: certificate.requirementType === 'MANDATORY',
+        })),
+        required_languages: (job.jobLanguages ?? []).map((lang) => ({
+          language: lang.language,
+          proficiency: lang.proficiency ?? null,
+          is_mandatory: lang.requirementType === 'MANDATORY',
         })),
         ai_weights_config: weights,
       },

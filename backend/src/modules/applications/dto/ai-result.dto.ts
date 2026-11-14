@@ -4,6 +4,7 @@ export const SkillInfoSchema = z.object({
   name: z.string(),
   isMandatory: z.boolean().default(false),
   source: z.string().nullish(),
+  transfer_credit: z.number().nullish(),
   requires_interview_verification: z.boolean().nullish(),
 });
 
@@ -120,9 +121,13 @@ export const AiResultSchema = z.object({
   mandatory_failures: z.array(MandatoryFailureSchema).default([]).optional(),
   base_score: z.number().min(0).max(100).default(0).optional(),
   mandatory_score_cap: z.number().min(0).max(100).nullable().optional(),
+  mandatory_score_floor: z.number().min(0).max(100).nullable().optional(),
   score_adjustment: z.number().default(0).optional(),
   temporal_recency_score: z.number().default(1.0).optional(),
+  late_interaction_score: z.number().nullable().optional(),
+  late_interaction_alignments: z.array(z.record(z.string(), z.any())).default([]).optional(),
   inflation_flags: z.array(z.string()).default([]).optional(),
+  inflation_flag_details: z.array(z.record(z.string(), z.any())).default([]).optional(),
   career_velocity: z.record(z.string(), z.any()).nullable().optional(),
   summary: z.string().default(''),
   experience_assessment: ExperienceAssessmentSchema.nullable().optional(),

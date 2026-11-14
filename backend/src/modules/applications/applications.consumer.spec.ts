@@ -49,7 +49,7 @@ describe('ApplicationsConsumer experience-level persistence', () => {
         other_score: 80,
         strengths: [],
         gaps: [],
-        matched_skills: [{ name: 'GitHub', source: 'Suy luận từ dự án: Zolo', requires_interview_verification: true }],
+        matched_skills: [{ name: 'GitHub', source: 'Suy luận từ dự án: Zolo', transfer_credit: 0.75, requires_interview_verification: true }],
         missing_skills: [{ name: 'Dart', source: null }],
         missing_required_skills: [],
         evidence: [{
@@ -64,7 +64,11 @@ describe('ApplicationsConsumer experience-level persistence', () => {
         mandatory_ratio: 0.7,
         base_score: 81.4,
         mandatory_score_cap: 74,
+        mandatory_score_floor: null,
         score_adjustment: -7.4,
+        late_interaction_score: 83.2,
+        late_interaction_alignments: [{ requirement: 'NestJS', evidence: 'Built NestJS API', similarity: 0.83 }],
+        inflation_flag_details: [{ type: 'executive_scope', severity: 'WARNING', message: 'Check scope' }],
         score_breakdown: {
           skills: {
             earned_points: 31,
@@ -151,7 +155,7 @@ describe('ApplicationsConsumer experience-level persistence', () => {
         levelGap: 1,
         levelEligible: false,
         levelConfidence: 0.9,
-        matchedSkills: [{ name: 'GitHub', isMandatory: false, source: 'Suy luận từ dự án: Zolo', requires_interview_verification: true }],
+        matchedSkills: [{ name: 'GitHub', isMandatory: false, source: 'Suy luận từ dự án: Zolo', transfer_credit: 0.75, requires_interview_verification: true }],
         missingSkills: [{ name: 'Dart', isMandatory: false, source: null }],
         evidence: [{ skillName: 'GitHub', source: 'Suy luận từ dự án: Zolo', evidenceText: 'Project context', requires_interview_verification: true }],
         inputSnapshot: expect.objectContaining({
@@ -161,11 +165,16 @@ describe('ApplicationsConsumer experience-level persistence', () => {
           pillar_explanations: expect.objectContaining({
             skills: expect.objectContaining({ summary: 'Skills' }),
           }),
+          other_score: 80,
           domain_compatibility: 0.95,
           mandatory_ratio: 0.7,
           base_score: 81.4,
           mandatory_score_cap: 74,
+          mandatory_score_floor: null,
           score_adjustment: -7.4,
+          late_interaction_score: 83.2,
+          late_interaction_alignments: [{ requirement: 'NestJS', evidence: 'Built NestJS API', similarity: 0.83 }],
+          inflation_flag_details: [{ type: 'executive_scope', severity: 'WARNING', message: 'Check scope' }],
           evidence_confidence: 0.8,
         }),
         levelEvidence: {

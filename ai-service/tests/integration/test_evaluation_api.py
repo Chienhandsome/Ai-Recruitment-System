@@ -16,7 +16,7 @@ def test_evaluate_api_contract(api_client, valid_payload):
         "skills_score",
         "experience_score",
         "education_score",
-        "project_score",
+        "other_score",
         "strengths",
         "gaps",
         "missing_required_skills",

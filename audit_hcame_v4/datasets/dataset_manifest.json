@@ -1,0 +1,143 @@
+{
+  "generated_at_utc": "2026-11-13T15:32:41.606255+00:00",
+  "track_1a": {
+    "num_cvs": 1200,
+    "num_jds": 298,
+    "num_pairs": 5364,
+    "industries_cv_counts": {
+      "IT & Software": 100,
+      "Marketing & Digital Media": 100,
+      "Sales & Business Development": 100,
+      "Accounting & Auditing": 100,
+      "Finance & Banking": 100,
+      "Human Resources": 100,
+      "Healthcare": 100,
+      "Engineering & Construction": 100,
+      "Hospitality & Culinary": 100,
+      "Design & Creative": 100,
+      "Education & Training": 100,
+      "Logistics & Aviation": 100
+    },
+    "industries_jd_counts": {
+      "IT & Software": 25,
+      "Marketing & Digital Media": 25,
+      "Sales & Business Development": 25,
+      "Accounting & Auditing": 25,
+      "Finance & Banking": 25,
+      "Human Resources": 25,
+      "Healthcare": 25,
+      "Engineering & Construction": 25,
+      "Hospitality & Culinary": 23,
+      "Design & Creative": 25,
+      "Education & Training": 25,
+      "Logistics & Aviation": 25
+    },
+    "job_families_per_industry": {
+      "IT & Software": {
+        "Backend & Fullstack": 9,
+        "Data / QA / Security": 9,
+        "DevOps & Infrastructure": 7
+      },
+      "Marketing & Digital Media": {
+        "Brand & Marketing Management": 11,
+        "Content, Social & PR": 11,
+        "Performance & Growth Marketing": 3
+      },
+      "Sales & Business Development": {
+        "Account Executive & Inside Sales": 11,
+        "Business Development": 11,
+        "Sales Management": 3
+      },
+      "Accounting & Auditing": {
+        "General Ledger & Staff Accounting": 11,
+        "Senior / Controller Accounting": 11,
+        "Tax & Audit": 3
+      },
+      "Finance & Banking": {
+        "Banking & Credit": 11,
+        "Financial Analysis & FP&A": 11,
+        "Investment & Risk": 3
+      },
+      "Human Resources": {
+        "HR Operations & Compensation": 11,
+        "HRBP & HR Management": 11,
+        "Talent Acquisition & Recruiting": 3
+      },
+      "Healthcare": {
+        "Allied Health & Pharmacy": 8,
+        "Healthcare Operations & Billing": 11,
+        "Nursing & Clinical Care": 6
+      },
+      "Engineering & Construction": {
+        "Civil & Construction": 11,
+        "Electrical & Controls": 8,
+        "Mechanical & Manufacturing": 6
+      },
+      "Hospitality & Culinary": {
+        "Culinary & Kitchen": 6,
+        "Hotel & Front Office": 15,
+        "Restaurant & F&B Management": 2
+      },
+      "Design & Creative": {
+        "Creative Direction & Spatial Design": 11,
+        "Graphic & Visual Design": 11,
+        "UI/UX & Digital Product Design": 3
+      },
+      "Education & Training": {
+        "Corporate Training & Instructional Design": 1,
+        "ESL & Online Instruction": 5,
+        "K-12 & Academic Teaching": 19
+      },
+      "Logistics & Aviation": {
+        "Aviation Operations": 1,
+        "Procurement & Sourcing": 12,
+        "Supply Chain & Warehouse": 12
+      }
+    },
+    "seniority_counts": {
+      "Mid-Senior": 107,
+      "Entry / Associate": 145,
+      "Senior / Leadership": 46
+    },
+    "pair_holdout_counts": {
+      "DEV_CALIBRATION": 2160,
+      "DOUBLE_HOLDOUT_VAL": 1080,
+      "DOUBLE_HOLDOUT_TEST": 2124
+    },
+    "pair_completeness_counts": {
+      "COMPLETE": 5154,
+      "PARTIAL_NO_EDU": 138,
+      "PARTIAL_NO_DATES": 72
+    },
+    "oracle_gate_counts": {
+      "FAIL": 5094,
+      "PASS": 265,
+      "UNKNOWN": 5
+    },
+    "oracle_grade_counts": {
+      "2": 1886,
+      "1": 2001,
+      "3": 659,
+      "0": 630,
+      "4": 188
+    },
+    "sampling_tier_counts": {
+      "TIER_A_SAME_IND_TOP": 1490,
+      "TIER_B_SAME_IND_HARD_NEG": 1490,
+      "TIER_C_ADJACENT_IND": 1192,
+      "TIER_D_CROSS_IND_NEG": 1192
+    },
+    "cv_overlap": 0,
+    "jd_overlap": 0
+  },
+  "track_1b": {
+    "num_pairs": 380,
+    "unique_jds": 97,
+    "relevance_counts": {
+      "3": 93,
+      "2": 93,
+      "1": 97,
+      "0": 97
+    }
+  }
+}

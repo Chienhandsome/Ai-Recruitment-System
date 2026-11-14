@@ -47,69 +47,42 @@ class MatchingEngine:
                         or "Kỹ năng chuyển giao" in m.get("source", "")
                         for m in match_metrics.get("skills", {}).get("matched", [])
                     )
-                    # Bounded adjustment (-3.0 to +3.0) combining project impact and seniority depth multiplier
-                    impact_adj = max(-3.0, min(3.0, float(llm_res.project_impact_score or 0.0) * 0.5))
+                    # Bounded adjustment (-3.0 to +3.0) combining project impact, seniority depth, and borderline check
+                    impact_adj = float(llm_res.project_impact_score or 0.0) * 0.5
                     depth_mult = max(0.95, min(1.05, float(llm_res.seniority_depth_multiplier or 1.0)))
                     depth_adj = (depth_mult - 1.0) * float(final_scores.get("experience_score", 0.0)) * 0.30
-                    adj = max(-3.0, min(3.0, impact_adj + depth_adj))
-                    if (
-                        has_borderline_skills
-                        and not llm_res.borderline_skill_confirmed
-                        and final_scores["overall_score"] > 60.0
-                    ):
-                        adj -= 1.5
+                    borderline_penalty = (
+                        1.5
+                        if (
+                            has_borderline_skills
+                            and not llm_res.borderline_skill_confirmed
+                            and final_scores["overall_score"] > 60.0
+                        )
+                        else 0.0
+                    )
+                    adj = max(-3.0, min(3.0, impact_adj + depth_adj - borderline_penalty))
 
                     old_overall = float(final_scores["overall_score"])
-                    new_overall = round(old_overall + adj, 2)
-
-                    # Strictly preserve mandatory score cap and floor (Hard Gate protection)
-                    cap = final_scores.get("mandatory_score_cap")
-                    if cap is not None and new_overall > cap:
-                        new_overall = cap
-                    floor = final_scores.get("mandatory_score_floor")
-                    if floor is not None and new_overall < floor:
-                        new_overall = floor
-
-                    new_overall = max(0.0, min(100.0, new_overall))
+                    new_overall = max(0.0, min(100.0, round(old_overall + adj, 2)))
                     final_scores["overall_score"] = new_overall
                     final_scores["score_adjustment"] = round(
                         new_overall - float(final_scores.get("base_score", new_overall)), 2
                     )
 
-                    # Synchronize score_breakdown earned_points and adjustment_points with new_overall
+                    # Synchronize score_breakdown earned_points and adjustment_points proportionally
                     bd = final_scores.get("score_breakdown")
                     if isinstance(bd, dict) and old_overall > 0 and new_overall != old_overall:
-                        base_sum = sum(
-                            float(bd[k]["base_points"])
-                            for k in ("skills", "experience", "education", "other")
-                            if k in bd
-                        )
+                        from app.services.matching.score_engine import allocate_largest_remainder
+
+                        keys = [k for k in ("skills", "experience", "education", "other") if k in bd]
+                        base_sum = sum(float(bd[k]["base_points"]) for k in keys)
                         if base_sum > 0:
-                            scale = new_overall / base_sum
-                            for k in ("skills", "experience", "education", "other"):
-                                if k in bd:
-                                    b_pt = float(bd[k]["base_points"])
-                                    e_pt = round(b_pt * scale, 2)
-                                    bd[k]["earned_points"] = e_pt
-                                    bd[k]["adjustment_points"] = round(e_pt - b_pt, 2)
-                            diff = round(
-                                new_overall
-                                - sum(
-                                    float(bd[k]["earned_points"])
-                                    for k in ("skills", "experience", "education", "other")
-                                    if k in bd
-                                ),
-                                2,
-                            )
-                            if diff != 0.0 and "skills" in bd:
-                                bd["skills"]["earned_points"] = round(
-                                    float(bd["skills"]["earned_points"]) + diff, 2
-                                )
-                                bd["skills"]["adjustment_points"] = round(
-                                    float(bd["skills"]["earned_points"])
-                                    - float(bd["skills"]["base_points"]),
-                                    2,
-                                )
+                            scaled_vals = [float(bd[k]["base_points"]) * (new_overall / base_sum) for k in keys]
+                            allocated = allocate_largest_remainder(scaled_vals, new_overall)
+                            for k, e_pt in zip(keys, allocated):
+                                b_pt = float(bd[k]["base_points"])
+                                bd[k]["earned_points"] = e_pt
+                                bd[k]["adjustment_points"] = round(e_pt - b_pt, 2)
 
                     final_scores["match_level"] = (
                         "HIGH"
@@ -178,9 +151,13 @@ class MatchingEngine:
             mandatory_ratio=final_scores["mandatory_ratio"],
             base_score=final_scores["base_score"],
             mandatory_score_cap=final_scores["mandatory_score_cap"],
+            mandatory_score_floor=final_scores.get("mandatory_score_floor"),
             score_adjustment=final_scores["score_adjustment"],
             temporal_recency_score=float(match_metrics.get("temporal_recency_score", 1.0)),
+            late_interaction_score=match_metrics.get("late_interaction_score"),
+            late_interaction_alignments=match_metrics.get("late_interaction_alignments", []),
             inflation_flags=match_metrics.get("audit", {}).get("inflation_flags", []),
+            inflation_flag_details=match_metrics.get("audit", {}).get("inflation_flag_details", []),
             career_velocity=match_metrics.get("career_velocity"),
             summary=explanations["summary"],
             experience_assessment=match_metrics["experience"].get("level_assessment"),

@@ -543,6 +543,7 @@ model JobPosting {
   talentInvitations TalentInvitation[]
   jobSkills       JobSkill[]
   jobCertificates JobCertificate[]
+  jobLanguages    JobLanguage[]
   applications    Application[]
   jdFitAnalyses   CandidateJdFitAnalysis[]
 
@@ -632,6 +633,18 @@ model JobCertificate {
 
   @@unique([jobId, certificateName])
   @@map("job_certificates")
+}
+
+model JobLanguage {
+  id              String               @id @default(uuid())
+  jobId           String               @map("job_id")
+  job             JobPosting           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  language        String
+  proficiency     String?
+  requirementType SkillRequirementType @default(PREFERRED) @map("requirement_type")
+
+  @@unique([jobId, language])
+  @@map("job_languages")
 }
 
 model CandidateProfile {
@@ -803,6 +816,9 @@ model Education {
   schoolName         String           @map("school_name")
   major              String?
   degree             String?
+  gpa                Float?
+  gpaScale           Float?           @map("gpa_scale")
+  academicHonors     String?          @map("academic_honors")
   startDate          DateTime?        @map("start_date") @db.Date
   endDate            DateTime?        @map("end_date") @db.Date
   description        String?

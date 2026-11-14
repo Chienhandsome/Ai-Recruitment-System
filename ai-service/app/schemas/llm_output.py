@@ -94,6 +94,9 @@ class ExtractedEducation(ExtractedEvidence):
     school_name: str
     major: Optional[str] = None
     degree: Optional[str] = None
+    gpa: Optional[float] = None
+    gpa_scale: Optional[float] = None
+    academic_honors: Optional[str] = None
     start_date: Optional[str] = Field(default=None, description="Format: YYYY-MM-DD")
     end_date: Optional[str] = Field(default=None, description="Format: YYYY-MM-DD")
     description: Optional[str] = None

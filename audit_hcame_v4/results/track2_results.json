@@ -1,0 +1,825 @@
+{
+  "industry_wide_200cv": {
+    "total": 200,
+    "gate_match_count": 200,
+    "gate_match_rate": 1.0,
+    "range_compliance_count": 161,
+    "range_compliance_rate": 0.805,
+    "by_industry": {
+      "it": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.9,
+        "mean_score": 71.06
+      },
+      "data": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.75,
+        "mean_score": 64.09
+      },
+      "accounting": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.7,
+        "mean_score": 69.36
+      },
+      "marketing": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.85,
+        "mean_score": 68.04
+      },
+      "sales": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.9,
+        "mean_score": 67.1
+      },
+      "hr": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.75,
+        "mean_score": 64.98
+      },
+      "engineering": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.85,
+        "mean_score": 64.69
+      },
+      "hospitality": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.75,
+        "mean_score": 65.94
+      },
+      "design": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.85,
+        "mean_score": 67.27
+      },
+      "logistics": {
+        "n": 20,
+        "gate_match_rate": 1.0,
+        "range_compliance_rate": 0.75,
+        "mean_score": 65.69
+      }
+    },
+    "mismatches": [
+      {
+        "industry": "it",
+        "cv": "CV04",
+        "pattern": "Similar Skill Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 40.0,
+        "max_score": 65.0,
+        "actual_score": 73.0,
+        "in_expected_range": false,
+        "match_level": "MEDIUM"
+      },
+      {
+        "industry": "it",
+        "cv": "CV08",
+        "pattern": "Experience Domain Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 58.45,
+        "in_expected_range": false,
+        "match_level": "MEDIUM"
+      },
+      {
+        "industry": "data",
+        "cv": "CV03",
+        "pattern": "Mandatory Threshold Failure",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 65.0,
+        "max_score": 80.0,
+        "actual_score": 82.82,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "data",
+        "cv": "CV07",
+        "pattern": "Experience Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 84.32,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "data",
+        "cv": "CV08",
+        "pattern": "Experience Domain Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 26.55,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "data",
+        "cv": "CV17",
+        "pattern": "Semantic Similarity Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 26.63,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "data",
+        "cv": "CV20",
+        "pattern": "Cross-Domain Near Match",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 40.0,
+        "max_score": 65.0,
+        "actual_score": 26.58,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "accounting",
+        "cv": "CV03",
+        "pattern": "Mandatory Threshold Failure",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 65.0,
+        "max_score": 80.0,
+        "actual_score": 86.28,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "accounting",
+        "cv": "CV07",
+        "pattern": "Experience Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 86.29,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "accounting",
+        "cv": "CV09",
+        "pattern": "Project vs Professional Experience",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 35.0,
+        "max_score": 60.0,
+        "actual_score": 34.69,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "accounting",
+        "cv": "CV12",
+        "pattern": "Overlapping Dates",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 76.66,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "accounting",
+        "cv": "CV15",
+        "pattern": "Language Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 70.0,
+        "max_score": 85.0,
+        "actual_score": 85.61,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "accounting",
+        "cv": "CV17",
+        "pattern": "Semantic Similarity Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 62.25,
+        "in_expected_range": false,
+        "match_level": "MEDIUM"
+      },
+      {
+        "industry": "marketing",
+        "cv": "CV03",
+        "pattern": "Mandatory Threshold Failure",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 65.0,
+        "max_score": 80.0,
+        "actual_score": 85.11,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "marketing",
+        "cv": "CV07",
+        "pattern": "Experience Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 86.35,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "marketing",
+        "cv": "CV19",
+        "pattern": "Strong Resume / Wrong Role",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 28.41,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "sales",
+        "cv": "CV03",
+        "pattern": "Mandatory Threshold Failure",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 65.0,
+        "max_score": 80.0,
+        "actual_score": 87.32,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "sales",
+        "cv": "CV07",
+        "pattern": "Experience Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 88.09,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "hr",
+        "cv": "CV03",
+        "pattern": "Mandatory Threshold Failure",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 65.0,
+        "max_score": 80.0,
+        "actual_score": 84.5,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "hr",
+        "cv": "CV04",
+        "pattern": "Similar Skill Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 28.48,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "hr",
+        "cv": "CV07",
+        "pattern": "Experience Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 83.32,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "hr",
+        "cv": "CV17",
+        "pattern": "Semantic Similarity Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 27.88,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "hr",
+        "cv": "CV20",
+        "pattern": "Cross-Domain Near Match",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 40.0,
+        "max_score": 65.0,
+        "actual_score": 35.19,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "engineering",
+        "cv": "CV07",
+        "pattern": "Experience Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 82.06,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "engineering",
+        "cv": "CV08",
+        "pattern": "Experience Domain Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 24.65,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "engineering",
+        "cv": "CV17",
+        "pattern": "Semantic Similarity Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 26.35,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "hospitality",
+        "cv": "CV03",
+        "pattern": "Mandatory Threshold Failure",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 65.0,
+        "max_score": 80.0,
+        "actual_score": 87.32,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "hospitality",
+        "cv": "CV07",
+        "pattern": "Experience Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 81.43,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "hospitality",
+        "cv": "CV08",
+        "pattern": "Experience Domain Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 26.4,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "hospitality",
+        "cv": "CV19",
+        "pattern": "Strong Resume / Wrong Role",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 26.81,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "hospitality",
+        "cv": "CV20",
+        "pattern": "Cross-Domain Near Match",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 40.0,
+        "max_score": 65.0,
+        "actual_score": 36.31,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "design",
+        "cv": "CV03",
+        "pattern": "Mandatory Threshold Failure",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 65.0,
+        "max_score": 80.0,
+        "actual_score": 88.12,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "design",
+        "cv": "CV07",
+        "pattern": "Experience Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 82.73,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "design",
+        "cv": "CV17",
+        "pattern": "Semantic Similarity Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 26.33,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "logistics",
+        "cv": "CV03",
+        "pattern": "Mandatory Threshold Failure",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 65.0,
+        "max_score": 80.0,
+        "actual_score": 86.0,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "logistics",
+        "cv": "CV07",
+        "pattern": "Experience Threshold Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 60.0,
+        "max_score": 75.0,
+        "actual_score": 79.59,
+        "in_expected_range": false,
+        "match_level": "HIGH"
+      },
+      {
+        "industry": "logistics",
+        "cv": "CV08",
+        "pattern": "Experience Domain Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 28.31,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "logistics",
+        "cv": "CV17",
+        "pattern": "Semantic Similarity Trap",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 30.0,
+        "max_score": 55.0,
+        "actual_score": 28.03,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      },
+      {
+        "industry": "logistics",
+        "cv": "CV20",
+        "pattern": "Cross-Domain Near Match",
+        "expected_status": "FAIL",
+        "actual_status": "FAIL",
+        "gate_match": true,
+        "min_score": 40.0,
+        "max_score": 65.0,
+        "actual_score": 28.55,
+        "in_expected_range": false,
+        "match_level": "LOW"
+      }
+    ]
+  },
+  "mock_15_vn_it": {
+    "total": 15,
+    "rows": [
+      {
+        "application_id": "b5b0295d-b5f5-558b-9f95-a4a3c71d395b",
+        "job_code": "backend",
+        "candidate_code": "an",
+        "jd_title": "Junior Backend Developer",
+        "actual_score": 81.92,
+        "actual_status": "PASS",
+        "match_level": "HIGH",
+        "expected_match_level": "HIGH",
+        "level_match": true,
+        "expected_range": [
+          75,
+          100
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "da4ca174-8272-5dc0-baa3-609a5c367c19",
+        "job_code": "backend",
+        "candidate_code": "linh",
+        "jd_title": "Junior Backend Developer",
+        "actual_score": 75.37,
+        "actual_status": "FAIL",
+        "match_level": "HIGH",
+        "expected_match_level": "MEDIUM",
+        "level_match": false,
+        "expected_range": [
+          50,
+          74.99
+        ],
+        "in_expected_range": false
+      },
+      {
+        "application_id": "78d6296c-b541-5397-bd38-d6e22b38c0ed",
+        "job_code": "backend",
+        "candidate_code": "tram",
+        "jd_title": "Junior Backend Developer",
+        "actual_score": 38.97,
+        "actual_status": "FAIL",
+        "match_level": "LOW",
+        "expected_match_level": "LOW",
+        "level_match": true,
+        "expected_range": [
+          0,
+          49.99
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "39609a36-041c-54de-ab79-30dd716b6358",
+        "job_code": "frontend",
+        "candidate_code": "bao",
+        "jd_title": "Frontend Developer",
+        "actual_score": 82.0,
+        "actual_status": "PASS",
+        "match_level": "HIGH",
+        "expected_match_level": "HIGH",
+        "level_match": true,
+        "expected_range": [
+          75,
+          100
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "1549fe2d-c2cc-59d5-abc3-3764b56b753f",
+        "job_code": "frontend",
+        "candidate_code": "nam",
+        "jd_title": "Frontend Developer",
+        "actual_score": 77.06,
+        "actual_status": "CONDITIONAL_PASS",
+        "match_level": "HIGH",
+        "expected_match_level": "MEDIUM",
+        "level_match": false,
+        "expected_range": [
+          50,
+          74.99
+        ],
+        "in_expected_range": false
+      },
+      {
+        "application_id": "d090c6f6-859b-59cb-b360-aab0e47ea9c3",
+        "job_code": "frontend",
+        "candidate_code": "vinh",
+        "jd_title": "Frontend Developer",
+        "actual_score": 30.62,
+        "actual_status": "FAIL",
+        "match_level": "LOW",
+        "expected_match_level": "LOW",
+        "level_match": true,
+        "expected_range": [
+          0,
+          49.99
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "5c08fbd9-9228-5b48-8100-cf37a1bb03bb",
+        "job_code": "devops",
+        "candidate_code": "chi",
+        "jd_title": "DevOps Intern",
+        "actual_score": 98.32,
+        "actual_status": "PASS",
+        "match_level": "HIGH",
+        "expected_match_level": "HIGH",
+        "level_match": true,
+        "expected_range": [
+          75,
+          100
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "1ae78cc9-46dd-51c4-b052-570db142e703",
+        "job_code": "devops",
+        "candidate_code": "nga",
+        "jd_title": "DevOps Intern",
+        "actual_score": 84.55,
+        "actual_status": "PASS",
+        "match_level": "HIGH",
+        "expected_match_level": "MEDIUM",
+        "level_match": false,
+        "expected_range": [
+          50,
+          74.99
+        ],
+        "in_expected_range": false
+      },
+      {
+        "application_id": "337c39b1-10f5-5fca-ad3c-4d5f13fcfd89",
+        "job_code": "devops",
+        "candidate_code": "phuc",
+        "jd_title": "DevOps Intern",
+        "actual_score": 44.69,
+        "actual_status": "FAIL",
+        "match_level": "LOW",
+        "expected_match_level": "LOW",
+        "level_match": true,
+        "expected_range": [
+          0,
+          49.99
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "5503204b-f1e8-502f-b624-3dab5b0dc315",
+        "job_code": "data",
+        "candidate_code": "dung",
+        "jd_title": "Data Analyst",
+        "actual_score": 82.0,
+        "actual_status": "PASS",
+        "match_level": "HIGH",
+        "expected_match_level": "HIGH",
+        "level_match": true,
+        "expected_range": [
+          75,
+          100
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "e0147b83-20a8-5434-b003-06a927541192",
+        "job_code": "data",
+        "candidate_code": "phuc",
+        "jd_title": "Data Analyst",
+        "actual_score": 51.88,
+        "actual_status": "FAIL",
+        "match_level": "MEDIUM",
+        "expected_match_level": "MEDIUM",
+        "level_match": true,
+        "expected_range": [
+          50,
+          74.99
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "1f0cffdd-cd99-5756-9779-a9728f4e92da",
+        "job_code": "data",
+        "candidate_code": "kiet",
+        "jd_title": "Data Analyst",
+        "actual_score": 38.56,
+        "actual_status": "FAIL",
+        "match_level": "LOW",
+        "expected_match_level": "LOW",
+        "level_match": true,
+        "expected_range": [
+          0,
+          49.99
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "d0fe9ca4-8843-5380-b4a4-1c83d171908c",
+        "job_code": "java",
+        "candidate_code": "ha",
+        "jd_title": "Java Developer",
+        "actual_score": 99.03,
+        "actual_status": "PASS",
+        "match_level": "HIGH",
+        "expected_match_level": "HIGH",
+        "level_match": true,
+        "expected_range": [
+          75,
+          100
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "aa4822d2-0ffc-5d9b-bf3a-c9d5e87eab66",
+        "job_code": "java",
+        "candidate_code": "quan",
+        "jd_title": "Java Developer",
+        "actual_score": 74.8,
+        "actual_status": "PASS",
+        "match_level": "MEDIUM",
+        "expected_match_level": "MEDIUM",
+        "level_match": true,
+        "expected_range": [
+          50,
+          74.99
+        ],
+        "in_expected_range": true
+      },
+      {
+        "application_id": "8db8fa32-7b51-5f85-b5ee-8395adde32b9",
+        "job_code": "java",
+        "candidate_code": "bao",
+        "jd_title": "Java Developer",
+        "actual_score": 42.0,
+        "actual_status": "FAIL",
+        "match_level": "LOW",
+        "expected_match_level": "LOW",
+        "level_match": true,
+        "expected_range": [
+          0,
+          49.99
+        ],
+        "in_expected_range": true
+      }
+    ]
+  }
+}

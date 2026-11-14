@@ -5,7 +5,11 @@ Models skill recency time-decay e^(-lambda * delta_t) and candidate career progr
 
 from typing import List, Dict, Any, Tuple, Optional
 from datetime import datetime, timezone
+import logging
 import math
+import re
+
+logger = logging.getLogger(__name__)
 
 
 class TemporalEngine:
@@ -45,10 +49,10 @@ class TemporalEngine:
         Calculates exponential time-decay weight for a specific skill based on the latest date it was utilized.
 
         Formula:
-            w(t) = max(0.40, e^(-0.12 * delta_years))
+            w(t) = max(0.45, e^(-0.12 * delta_years))
 
         Returns:
-            (recency_factor: float [0.4 - 1.0], recency_diagnostic: str)
+            (recency_factor: float [0.45 - 1.0], recency_diagnostic: str)
         """
         if not eval_date:
             eval_date = datetime.now(timezone.utc)
@@ -63,7 +67,11 @@ class TemporalEngine:
             achieve = (getattr(exp, "achievements", "") or "").lower()
             title = (getattr(exp, "position_title", "") or "").lower()
 
-            if target_skill in desc or target_skill in achieve or target_skill in title:
+            if (
+                self._skill_mentioned(target_skill, desc)
+                or self._skill_mentioned(target_skill, achieve)
+                or self._skill_mentioned(target_skill, title)
+            ):
                 if getattr(exp, "is_current", False):
                     found_in_current = True
                     break
@@ -84,7 +92,7 @@ class TemporalEngine:
             for proj in projects:
                 techs = [t.lower().strip() for t in (getattr(proj, "technologies", []) or [])]
                 p_desc = (getattr(proj, "description", "") or "").lower()
-                if target_skill in techs or target_skill in p_desc:
+                if target_skill in techs or self._skill_mentioned(target_skill, p_desc):
                     end_d = getattr(proj, "end_date", None)
                     if end_d:
                         try:
@@ -112,13 +120,28 @@ class TemporalEngine:
         decay_factor = round(max(0.45, math.exp(-0.12 * delta_years)), 3)
         return (decay_factor, f"Sử dụng lần cuối cách đây khoảng {int(delta_years)} năm (Năm {latest_end_year}) - Hệ số độ tươi: {int(decay_factor*100)}%.")
 
-    def calculate_career_velocity(self, work_experiences: List[Any]) -> Dict[str, Any]:
+    @staticmethod
+    def _skill_mentioned(target_skill: str, text: str) -> bool:
+        if not target_skill or not text:
+            return False
+        pattern = rf"(?<![a-zA-Z0-9À-ỹ]){re.escape(target_skill)}(?![a-zA-Z0-9À-ỹ])"
+        return bool(re.search(pattern, text, re.IGNORECASE))
+
+    def calculate_career_velocity(
+        self,
+        work_experiences: List[Any],
+        eval_date: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
         """
         Analyzes candidate job progression trajectory and promotion velocity.
 
         Returns:
             Dict with velocity_score, promotion_count, velocity_label, trajectory_evidence.
         """
+        if not eval_date:
+            eval_date = datetime.now(timezone.utc)
+        fallback_year = eval_date.year
+
         if not work_experiences:
             return {
                 "velocity_score": 1.0,
@@ -136,11 +159,11 @@ class TemporalEngine:
 
         # Sort experiences by start date ascending
         parsed_exps = []
-        for exp in work_experiences:
+        for idx, exp in enumerate(work_experiences):
             title = (getattr(exp, "position_title", "") or "").lower().strip()
             rank = self._extract_rank(title)
             start_d = getattr(exp, "start_date", None)
-            year = 2020
+            year = fallback_year
             if start_d:
                 try:
                     if isinstance(start_d, str):
@@ -148,11 +171,11 @@ class TemporalEngine:
                     else:
                         dt = start_d
                     year = dt.year
-                except Exception:
-                    pass
-            parsed_exps.append({"title": title, "rank": rank, "year": year})
+                except Exception as exc:
+                    logger.debug("Unparseable start_date %r: %s", start_d, exc)
+            parsed_exps.append({"title": title, "rank": rank, "year": year, "idx": idx})
 
-        parsed_exps.sort(key=lambda x: x["year"])
+        parsed_exps.sort(key=lambda x: (x["year"], x["idx"]))
 
         promotions = 0
         max_jump = 0
@@ -188,7 +211,8 @@ class TemporalEngine:
     def _extract_rank(self, title: str) -> int:
         best_rank = 3  # default Junior/Mid level
         for keyword, rank in self.SENIORITY_RANKS.items():
-            if keyword in title:
+            pattern = rf"(?<![a-zA-Z0-9À-ỹ]){re.escape(keyword)}(?![a-zA-Z0-9À-ỹ])"
+            if re.search(pattern, title, re.IGNORECASE):
                 best_rank = max(best_rank, rank)
         return best_rank
 

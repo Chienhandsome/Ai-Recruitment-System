@@ -178,6 +178,7 @@ class SkillInfo(BaseModel):
     name: str
     isMandatory: Optional[bool] = False
     source: Optional[str] = None
+    transfer_credit: Optional[float] = None
     requires_interview_verification: Optional[bool] = False
 
 
@@ -263,9 +264,13 @@ class EvaluationResponse(BaseModel):
     mandatory_ratio: float = 1.0
     base_score: float = 0.0
     mandatory_score_cap: Optional[float] = None
+    mandatory_score_floor: Optional[float] = None
     score_adjustment: float = 0.0
     temporal_recency_score: Optional[float] = 1.0
+    late_interaction_score: Optional[float] = None
+    late_interaction_alignments: List[Dict[str, Any]] = Field(default_factory=list)
     inflation_flags: List[str] = Field(default_factory=list)
+    inflation_flag_details: List[Dict[str, Any]] = Field(default_factory=list)
     career_velocity: Optional[Dict[str, Any]] = None
     summary: str
     experience_assessment: Optional[ExperienceLevelAssessment] = None

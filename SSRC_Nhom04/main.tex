@@ -1,0 +1,372 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese,english]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\algorithmicrequire}{\textbf{Đầu vào:}}
+\renewcommand{\algorithmicensure}{\textbf{Đầu ra:}}
+
+\begin{document}
+\selectlanguage{vietnamese}
+
+\title{SmartRecruit AI: Kiến trúc Hệ thống Tuyển dụng Thông minh Đa tác tử Kết hợp Mô hình Nhúng Ngữ cảnh Tiếng Việt và Đối sánh Nhận thức Giải thích được%
+\thanks{Bản thảo công trình nghiên cứu được nộp thẩm định cho Hội nghị Khoa học Sinh viên SSRC lần 2 năm 2026 (SSRC-II'2026), Nhóm 04. Công trình được thực hiện tại Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp Thành phố Hồ Chí Minh (IUH).}
+}
+
+\author{
+\IEEEauthorblockN{Thành viên 1\IEEEauthorrefmark{1}, Thành viên 2\IEEEauthorrefmark{1}, Thành viên 3\IEEEauthorrefmark{1} và Giảng viên hướng dẫn\IEEEauthorrefmark{2}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp Thành phố Hồ Chí Minh (IUH), TP. Hồ Chí Minh, Việt Nam\\
+Email: \{thanhvien1, thanhvien2, thanhvien3\}@student.iuh.edu.vn}
+\IEEEauthorblockA{\IEEEauthorrefmark{2}Bộ môn Kỹ thuật Phần mềm, Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp TP.HCM (IUH)\\
+Email: giangvien@iuh.edu.vn}
+}
+
+\maketitle
+
+\begin{abstract}
+Sự bùng nổ số lượng hồ sơ ứng tuyển trực tuyến đặt ra thách thức lớn cho các Hệ thống Theo dõi Ứng viên (Applicant Tracking Systems - ATS) truyền thống, vốn phụ thuộc vào đối sánh từ khóa tĩnh nên dễ mắc phải sai lệch từ vựng, không nhận diện được kỹ năng chuyển giao liên ngành, dễ bị đánh lừa bởi hành vi nhồi nhét từ khóa (keyword stuffing) và thiếu minh bạch giải trình. Bài báo này trình bày quá trình nghiên cứu, thiết kế và hiện thực hóa \textbf{SmartRecruit AI}---nền tảng tuyển dụng thông minh toàn trình kết hợp kiến trúc vi dịch vụ hướng sự kiện với động cơ đối sánh nhận thức hợp nhất \textbf{H-CAME V4} (Unified Cognitive Matching Architecture). Những đóng góp cốt lõi của nghiên cứu bao gồm: (1) Thiết kế luồng phân tích hồ sơ (CV) bất đồng bộ qua RabbitMQ kèm cơ chế hàng đợi thư chết (DLQ) và trích xuất có cấu trúc bằng Mô hình Ngôn ngữ Lớn (Gemini 2.5 Flash) kết hợp OCR dự phòng; (2) Tinh chỉnh mô hình nhúng ngữ cảnh tiếng Việt trên nền tảng PhoBERT (\texttt{vietnamese-sbert}) bằng hàm mất mát \texttt{CoSENTLoss} trên 9.062 cặp ngữ liệu đa ngành gắn thẻ \texttt{[CONTEXT]/[CONTENT]}; (3) Đề xuất bộ đánh giá H-CAME V4 tích hợp bốn trụ cột: Đồ thị tri thức ESCO chuyển giao năng lực có hướng, Mô hình suy giảm thời gian $e^{-\lambda \Delta t}$ và vận tốc thăng tiến, Cơ chế tương tác muộn cấp mệnh đề ColBERT MaxSim, và Bộ kiểm toán chống thổi phồng hồ sơ dựa trên dòng thời gian Wikidata kết hợp thẩm định LLM có giới hạn và cổng tiên quyết độc lập; (4) Tích hợp dịch vụ phỏng vấn giọng nói AI thích ứng theo thời gian thực với Google Cloud STT/TTS và xác thực callback HMAC-SHA256. Thực nghiệm kiểm thử chịu tải trên bộ dữ liệu 200 hồ sơ thuộc 10 ngành nghề ghi nhận độ chính xác tuyệt đối 100\% tại cổng tiên quyết (0 dương tính giả, 0 âm tính giả), đồng thời chứng minh độ tương quan ngữ nghĩa đạt $0{,}9357$ (Pearson) trên tập kiểm định nội miền và $0{,}7256$ (Spearman) trên tập chuẩn hóa tổng quát.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Hệ thống tuyển dụng thông minh, Kiến trúc hướng sự kiện, Mô hình nhúng ngữ cảnh tiếng Việt, CoSENTLoss, Tương tác muộn MaxSim, Trí tuệ nhân tạo giải thích được (XAI).
+\end{IEEEkeywords}
+
+\section{GIỚI THIỆU}
+
+Trong bối cảnh chuyển đổi số thị trường lao động, việc sàng lọc thủ công hàng trăm đến hàng nghìn hồ sơ xin việc (Curriculum Vitae - CV) cho mỗi vị trí tuyển dụng gây tiêu tốn nguồn lực lớn và dễ phát sinh thiên kiến chủ quan từ người đánh giá. Các hệ thống ATS thế hệ đầu hoạt động dựa trên so khớp chuỗi chính xác hoặc biểu thức chính quy (Regex) thường thất bại trước ba bài toán kinh điển: thứ nhất là \textit{bất đồng từ vựng} (vocabulary mismatch), khi ứng viên sở hữu kỹ năng tương đương hoặc kỹ năng bao hàm cấp cao hơn nhưng khác tên gọi; thứ hai là \textit{thiên kiến hộp đen} (black-box bias) ở các mô hình học sâu thuần túy thiếu bằng chứng định lượng cho quyết định loại hoặc chọn ứng viên~\cite{b9,b10}; và thứ ba là \textit{rủi ro gian lận hồ sơ}, bao gồm nhồi nhét từ khóa thụ động, khai khống thâm niên chồng chéo hoặc khai báo công nghệ trước thời điểm công nghệ đó ra đời.
+
+Đặc biệt đối với thị trường tuyển dụng tại Việt Nam, hồ sơ ứng viên thường pha trộn song ngữ Việt--Anh, định dạng đa dạng từ văn bản số đến PDF quét ảnh (scanned PDF), và chứa nhiều thuật ngữ đặc thù địa phương (ví dụ: phần mềm kế toán MISA, chuẩn mực VAS, hệ thống quản trị khách sạn Smile PMS). Do đó, một hệ thống tuyển dụng thông minh đáng tin cậy không thể chỉ dựa vào một mô hình ngôn ngữ đơn lẻ mà đòi hỏi sự kết hợp chặt chẽ giữa hạ tầng phân tán chịu lỗi cao, mô hình biểu diễn ngữ nghĩa tiếng Việt được tinh chỉnh theo ngữ cảnh, hệ suy diễn tri thức có cấu trúc và cơ chế giải trình minh bạch phục vụ con người ra quyết định (Human-in-the-Loop)~\cite{b11}.
+
+Bài báo này giới thiệu hệ thống \textbf{SmartRecruit AI} với bốn đóng góp khoa học và kỹ thuật chính:
+\begin{enumerate}
+    \item \textbf{Kiến trúc Vi dịch vụ Hướng sự kiện Chịu lỗi:} Tách biệt rạch ròi tầng giao diện (Next.js 16), tầng nghiệp vụ lõi (NestJS 11 với Prisma 6 trên Supabase PostgreSQL và Redis 7), tầng xử lý AI (FastAPI + Python Workers) và dịch vụ phỏng vấn trực tuyến độc lập qua hàng đợi thông điệp RabbitMQ kèm chính sách thử lại hàm mũ và hàng đợi thư chết (DLQ).
+    \item \textbf{Mô hình Nhúng Ngữ cảnh Tiếng Việt với CoSENTLoss:} Tinh chỉnh mô hình \texttt{keepitreal/vietnamese-sbert} (nền tảng PhoBERT~\cite{b3}) bằng hàm mất mát bảo toàn thứ hạng \texttt{CoSENTLoss}~\cite{b4} trên 9.062 mẫu cặp mô tả công việc--kinh nghiệm đa ngành có cấu trúc \texttt{[CONTEXT]} và \texttt{[CONTENT]}, nâng cao khả năng phân biệt ranh giới ngành nghề và cấp bậc.
+    \item \textbf{Kiến trúc Đối sánh Nhận thức Hợp nhất H-CAME V4:} Kết hợp đồ thị tri thức ESCO cho phép chuyển giao kỹ năng có hướng (\textit{Downward}, \textit{Peer}, \textit{Upward}), hàm suy giảm độ tươi kỹ năng theo thời gian $e^{-\lambda \Delta t}$, bộ tính tương tác muộn cấp mệnh đề kiểu ColBERT MaxSim~\cite{b5}, bộ kiểm toán chống thổi phồng dựa trên dữ liệu mở Wikidata, thẩm định ngữ nghĩa LLM có chặn biên $[-3{,}0; +3{,}0]$ và tách biệt hoàn toàn trọng số 4 trụ cột với Cổng Tiên quyết (Mandatory Gate).
+    \item \textbf{Phỏng vấn AI Thích ứng và Thẩm định Thực nghiệm Toàn diện:} Xây dựng dịch vụ phỏng vấn giọng nói tự động tích hợp Google Cloud Speech-to-Text/Text-to-Speech và bảo mật callback HMAC-SHA256; đồng thời kiểm chứng hệ thống trên 200 hồ sơ đa dạng thuộc 10 ngành nghề và các bộ kiểm thử đơn vị tự động.
+\end{enumerate}
+
+\section{CÁC NGHIÊN CỨU LIÊN QUAN}
+
+Bài toán đối sánh mức độ phù hợp giữa ứng viên và công việc (Person-Job Fit) đã chuyển dịch mạnh mẽ từ các phương pháp thống kê từ khóa (TF-IDF, BM25) sang các kiến trúc mạng nơ-ron sâu. Qin và cộng sự~\cite{b1} đề xuất mô hình APJFNN sử dụng mạng hồi quy phân cấp kết hợp cơ chế chú ý (hierarchical attention) để nắm bắt mối liên hệ giữa từng câu yêu cầu trong bản mô tả công việc (JD) và kinh nghiệm làm việc trong CV. Tuy nhiên, các mô hình mã hóa chéo toàn văn bản thường chịu chi phí tính toán bậc hai và khó mở rộng khi truy vấn kho ứng viên lớn. Sự ra đời của Sentence-BERT (SBERT)~\cite{b2} với kiến trúc Siamese đã giảm độ phức tạp tìm kiếm ngữ nghĩa xuống mức tuyến tính, tạo tiền đề cho các mô hình nhúng tiếng Việt như PhoBERT~\cite{b3}. Gần đây, Huang và cộng sự~\cite{b4} chứng minh rằng hàm mất mát \texttt{CoSENT} tối ưu hóa trực tiếp thứ tự xếp hạng cặp tương đồng cosine giúp hội tụ nhanh và ổn định hơn so với hàm mất mát cosine MSE truyền thống. Dẫu vậy, biểu diễn đơn vector (bi-encoder) thường làm mờ các ràng buộc chi tiết ở mức mệnh đề; để khắc phục, Khattab và Zaharia~\cite{b5} giới thiệu cơ chế Tương tác Muộn (Late Interaction - ColBERT) thông qua toán tử \textit{MaxSim} nhằm duy trì độ chính xác so khớp ở mức phân mảnh ngữ nghĩa.
+
+Song song với biểu diễn vector, các nghiên cứu về phân loại tri thức nghề nghiệp nhấn mạnh vai trò của bản thể học (Ontology) chuẩn hóa như ESCO~\cite{b6} để giải quyết hiện tượng đồng nghĩa và kế thừa kỹ năng, trong khi Manish và cộng sự~\cite{b7} chỉ ra tính hiệu quả của Mô hình Ngôn ngữ Lớn (LLM) trong việc bóc tách cấu trúc CV không đồng nhất thành dữ liệu JSON chuẩn hóa. Ở khía cạnh động lực học thời gian, Ding và Li~\cite{b8} đề xuất trọng số suy giảm hàm mũ $e^{-\lambda \Delta t}$ nhằm ưu tiên các tín hiệu hành vi gần nhất---một nguyên lý trực tiếp phù hợp với việc đánh giá độ ``tươi'' (recency) của kỹ năng công nghệ vốn nhanh chóng lỗi thời.
+
+Mặt khác, cộng đồng nghiên cứu đạo đức AI liên tục cảnh báo về rủi ro thiên kiến thuật toán và tính thiếu giải trình của các công cụ tuyển dụng tự động. Raghavan và cộng sự~\cite{b9} phân tích sâu các tuyên bố giảm thiểu thiên kiến trong các nền tảng tuyển dụng thương mại, trong khi Mujtaba và Mahapatra~\cite{b10} cùng Hunkenschroer và Luetge~\cite{b11} tổng hợp các yêu cầu cốt lõi về tính minh bạch, công bằng và quyền kiểm soát của con người đối với các hệ thống AI rủi ro cao. Peña và cộng sự~\cite{b12} tiếp tục chứng minh mô hình đa phương thức dễ học ngầm các biến đại diện nhạy cảm nếu thiếu lớp kiểm soát và giải trình tường minh. Đối với vòng phỏng vấn tự động, Hemamou và cộng sự~\cite{b13} đề xuất mô hình HireNet phân tích phỏng vấn video bất đồng bộ, nhưng còn hạn chế ở khả năng đặt câu hỏi đào sâu thích ứng theo câu trả lời thực tế của ứng viên. Kế thừa và khắc phục các khoảng trống trên, SmartRecruit AI kết hợp nhúng ngữ nghĩa tinh chỉnh CoSENT, tương tác muộn cấp mệnh đề, đồ thị chuyển giao ESCO có hướng, kiểm toán niên đại Wikidata và cổng tiên quyết minh bạch nhằm đạt đồng thời độ chính xác cao và khả năng giải trình đến từng điểm số.
+
+\section{THIẾT KẾ KIẾN TRÚC HỆ THỐNG SMARTRECRUIT AI}
+
+SmartRecruit AI được thiết kế theo kiến trúc vi dịch vụ đa ngôn ngữ (Polyglot Microservices) kết hợp giao tiếp bất đồng bộ hướng sự kiện~\cite{b14,b15}, phân tách rạch ròi trách nhiệm giữa tầng tương tác người dùng, tầng điều phối nghiệp vụ, tầng suy luận AI và tầng phỏng vấn trực tuyến. Hình~\ref{fig:architecture} mô tả tổng thể kiến trúc và luồng dữ liệu của toàn hệ thống.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+    box/.style={rectangle, draw=blue!70!black, fill=blue!5, rounded corners=3pt, minimum width=2.4cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+    db/.style={cylinder, shape border rotate=90, draw=teal!70!black, fill=teal!6, aspect=0.25, minimum width=2.0cm, minimum height=0.9cm, align=center, font=\scriptsize\bfseries},
+    mq/.style={rectangle, draw=orange!80!black, fill=orange!10, rounded corners=3pt, minimum width=2.3cm, minimum height=0.85cm, align=center, font=\footnotesize\bfseries},
+    ext/.style={rectangle, draw=purple!70!black, fill=purple!6, dashed, rounded corners=3pt, minimum width=2.3cm, minimum height=0.85cm, align=center, font=\scriptsize\bfseries},
+    arrow/.style={-{Stealth[length=2mm]}, thick, draw=black!75},
+    darrow/.style={-{Stealth[length=2mm]}, thick, dashed, draw=black!65}
+]
+
+% Explicit non-overlapping grid coordinates
+\node[box] (web) at (0, 0) {Next.js 16 Web App\\{\scriptsize(Candidate / HR / Admin)}};
+\node[box] (api) at (3.9, 0) {NestJS 11 Core API\\{\scriptsize(REST, RBAC, Prisma 6)}};
+\node[mq] (rmq) at (7.8, 0) {RabbitMQ 3\\{\scriptsize Exchange + DLQ}};
+
+\node[box] (worker) at (7.8, 1.85) {Python Resume Worker\\{\scriptsize(OCR + Gemini 2.5 Flash)}};
+
+\node[db] (redis) at (0, -1.9) {Redis 7 Cache\\{\scriptsize(Atomic Gen.)}};
+\node[db] (pg) at (3.0, -1.9) {Supabase PostgreSQL\\{\scriptsize(48 models) + Storage}};
+\node[box] (hcame) at (7.8, -1.9) {AI Matching Service\\{\scriptsize(FastAPI + H-CAME V4)}};
+
+\node[box] (intweb) at (0, -3.8) {Candidate Interview Web\\{\scriptsize(WebM + 16kHz WAV)}};
+\node[box] (intsvc) at (3.9, -3.8) {Interview Service\\{\scriptsize(FastAPI, OTP, HMAC)}};
+\node[ext] (gcp) at (7.8, -3.8) {Google Cloud\\{\scriptsize STT/TTS \& Gemini}};
+
+% Orthogonal non-crossing arrows
+\draw[arrow] (web) -- node[above, font=\scriptsize]{HTTPS/JWT} (api);
+\draw[arrow] (api) -- node[above, font=\scriptsize]{Publish} (rmq);
+\draw[arrow] (rmq) -- node[right, font=\scriptsize]{Consume} (worker);
+\draw[arrow] (rmq) -- node[right, font=\scriptsize]{Eval Queue} (hcame);
+\draw[darrow] (worker.west) -| node[above, pos=0.25, font=\scriptsize]{Signed URL / Result} (api.north);
+\draw[arrow] (api.south west) -| (redis.north);
+\draw[arrow] (api.south) ++(-0.5,0) -| (pg.north);
+\draw[darrow] ([xshift=0.9cm]api.south) |- node[above, pos=0.75, font=\scriptsize]{HTTP Sync} (hcame.west);
+\draw[arrow, <->] ([xshift=0.55cm]api.south) -- node[right, pos=0.72, font=\scriptsize, align=left]{Create /\\HMAC CB} ([xshift=0.55cm]intsvc.north);
+\draw[arrow] (intweb) -- node[above, font=\scriptsize]{Audio/Video} (intsvc);
+\draw[darrow] (intsvc) -- node[above, font=\scriptsize]{STT/TTS, LLM} (gcp);
+
+\end{tikzpicture}%
+}
+\caption{Kiến trúc vi dịch vụ hướng sự kiện tổng thể của hệ thống SmartRecruit AI.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Tầng Giao diện và Nghiệp vụ Lõi}
+Tầng giao diện người dùng được xây dựng trên nền tảng Next.js 16 (App Router, React 19, TypeScript, Tailwind CSS 4) cung cấp phân hệ chuyên biệt cho ba nhóm tác nhân: Ứng viên (\texttt{CANDIDATE}), Nhà tuyển dụng (\texttt{RECRUITER}) và Quản trị viên (\texttt{ADMIN}). Xác thực và phân quyền tuân thủ chuẩn OAuth 2.0~\cite{b16} kết hợp JWT thông qua Supabase Auth (hỗ trợ email/mật khẩu, OTP, khôi phục mật khẩu và Google OAuth).
+
+Tầng nghiệp vụ lõi sử dụng NestJS 11 cùng Prisma 6 ORM quản lý lược đồ cơ sở dữ liệu gồm 48 thực thể quan hệ trên Supabase PostgreSQL, bao phủ toàn bộ vòng đời tuyển dụng: quản lý tin tuyển dụng, hồ sơ ứng viên, chuẩn hóa kỹ năng, đánh giá AI, quy trình phỏng vấn, đề nghị nhận việc (Offer), hợp đồng điện tử ký số qua OTP, tranh chấp (Dispute), bảo hành nhân sự và gói dịch vụ mở khóa hồ sơ (Talent Pool). Tệp CV gốc (PDF/DOCX tối đa 5~MB) được lưu trữ trong phân vùng riêng tư (private bucket) và chỉ truy xuất thông qua URL ký số ngắn hạn (short-lived signed URLs). Để tối ưu hiệu năng truy vấn công khai, hệ thống tích hợp Redis 7 (\texttt{ioredis}) lưu đệm danh sách việc làm (TTL 30 giây) và danh mục nghề nghiệp (TTL 30 phút) bằng cơ chế thế hệ không gian tên nguyên tử (atomic generation invalidation), đảm bảo vô hiệu hóa tức thì sau mỗi giao dịch ghi mà không cần dùng lệnh chặn \texttt{KEYS} hay \texttt{FLUSHDB}.
+
+\subsection{Đường ống Phân tích CV Bất đồng bộ và Chịu lỗi}
+Khi ứng viên tải CV lên điểm cuối \texttt{POST /api/resumes/upload}, dịch vụ NestJS tạo bản ghi trạng thái \texttt{PENDING}, lưu tệp vào kho lưu trữ riêng tư và phát sự kiện \texttt{resume.analysis.requested} lên sàn giao dịch \texttt{ai\_recruitment\_events} của RabbitMQ. Phía \texttt{ai-service} vận hành tiến trình Worker độc lập tiêu thụ hàng đợi \texttt{resume\_analysis\_queue} theo quy trình 6 bước bất biến hạ tầng:
+\begin{enumerate}
+    \item \textit{Tải và kiểm tra chữ ký tệp} (\texttt{file\_validator}): Xác thực kiểu MIME thực tế dựa trên byte ma thuật nhằm ngăn chặn giả mạo phần mở rộng tệp.
+    \item \textit{Trích xuất văn bản đa tầng} (\texttt{text\_extractor}): Sử dụng \texttt{pypdf} (giới hạn 10 trang đầu) hoặc \texttt{python-docx} (bao gồm đoạn văn, bảng biểu và đầu/chân trang). Nếu văn bản nhúng dưới ngưỡng 100 ký tự (CV dạng ảnh quét), hệ thống tự động kích hoạt nhánh OCR dự phòng với \texttt{pdf2image} (250 DPI) và Tesseract (\texttt{vie+eng}).
+    \item \textit{Tiền xử lý và trích xuất có cấu trúc} (\texttt{llm\_extractor}): Chuẩn hóa văn bản và gọi Gemini 2.5 Flash kèm lược đồ đầu ra ép kiểu chặt chẽ (Structured Output) bằng Pydantic~\cite{b7}.
+    \item \textit{Tính toán thâm niên không chồng lấp} (\texttt{date\_calculator}): Tự động hợp nhất các khoảng thời gian làm việc giao nhau để tính tổng số năm kinh nghiệm chính xác.
+    \item \textit{Lưu vết phiên bản và băm nội dung}: Ghi nhận mã băm SHA-256 của văn bản thô, phiên bản prompt và thời gian xử lý.
+    \item \textit{Xử lý lỗi phân loại và DLQ} (\texttt{retry\_policy}): Các lỗi nhất thời (\texttt{TransientError}) được thử lại theo hàm mũ với độ trễ $\Delta_k = 5 \cdot 2^k$ giây (tối đa $k=3$ lần thông qua header \texttt{x-retry-count}); các lỗi vĩnh viễn hoặc vượt ngưỡng thử lại được định tuyến về hàng đợi thư chết \texttt{ai\_recruitment\_dlx} (\texttt{resume\_analysis\_dead\_queue}) trước khi phát kết quả về Backend để làm giàu hồ sơ (profile hydration).
+\end{enumerate}
+
+\subsection{Dịch vụ Phỏng vấn AI Trực tuyến Độc lập}
+Để đảm bảo tính tách lỏng, dịch vụ phỏng vấn (\texttt{interview-service}) được xây dựng như một vi dịch vụ FastAPI độc lập, giao tiếp với hệ thống tuyển dụng lõi qua API nội bộ \texttt{/v1/internal/interviews} mà không truy cập trực tiếp cơ sở dữ liệu chính. Ứng viên xác thực bằng liên kết một lần và mã OTP 6 chữ số qua Supabase Auth/SMTP. Trong phiên phỏng vấn, ứng dụng \texttt{interview-web} ghi hình video định dạng WebM (tối đa 50~MB) lưu trữ riêng tư đồng thời thu luồng âm thanh WAV đơn kênh 16~kHz gửi lên máy chủ để chuyển đổi giọng nói thành văn bản qua Google Cloud Speech-to-Text (\texttt{vi-VN}). Dựa trên ngữ cảnh JD, CV và câu trả lời trước đó, Gemini sinh câu hỏi đào sâu thích ứng (tối đa 12 câu) và chuyển thành âm thanh MP3 qua Google Cloud Text-to-Speech. Khi phiên kết thúc (\texttt{COMPLETED}, \texttt{TERMINATED}, \texttt{EXPIRED}), dịch vụ lưu sự kiện callback bền vững và gửi thông báo về hệ thống chính kèm chữ ký \texttt{HMAC-SHA256} trên toàn bộ nội dung thô, mã sự kiện chống lặp (\texttt{event\_id}) và cơ chế thử lại lùi dần lên tới 8 lần.
+
+\section{KIẾN TRÚC ĐỐI SÁNH H-CAME V4 VÀ CÁC GIẢI THUẬT CỐT LÕI}
+
+Trái tim suy luận của SmartRecruit AI là động cơ đối sánh nhận thức hợp nhất \textbf{H-CAME V4} (\textit{Unified Cognitive Matching Architecture}), phối hợp biểu diễn ngữ nghĩa tinh chỉnh, đồ thị tri thức, động lực học thời gian, tương tác muộn cấp mệnh đề và thẩm định có giải trình.
+
+\subsection{Mô hình Nhúng Ngữ cảnh Tiếng Việt tinh chỉnh với CoSENTLoss}
+Các mô hình nhúng đa dụng thường gặp hiện tượng sụp đổ không gian biểu diễn (anisotropy) hoặc gán điểm tương đồng cao giả tạo cho hai đoạn văn bản khác ngành nhưng chia sẻ cùng văn phong nhân sự (ví dụ: ``quản lý chiến dịch Meta Ads'' và ``phát triển giao diện Tailwind CSS''). Để khắc phục, chúng tôi sử dụng mô hình nền \texttt{keepitreal/vietnamese-sbert}---kiến trúc RoBERTa 12 tầng, 12 đầu chú ý, không gian ẩn $d = 768$ chiều với lớp gộp trung bình (Mean Pooling) trên bộ từ vựng PhoBERT (\texttt{PhobertTokenizer}, kích thước 64.001 token)~\cite{b3}---và tinh chỉnh trên tập dữ liệu gồm 9.062 cặp mẫu tiếng Việt đa ngành tự xây dựng.
+
+Mỗi cặp câu huấn luyện được định dạng tường minh theo cấu trúc thẻ ngữ cảnh:
+\begin{quote}
+\small\texttt{[CONTEXT] Domain: <Ngành> | Environment/Seniority: <Bối cảnh> [CONTENT] <Mô tả yêu cầu hoặc bằng chứng thực tế>}
+\end{quote}
+Mô hình được tối ưu bằng hàm mất mát \texttt{CoSENTLoss}~\cite{b4} với hệ số tỷ lệ $\gamma = 20{,}0$, tối ưu hóa sự nhất quán thứ hạng tương đồng cosine trên từng mini-batch:
+\begin{equation}
+\mathcal{L}_{\text{CoSENT}} = \log \left( 1 + \sum_{(i,j),(k,l):\, y_{ij} > y_{kl}} \exp\!\Big(\gamma\big(\cos(\mathbf{u}_k, \mathbf{u}_l) - \cos(\mathbf{u}_i, \mathbf{u}_j)\big)\Big) \right)
+\end{equation}
+trong đó $\mathbf{u}_i$ là vector nhúng 768 chiều đã chuẩn hóa $L_2$ của câu $i$, và $y_{ij} \in [0, 1]$ là nhãn mức độ phù hợp thực tế. Quá trình huấn luyện sử dụng bộ tối ưu \texttt{adamw\_torch\_fused}, tốc độ học $5\times 10^{-5}$ suy giảm tuyến tính, kích thước lô 32 trong 3 kỷ nguyên (epochs). Khi suy luận thực tế, \texttt{SemanticMatcher} triển khai bộ nhớ đệm hai tầng (tầng \texttt{ContextVar} cho mỗi yêu cầu và bộ nhớ đệm LRU toàn cục dung lượng 4.096 vector), hỗ trợ chuyển đổi linh hoạt giữa suy luận cục bộ và dịch vụ GPU không máy chủ trên Modal, kèm cơ chế dự phòng Jaccard nếu mô hình ngoại tuyến gặp sự cố bộ nhớ.
+
+\subsection{Đồ thị Tri thức Kỹ năng Động và Chuyển giao Năng lực Có hướng}
+Trong phân hệ so khớp kỹ năng, hệ thống trước hết áp dụng bộ lọc phủ định ngữ cảnh hai chiều (\texttt{\_is\_negated\_mention}), quét cửa sổ 85 ký tự trước và 65 ký tự sau thực thể kỹ năng trong cùng câu để phát hiện các mẫu phủ định tiếng Việt/Anh (như \textit{``chưa từng làm''}, \textit{``không rành''}, \textit{``no experience in''}, \textit{``handled exclusively by''}). Nếu kỹ năng bị phủ định tường minh, điểm số lập tức bị triệt tiêu về $0{,}0$. Đồng thời, bộ phân biệt ngữ cảnh bị động (passive/third-party observation, ví dụ \textit{``xem báo cáo từ agency''}) chỉ được tính hệ số $0{,}72$ thay vì $0{,}95$ như kinh nghiệm thực chiến trực tiếp, kèm cờ yêu cầu xác minh khi phỏng vấn.
+
+Đối với các kỹ năng không khớp chính xác, động cơ kết hợp tập phân loại mở ESCO~\cite{b6} gồm 15 nhóm ngành (\texttt{esco\_taxonomy\_compact.json}) với không gian vector 768 chiều (\texttt{DynamicSkillKnowledgeGraph}) và bộ quy tắc chuyển giao có hướng (\texttt{DirectedSkillTransferEngine}). Mỗi cặp kỹ năng $(s_{\text{target}}, s_{\text{source}})$ được gán hướng chuyển giao $d \in \{\text{DOWNWARD}, \text{PEER}, \text{UPWARD}\}$ và hệ số kế thừa $\alpha \in [0, 1]$:
+\begin{itemize}
+    \item \textbf{DOWNWARD} (từ bao hàm/phức tạp cao xuống nền tảng, $\alpha \in [0{,}90; 0{,}95]$): ví dụ Kubernetes $\to$ Docker ($0{,}95$), SAP ERP $\to$ MISA ($0{,}95$), Opera PMS $\to$ Smile PMS ($0{,}95$).
+    \item \textbf{PEER} (ngang hàng cùng phân khúc, $\alpha \in [0{,}80; 0{,}90]$): ví dụ React $\leftrightarrow$ Vue ($0{,}85$), Power BI $\leftrightarrow$ Tableau ($0{,}85$), Google Ads $\leftrightarrow$ Meta Ads ($0{,}85$).
+    \item \textbf{UPWARD} (từ cơ sở lên chuyên sâu, $\alpha \in [0{,}50; 0{,}75]$): ví dụ Docker $\to$ Kubernetes ($0{,}65$), MISA $\to$ SAP ($0{,}65$). Quy tắc bất đối xứng này ngăn chặn việc suy diễn ngược sai lệch tại cổng kỹ năng bắt buộc.
+\end{itemize}
+Khi không có quy tắc tường minh, hệ thống tính tương đồng vector với ngữ cảnh hóa \texttt{[CONTEXT] Skill [CONTENT] <skill>} và chỉ công nhận chuyển giao khi $\cos(\mathbf{e}(s_t), \mathbf{e}(s_c)) \ge 0{,}70$ (đồng thời chặn chuyển giao chéo nếu hai phân ngành không tương thích). Thâm niên kế thừa được tính tỷ lệ $T_{\text{trans}} = \alpha \cdot T_{\text{source}}$.
+
+\subsection{Động lực học Thời gian và Tương tác Muộn cấp Mệnh đề}
+Để phản ánh tính hao mòn tri thức theo thời gian~\cite{b8}, \texttt{TemporalEngine} gán hệ số độ tươi $w_{\text{rec}}$ cho từng kỹ năng dựa trên mốc thời gian sử dụng gần nhất $\Delta t$ (tính bằng năm so với thời điểm đánh giá):
+\begin{equation}
+w_{\text{rec}}(\Delta t) = \begin{cases}
+1{,}0, & \text{nếu đang sử dụng hoặc } \Delta t \le 1{,}0 \\
+\max\big(0{,}45,\; e^{-0{,}12 \Delta t}\big), & \text{nếu } \Delta t > 1{,}0
+\end{cases}
+\end{equation}
+Với kỹ năng chỉ xuất hiện trong danh sách khai báo mà không gắn mốc thời gian kinh nghiệm/dự án, hệ số cơ sở được đặt ở mức $0{,}85$. Song song đó, thâm niên tổng thể được tính bằng giải thuật gộp khoảng thời gian giao nhau (interval merging) nhằm loại bỏ hoàn toàn lỗi cộng dồn hai công việc làm song song cùng thời điểm; đồng thời đánh giá vận tốc thăng tiến nghề nghiệp (\texttt{FAST\_TRACK} $1{,}10\times$ khi thăng tiến $\ge 2$ cấp trong $\le 4$ năm, \texttt{STEADY\_GROWTH} $1{,}05\times$).
+
+Nhằm nắm bắt các ràng buộc tinh vi ở mức câu mà biểu diễn toàn văn bản dễ bỏ sót, bộ tính Tương tác Muộn (\texttt{LateInteractionScorer}) áp dụng cơ chế MaxSim kiểu ColBERT~\cite{b5}. Hệ thống tách mô tả và yêu cầu công việc thành tối đa $m \le 8$ mệnh đề $Q = \{q_1, \dots, q_m\}$, và trích xuất từ kinh nghiệm làm việc/dự án của ứng viên thành tối đa $n \le 15$ đoạn bằng chứng $D = \{d_1, \dots, d_n\}$. Điểm căn chỉnh ngữ nghĩa chi tiết được xác định bởi:
+\begin{equation}
+\text{MaxSim}(Q, D) = \frac{1}{|Q|} \sum_{i=1}^{|Q|} \max_{j \in \{1,\dots,|D|\}} \frac{\mathbf{e}(q_i)^\top \mathbf{e}(d_j)}{\|\mathbf{e}(q_i)\|_2 \|\mathbf{e}(d_j)\|_2}
+\end{equation}
+
+\subsection{Kiểm toán Chống Thổi phồng, Cổng Tiên quyết Độc lập và Thẩm định LLM Có giới hạn}
+Để bảo vệ tính liêm chính dữ liệu, \texttt{DataDrivenAntiInflationAuditor} đối chiếu năm bắt đầu sử dụng công nghệ trong CV với cơ sở dữ liệu mốc thời gian phát hành 48 thực thể công nghệ trích từ Wikidata (\texttt{wikidata\_entity\_timeline.json}). Độ lệch niên đại $\delta_{\text{yr}} = Y_{\text{release}} - Y_{\text{claim}} > 0$ bị phạt theo ba cấp độ (lệch $1$ năm: $-0{,}04$; $2\text{--}3$ năm: $-0{,}10$; $>3$ năm: $-0{,}22$), kết hợp kiểm tra mô tả rỗng cho chức danh cấp cao ($-0{,}08$) và phát hiện làm đồng thời $\ge 3$ vị trí toàn thời gian không phải freelance ($-0{,}05$), tạo thành chỉ số tin cậy bằng chứng $C_{\text{evid}} \in [0{,}50; 1{,}00]$.
+
+Tại tầng tổng hợp điểm (\texttt{ScoreEngine}), điểm tổng thể cơ sở $S_{\text{base}} \in [0, 100]$ được tính theo tổng có trọng số chuẩn hóa của bốn trụ cột (mặc định Kỹ năng 40\%, Kinh nghiệm 30\%, Học vấn 15\%, Chứng chỉ \& Ngoại ngữ 15\%, tùy biến linh hoạt theo từng JD):
+\begin{equation}
+S_{\text{base}} = \sum_{p \in \{\text{skills, exp, edu, other}\}} \left(100 \cdot \frac{w_p}{\sum_k w_k}\right) \cdot s_p
+\end{equation}
+Đặc biệt, hệ thống tách biệt hoàn toàn trọng số tính điểm với \textbf{Cổng Tiên quyết Độc lập} (\texttt{PASS}, \texttt{CONDITIONAL\_PASS}, \texttt{FAIL}, \texttt{NOT\_APPLICABLE}). Ngay cả khi nhà tuyển dụng đặt trọng số một trụ cột bằng $0\%$, tiêu chí bắt buộc tại trụ cột đó vẫn bị kiểm tra độc lập. Các trường hợp \texttt{FAIL} hoặc bất tương thích phân ngành (\texttt{domain\_compatibility} $< 0{,}70$) bị áp trần điểm bảo vệ (cap) theo loại vi phạm để tránh ứng viên thiếu kỹ năng cốt lõi lọt vào nhóm \texttt{HIGH} ($\ge 75{,}0$).
+
+Cuối cùng, \texttt{LLMAdjudicator} (sử dụng Gemini Structured Output với $\text{temperature} = 0{,}1$ và bộ nhớ đệm SHA-256 512 mục) chỉ được kích hoạt cho các hồ sơ vùng biên ($45{,}0 \le S_{\text{base}} \le 82{,}0$) hoặc có kỹ năng chuyển giao/gián tiếp. Độ điều chỉnh $\Delta_{\text{LLM}}$ kết hợp điểm tác động dự án $I_{\text{proj}} \in [-5, 5]$ và hệ số chiều sâu thâm niên $m_{\text{depth}} \in [0{,}95; 1{,}05]$ bị chặn cứng trong $[-3{,}0; +3{,}0]$ và tuyệt đối không được vượt qua trần/sàn của cổng tiên quyết. Quy trình thực thi hoàn chỉnh của H-CAME V4 được tóm tắt trong Thuật toán~\ref{alg:hcame}.
+
+\begin{algorithm}[htbp]
+\caption{Quy trình Đánh giá Nhận thức H-CAME V4}
+\label{alg:hcame}
+\begin{algorithmic}[1]
+\REQUIRE Hồ sơ ứng viên $P$, Tin tuyển dụng $J$, Trọng số $\mathbf{w}$
+\ENSURE Điểm tổng $S_{\text{final}}$, Trạng thái tiên quyết $G$, Giải trình $E$
+\STATE Nạp trước (prefetch) toàn bộ vector nhúng cần thiết của $P, J$ theo lô
+\STATE Phân lớp phân ngành $(d_J, d_P)$ và tính độ tương thích miền $\rho_{\text{dom}}$
+\STATE Chạy kiểm toán niên đại Wikidata \& vận tốc thăng tiến trên $P$
+\STATE Tính điểm 4 trụ cột $(s_{\text{skills}}, s_{\text{exp}}, s_{\text{edu}}, s_{\text{other}})$ kèm lọc phủ định, chuyển giao có hướng và suy giảm thời gian $w_{\text{rec}}$
+\STATE Tính $\text{MaxSim}(Q_J, D_P)$ cho căn chỉnh mệnh đề--bằng chứng
+\STATE Tính $S_{\text{base}}$ và xác định cổng tiên quyết $G$ cùng cận $[\underline{S}, \overline{S}]$
+\IF{$45{,}0 \le S_{\text{base}} \le 82{,}0$ \OR tồn tại kỹ năng chuyển giao/gián tiếp}
+    \STATE Gọi \texttt{LLMAdjudicator} tính $\Delta_{\text{LLM}} \in [-3{,}0; +3{,}0]$
+    \STATE $S_{\text{final}} \leftarrow \min(\overline{S}, \max(\underline{S}, S_{\text{base}} + \Delta_{\text{LLM}}))$
+\ELSE
+    \STATE $S_{\text{final}} \leftarrow \min(\overline{S}, \max(\underline{S}, S_{\text{base}}))$
+\ENDIF
+\STATE Sinh danh sách điểm mạnh, thiếu hụt và tóm tắt chẩn đoán $E$
+\RETURN $(S_{\text{final}}, G, E)$
+\end{algorithmic}
+\end{algorithm}
+
+\section{HIỆN THỰC HÓA HỆ THỐNG}
+
+Hệ thống SmartRecruit AI được phát triển theo cấu trúc monorepo gồm bốn phân hệ triển khai độc lập: \texttt{frontend}, \texttt{backend}, \texttt{ai-service} và cặp \texttt{interview-service}/\texttt{interview-web}. Trong môi trường kiểm thử đám mây, giao diện web được triển khai trên Vercel, các dịch vụ API và Worker chạy qua Docker trên Render, kết hợp hạ tầng dữ liệu hợp nhất trên Supabase và dịch vụ suy luận vector tùy chọn trên Modal. Bảng~\ref{tab:tech_stack} tổng hợp chi tiết ngăn xếp công nghệ thực tế được sử dụng.
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp Ngăn xếp Công nghệ Hiện thực hóa Hệ thống}
+\label{tab:tech_stack}
+\begin{tabular}{@{}p{2.3cm}p{3.0cm}p{2.7cm}@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Công nghệ lựa chọn} & \textbf{Vai trò / Hạ tầng} \\
+\midrule
+Giao diện Web & Next.js 16.2, React 19, TypeScript 5, Tailwind CSS 4 & Cổng Ứng viên, HR, Admin (Vercel) \\
+API Nghiệp vụ & NestJS 11, Prisma 6.4, Zod 4.4, Swagger & Điều phối REST, RBAC, Hợp đồng, Thanh toán \\
+Cơ sở dữ liệu & Supabase PostgreSQL (48 models), Private Storage & Lưu trữ quan hệ, Auth OAuth 2.0, kho CV \\
+Bộ nhớ đệm & Redis 7 Alpine, \texttt{ioredis} 6.0 & Cache danh sách việc làm, TTL nguyên tử \\
+Hàng đợi Sự kiện & RabbitMQ 3 Management, \texttt{amqplib} / \texttt{pika} & Phân tích CV, đánh giá AI, DLQ \\
+Dịch vụ AI & FastAPI, PyTorch, SentenceTransformers, Gemini 2.5 Flash & H-CAME V4, trích xuất CV, OCR Tesseract \\
+Phỏng vấn AI & FastAPI, SQLite/Supabase, Google Cloud STT/TTS & Phỏng vấn giọng nói, OTP, HMAC-SHA256 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{KẾT QUẢ THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+
+\subsection{Hiệu quả Tinh chỉnh Mô hình Nhúng Tiếng Việt}
+Mô hình nhúng ngữ cảnh tiếng Việt được đánh giá bằng bộ đo chuẩn \texttt{EmbeddingSimilarityEvaluator} trên hai tập kiểm định: tập nội miền tuyển dụng (\texttt{InDomain\_Val}) và tập đánh giá tương đồng tổng quát. Kết quả thực nghiệm qua các kỷ nguyên huấn luyện được ghi nhận tại Bảng~\ref{tab:embedding_eval}. Trên tập \texttt{InDomain\_Val}, hệ số tương quan tuyến tính Pearson đạt $0{,}9797$ ngay sau epoch 1 và đạt đỉnh $0{,}9857$ tại epoch 2 (với đánh giá trung gian bước 200 đạt Pearson $0{,}9357$ và Spearman $0{,}5652$). Trên tập tương đồng tổng quát, cả hai chỉ số Pearson và Spearman đều tăng đơn điệu qua cả 4 epoch (từ $0{,}6475$ lên $0{,}7211$ đối với Pearson và từ $0{,}6522$ lên $0{,}7256$ đối với Spearman), xác nhận khả năng tổng quát hóa thứ hạng ngữ nghĩa ổn định của hàm mất mát \texttt{CoSENTLoss}.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả Đánh giá Mô hình Nhúng Tinh chỉnh (\texttt{vietnamese-sbert} + \texttt{CoSENTLoss})}
+\label{tab:embedding_eval}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Tập kiểm định} & \textbf{Epoch} & \textbf{Bước} & \textbf{Pearson Cosine} & \textbf{Spearman Cosine} \\
+\midrule
+InDomain\_Val (ckpt) & 0,70 & 200 & 0,9357 & 0,5652 \\
+InDomain\_Val & 1,0 & 284 & 0,9797 & 0,5624 \\
+InDomain\_Val & 2,0 & 568 & \textbf{0,9857} & 0,5460 \\
+InDomain\_Val & 3,0 & 852 & 0,9854 & 0,5535 \\
+\midrule
+General Eval & 1,0 & 163 & 0,6475 & 0,6522 \\
+General Eval & 2,0 & 326 & 0,7000 & 0,7058 \\
+General Eval & 3,0 & 489 & 0,7145 & 0,7179 \\
+General Eval & 4,0 & 652 & \textbf{0,7211} & \textbf{0,7256} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Kiểm thử Chịu tải Đa ngành trên 200 Hồ sơ Ứng viên}
+Để kiểm chứng tính tổng quát hóa phi phụ thuộc ngành (zero domain hardcoding) và độ chính xác của Cổng Tiên quyết, chúng tôi xây dựng bộ kiểm thử chịu tải gồm 10 bản mô tả công việc thực tế thuộc 10 lĩnh vực kinh tế khác nhau (CNTT, Marketing, Kinh doanh, Kế toán, Nhân sự, Logistics, Thiết kế, Dữ liệu, Kỹ thuật sản xuất và Khách sạn), mỗi vị trí đi kèm 20 hồ sơ ứng viên chứa đầy đủ các ca biên đối kháng (tổng cộng 200 lượt đánh giá, gồm 50 ca đạt chuẩn \texttt{PASS} và 150 ca không đạt \texttt{FAIL}).
+
+Kết quả tổng hợp tại Bảng~\ref{tab:industry_200cv} cho thấy động cơ H-CAME V4 đạt độ chính xác phân loại cổng tiên quyết \textbf{100\%} trên toàn bộ 200 hồ sơ: ghi nhận \textbf{0 trường hợp dương tính giả} (lọt cổng sai), \textbf{0 trường hợp âm tính giả} (loại oan ứng viên đạt chuẩn) và \textbf{0 sai lệch thang điểm} (P0 = 0, P1 = 0, P2 = 0). Điểm trung bình của nhóm \texttt{PASS} ổn định ở mức $88{,}13$ (biên độ $80{,}42\text{--}99{,}69$), tách biệt rõ rệt với nhóm \texttt{FAIL} có điểm trung bình $62{,}35$ (biên độ $33{,}00\text{--}83{,}50$).
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả Kiểm thử Chịu tải 200 CV trên 10 Ngành nghề (0 FP / 0 FN)}
+\label{tab:industry_200cv}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Ngành nghề (20 CV/ngành)} & \textbf{PASS} & \textbf{TB PASS} & \textbf{FAIL} & \textbf{TB FAIL} \\
+\midrule
+IND01 -- Software / IT & 5 & 88,57 & 15 & 64,66 \\
+IND02 -- Digital Marketing & 5 & 88,61 & 15 & 62,78 \\
+IND03 -- Sales / BD & 5 & 89,21 & 15 & 61,50 \\
+IND04 -- Accounting / Finance & 5 & 89,13 & 15 & 60,99 \\
+IND05 -- Human Resources & 5 & 87,95 & 15 & 61,88 \\
+IND06 -- Logistics / Supply Chain & 5 & 87,48 & 15 & 62,82 \\
+IND07 -- Design / Creative & 5 & 88,13 & 15 & 62,80 \\
+IND08 -- Data Analytics & 5 & 86,83 & 15 & 61,65 \\
+IND09 -- Engineering / Mfg. & 5 & 87,89 & 15 & 62,72 \\
+IND10 -- Hospitality / CS & 5 & 87,50 & 15 & 61,70 \\
+\midrule
+\textbf{Tổng hợp (200 CV)} & \textbf{50} & \textbf{88,13} & \textbf{150} & \textbf{62,35} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:case_audit} minh họa chi tiết cách H-CAME V4 xử lý một số tình huống đối kháng điển hình trong ngành CNTT (vị trí Senior Backend Engineer yêu cầu Java, Spring Boot, PostgreSQL, Docker, Microservices, tối thiểu 4 năm kinh nghiệm, bằng cấp đúng chuyên ngành và IELTS 6.5). Các bẫy kinh điển như bằng Thạc sĩ trái ngành (CV06), thâm niên chồng chéo (CV12), chứng chỉ ngoại ngữ khác ngôn ngữ (CV16) hay nhồi nhét từ khóa thiếu bằng chứng (CV17) đều bị bóc tách chính xác kèm lý do giải trình rõ ràng.
+
+\begin{table}[htbp]
+\centering
+\caption{Phân tích Một số Ca biên Đối kháng Điển hình (IND01 -- Senior Backend)}
+\label{tab:case_audit}
+\begin{tabular}{@{}lp{2.4cm}ccp{2.6cm}@{}}
+\toprule
+\textbf{Mã} & \textbf{Đặc điểm Ca biên} & \textbf{Cổng} & \textbf{Điểm} & \textbf{Cơ chế Xử lý} \\
+\midrule
+CV01 & Đáp ứng toàn diện + AWS & PASS & 99,0 & Khớp toàn phần 4 trụ cột \\
+CV03 & Thiếu duy nhất Docker & FAIL & 78,0 & Cổng kỹ năng bắt buộc \\
+CV04 & C\#/.NET thay Java Spring & FAIL & 64,0 & Phân biệt tương đương \\
+CV06 & Thạc sĩ Triết học & FAIL & 81,5 & Tách bậc bằng \& ngành \\
+CV11 & Đủ năm qua Freelance & PASS & 80,4 & Chấp nhận hợp đồng tự do \\
+CV12 & Trùng lặp còn 2,5/4 năm & FAIL & 73,5 & Gộp khoảng thời gian \\
+CV16 & JLPT N1 thay IELTS 6.5 & FAIL & 76,3 & Định danh đúng ngôn ngữ \\
+CV17 & Nhồi từ khóa không mã & FAIL & 50,0 & Yêu cầu bằng chứng thực \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Kiểm thử Mô-đun Tự động và Phân tích Độ trễ Suy luận}
+Ở cấp độ kỹ thuật phần mềm, bộ kiểm thử tự động ghi nhận kết quả đạt chuẩn 100\% trên các phân hệ cốt lõi được thực thi trực tiếp: 15/15 ca kiểm thử đường ống phân tích CV (\texttt{tests/unit/domain/resume}, thời gian chạy $0{,}40$~s), 16/16 ca kiểm thử ma trận chuyển giao kỹ năng đa ngành (\texttt{tests/test\_transferable\_skills.py}, $42{,}31$~s), cùng hệ thống 55 tệp kiểm thử đơn vị Jest tại tầng Backend NestJS.
+
+Phân tích nhật ký định thời từng bước (\texttt{StepTimer}) trong quá trình suy luận trên CPU cho thấy: tầng tính điểm quy tắc \texttt{ScoreEngine} chỉ tiêu tốn trung bình $0{,}14\text{--}0{,}16$~ms và tầng sinh giải trình \texttt{ExplainabilityEngine} tiêu tốn $0{,}11\text{--}0{,}16$~ms. Phần lớn độ trễ đầu cuối ($\approx 2{,}25$~s khi bộ đệm nguội trên CPU cục bộ) tập trung tại bước mã hóa vector SentenceTransformer trong \texttt{GenericMatchingEngine}. Kết quả đo đạc này khẳng định thiết kế bộ nhớ đệm LRU hai tầng (4.096 mục) và kiến trúc tách biệt suy luận vector lên dịch vụ GPU Modal kết hợp hàng đợi RabbitMQ bất đồng bộ là hướng tối ưu tất yếu để đảm bảo trải nghiệm mượt mà trong vận hành thực tế.
+
+\section{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+
+Bài báo đã trình bày toàn diện kiến trúc, cơ sở giải thuật và kết quả thực nghiệm của hệ thống tuyển dụng thông minh \textbf{SmartRecruit AI}. Bằng việc kết hợp hạ tầng vi dịch vụ hướng sự kiện chịu lỗi qua RabbitMQ với động cơ đối sánh nhận thức H-CAME V4---nơi mô hình nhúng ngữ cảnh tiếng Việt tinh chỉnh \texttt{CoSENTLoss} cộng hưởng cùng đồ thị kỹ năng ESCO có hướng, suy giảm thời gian $e^{-\lambda \Delta t}$, tương tác muộn ColBERT MaxSim, kiểm toán niên đại Wikidata và cổng tiên quyết giải thích được---hệ thống đã khắc phục đồng thời bài toán bất đồng từ vựng, gian lận hồ sơ và thiên kiến hộp đen. Kết quả đạt 100\% độ chính xác cổng tiên quyết trên 200 hồ sơ đa ngành (0 dương tính giả, 0 âm tính giả) cùng hệ số tương quan ngữ nghĩa $0{,}9357$ trên tập nội miền chứng minh tính khả thi và giá trị ứng dụng thực tiễn cao của hệ thống.
+
+Trong giai đoạn tiếp theo, nhóm nghiên cứu định hướng mở rộng ba trọng tâm: (1) Tinh chỉnh thêm mô hình Cross-Encoder tái xếp hạng (reranker) song ngữ cho các câu mệnh đề phức tạp nhằm giảm chi phí gọi LLM thẩm định; (2) Nghiên cứu tích hợp phân tích tín hiệu đa phương thức (biểu cảm khuôn mặt và ngữ điệu giọng nói) vào dịch vụ phỏng vấn trực tuyến có kiểm soát công bằng; và (3) Mở rộng kiểm thử người dùng thực tế với chuyên viên nhân sự doanh nghiệp để đánh giá chỉ số tin cậy và thời gian tiết kiệm khi sàng lọc hồ sơ.
+
+\section*{LỜI CẢM ƠN}
+Nhóm tác giả xin trân trọng cảm ơn Ban Giám hiệu Trường Đại học Công nghiệp Thành phố Hồ Chí Minh (IUH), Ban Chủ nhiệm Khoa Công nghệ Thông tin cùng quý thầy cô Bộ môn Kỹ thuật Phần mềm đã hỗ trợ chuyên môn và tạo điều kiện thuận lợi để nhóm hoàn thành công trình nghiên cứu này.
+
+\begin{thebibliography}{99}
+
+\bibitem{b1} C. Qin, H. Zhu, T. Xu, C. Zhu, L. Jiang, E. Chen, and H. Xiong, ``Enhancing person-job fit for talent recruitment: An ability-aware neural network approach,'' in \textit{Proc. 41st Int. ACM SIGIR Conf. Res. Develop. Inf. Retr. (SIGIR '18)}, Ann Arbor, MI, USA, 2018, pp. 135--144, doi: 10.1145/3209978.3210025.
+
+\bibitem{b2} N. Reimers and I. Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in \textit{Proc. Conf. Empirical Methods Natural Lang. Process. 9th Int. Joint Conf. Natural Lang. Process. (EMNLP-IJCNLP)}, Hong Kong, China, 2019, pp. 3982--3992, doi: 10.18653/v1/D19-1410.
+
+\bibitem{b3} D. Q. Nguyen and A. T. Nguyen, ``PhoBERT: Pre-trained language models for Vietnamese,'' in \textit{Findings Assoc. Comput. Linguist.: EMNLP 2020}, Nov. 2020, pp. 1037--1042, doi: 10.18653/v1/2020.findings-emnlp.92.
+
+\bibitem{b4} X. Huang, H. Peng, D. Zou, Z. Liu, J. Li, K. Liu, J. Wu, J. Su, and P. S. Yu, ``CoSENT: Consistent sentence embedding via similarity ranking,'' \textit{IEEE/ACM Trans. Audio, Speech, Lang. Process.}, vol. 32, pp. 2800--2813, 2024, doi: 10.1109/TASLP.2024.3402087.
+
+\bibitem{b5} O. Khattab and M. Zaharia, ``ColBERT: Efficient and effective passage search via contextualized late interaction over BERT,'' in \textit{Proc. 43rd Int. ACM SIGIR Conf. Res. Develop. Inf. Retr. (SIGIR '20)}, Jul. 2020, pp. 39--48, doi: 10.1145/3397271.3401075.
+
+\bibitem{b6} M. le Vrang, A. Papantoniou, E. Pauwels, P. Fannes, D. Vandensteen, and J. De Smedt, ``ESCO: Boosting job matching in Europe with semantic interoperability,'' \textit{Computer}, vol. 47, no. 10, pp. 57--64, Oct. 2014, doi: 10.1109/MC.2014.283.
+
+\bibitem{b7} V. Manish, Y. Manchala, Y. Vijayalata, S. B. Chopra, and K. Y. Reddy, ``Optimizing resume parsing processes by leveraging large language models,'' in \textit{Proc. IEEE Region 10 Symp. (TENSYMP)}, 2024, pp. 1--5, doi: 10.1109/TENSYMP61132.2024.10752300.
+
+\bibitem{b8} Y. Ding and X. Li, ``Time weight collaborative filtering,'' in \textit{Proc. 14th ACM Int. Conf. Inf. Knowl. Manage. (CIKM '05)}, Bremen, Germany, 2005, pp. 792--795, doi: 10.1145/1099554.1099689.
+
+\bibitem{b9} M. Raghavan, S. Barocas, J. Kleinberg, and K. Levy, ``Mitigating bias in algorithmic hiring: Evaluating claims and practices,'' in \textit{Proc. Conf. Fairness, Accountability, Transparency (FAT* '20)}, Barcelona, Spain, Jan. 2020, pp. 469--481, doi: 10.1145/3351095.3372828.
+
+\bibitem{b10} D. F. Mujtaba and N. R. Mahapatra, ``Ethical considerations in AI-based recruitment,'' in \textit{Proc. IEEE Int. Symp. Technol. Soc. (ISTAS)}, Nov. 2019, pp. 1--7, doi: 10.1109/ISTAS48451.2019.8937920.
+
+\bibitem{b11} A. L. Hunkenschroer and C. Luetge, ``Ethics of AI-enabled recruiting and selection: A review and research agenda,'' \textit{J. Bus. Ethics}, vol. 178, no. 4, pp. 977--1007, 2022, doi: 10.1007/s10551-022-05049-6.
+
+\bibitem{b12} A. Pe\~{n}a, I. Serna, A. Morales, and J. Fierrez, ``Bias in multimodal AI: Testbed for fair automatic recruitment,'' in \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, Jun. 2020, pp. 129--130, doi: 10.1109/CVPRW50498.2020.00022.
+
+\bibitem{b13} L. Hemamou, G. Felhi, V. Vandenbussche, J.-C. Martin, and C. Clavel, ``HireNet: A hierarchical attention model for the automatic analysis of asynchronous video job interviews,'' in \textit{Proc. AAAI Conf. Artif. Intell.}, vol. 33, no. 01, pp. 573--581, 2019, doi: 10.1609/aaai.v33i01.3301573.
+
+\bibitem{b14} S. Newman, \textit{Building Microservices: Designing Fine-Grained Systems}, 2nd ed. Sebastopol, CA, USA: O'Reilly Media, 2021.
+
+\bibitem{b15} M. Kleppmann, \textit{Designing Data-Intensive Applications: The Big Ideas Behind Reliable, Scalable, and Maintainable Systems}. Sebastopol, CA, USA: O'Reilly Media, 2017.
+
+\bibitem{b16} D. Hardt, Ed., ``The OAuth 2.0 Authorization Framework,'' Internet Engineering Task Force (IETF), RFC 6749, Oct. 2012, doi: 10.17487/RFC6749.
+
+\end{thebibliography}
+
+\end{document}

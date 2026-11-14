@@ -343,7 +343,7 @@ export function CandidateScoringWorkspace({
   const rawSkillsPts = (Number(aiResult?.skillScore) || 0) * (sWeight / 100);
   const rawExpPts = (Number(aiResult?.experienceScore) || 0) * (eWeight / 100);
   const rawEduPts = (Number(aiResult?.educationScore) || 0) * (edWeight / 100);
-  const rawOtherPts = (Number(aiResult?.projectScore) || 0) * (oWeight / 100);
+  const rawOtherPts = (Number(aiResult?.otherScore ?? aiResult?.projectScore) || 0) * (oWeight / 100);
   const rawTotalPts = +(rawSkillsPts + rawExpPts + rawEduPts + rawOtherPts).toFixed(1);
 
   // Post-cap pillar points. New results always persist score_breakdown; the
@@ -385,6 +385,17 @@ export function CandidateScoringWorkspace({
   const mandatoryScoreCap = scoringDetails.mandatory_score_cap == null
     ? null
     : Number(scoringDetails.mandatory_score_cap);
+  const inflationFlagDetails: Array<{ type?: string; severity?: string; title?: string; message?: string }> =
+    Array.isArray(scoringDetails.inflation_flag_details) ? scoringDetails.inflation_flag_details : [];
+  const inflationFlags: string[] = Array.isArray(scoringDetails.inflation_flags)
+    ? scoringDetails.inflation_flags
+    : [];
+  const temporalRecencyScore = scoringDetails.temporal_recency_score == null
+    ? null
+    : Number(scoringDetails.temporal_recency_score);
+  const lateInteractionScore = scoringDetails.late_interaction_score == null
+    ? null
+    : Number(scoringDetails.late_interaction_score);
 
   // Effective percentages (score achieved relative to pillar weight, safe from division by zero)
   const sPercent = sWeight > 0 ? Math.min(100, Math.round((sPts / sWeight) * 100)) : 100;
@@ -412,7 +423,7 @@ export function CandidateScoringWorkspace({
     {
       id: "experience" as PillarDimension,
       label: "KINH NGHIỆM",
-      subLabel: "Thâm niên & Cấp bậc",
+      subLabel: "Thâm niên, Dự án & Cấp bậc",
       icon: Briefcase,
       score: ePts,
       maxScore: eWeight,
@@ -438,7 +449,7 @@ export function CandidateScoringWorkspace({
     {
       id: "other" as PillarDimension,
       label: "NGOẠI NGỮ & CHỨNG CHỈ",
-      subLabel: "Ngoại ngữ, Chứng chỉ & Dự án",
+      subLabel: "Ngoại ngữ & Chứng chỉ",
       icon: Award,
       score: oPts,
       maxScore: oWeight,
@@ -1375,6 +1386,42 @@ export function CandidateScoringWorkspace({
                   </div>
                 )}
 
+                {/* H-CAME V4 Audit & Signal Indicators */}
+                {(inflationFlagDetails.length > 0 || inflationFlags.length > 0 || lateInteractionScore !== null || temporalRecencyScore !== null) && (
+                  <div className="rounded-2xl border border-blue-200 bg-[#EFF6FF]/70 p-3.5 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-[#1F2937] flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-[#2563EB]" /> Tín hiệu Kiểm định H-CAME
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {temporalRecencyScore !== null && (
+                          <span className="px-2 py-0.5 rounded-md bg-white border border-blue-200 text-[#1F2937] font-semibold text-[11px]">
+                            Độ cập nhật kinh nghiệm: {Math.round(temporalRecencyScore * 100)}%
+                          </span>
+                        )}
+                        {lateInteractionScore !== null && (
+                          <span className="px-2 py-0.5 rounded-md bg-white border border-blue-200 text-[#2563EB] font-semibold text-[11px]">
+                            Khớp đa mệnh đề (MaxSim): {Math.round(lateInteractionScore)}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {(inflationFlagDetails.length > 0 || inflationFlags.length > 0) && (
+                      <div className="space-y-1 pt-1 border-t border-blue-200/70">
+                        {(inflationFlagDetails.length > 0
+                          ? inflationFlagDetails.map((f) => f.message || f.type || "")
+                          : inflationFlags
+                        ).filter(Boolean).map((msg, idx) => (
+                          <p key={idx} className="text-[11px] text-amber-900 flex items-start gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                            <span>{msg}</span>
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* 4 Cards Grid */}
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label="Tiêu chí chấm điểm AI">
                   {pillarCards.map((card) => {
@@ -1645,6 +1692,21 @@ export function CandidateScoringWorkspace({
                           </ul>
                         </div>
                       )}
+
+                      {projects && projects.length > 0 && (
+                        <div className="pt-2 border-t border-slate-200 space-y-2">
+                          <span className="font-bold text-emerald-900 block text-xs flex items-center gap-1.5">
+                            <FolderGit2 className="w-3.5 h-3.5 text-emerald-700" /> Dự án thực tế đã ghi nhận ({projects.length}):
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {projects.map((p: any, idx: number) => (
+                              <span key={idx} className="px-2.5 py-1 bg-white rounded-lg border border-emerald-200 text-[#1F2937] font-semibold text-[11px]">
+                                📁 {p.projectName} ({p.projectRole || "Thành viên"})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : activePillar === "education" ? (
@@ -1672,13 +1734,20 @@ export function CandidateScoringWorkspace({
                         <div className="bg-white p-3 rounded-xl border border-purple-200 shadow-2xs">
                           <span className="text-slate-400 block text-[10px] font-bold uppercase">Trình độ cao nhất của ứng viên</span>
                           <strong className="text-purple-950 text-sm block mt-0.5">
-                            {educations?.[0]?.degree || "Đại học / Cử nhân"} — {educations?.[0]?.major || "Quản trị Kinh doanh"}
+                            {educations?.[0]?.degree || "Chưa ghi rõ văn bằng"} — {educations?.[0]?.major || "Chưa ghi rõ chuyên ngành"}
                           </strong>
+                          {(educations?.[0]?.gpa != null || educations?.[0]?.academicHonors) && (
+                            <span className="text-[11px] text-purple-700 font-semibold block mt-1">
+                              {educations?.[0]?.gpa != null ? `GPA: ${educations[0].gpa}${educations[0].gpaScale ? `/${educations[0].gpaScale}` : ""}` : ""}
+                              {educations?.[0]?.gpa != null && educations?.[0]?.academicHonors ? " · " : ""}
+                              {educations?.[0]?.academicHonors || ""}
+                            </span>
+                          )}
                         </div>
                         <div className="bg-white p-3 rounded-xl border border-purple-200 shadow-2xs">
                           <span className="text-slate-400 block text-[10px] font-bold uppercase">Yêu cầu tối thiểu của JD</span>
                           <strong className="text-slate-800 text-sm block mt-0.5">
-                            {(job as any).minEducationLevel || (job.requirements ? "Theo yêu cầu bài đăng" : "Đại học trở lên")}
+                            {(job as any).minEducationLevel || (job.requirements ? "Theo yêu cầu bài đăng" : "Chưa quy định bắt buộc")}
                           </strong>
                         </div>
                       </div>
@@ -1699,7 +1768,7 @@ export function CandidateScoringWorkspace({
                         </div>
                         <div>
                           <h4 className="font-black text-sm text-[#1F2937]">GIẢI THÍCH CHI TIẾT: TIÊU CHÍ NGOẠI NGỮ & CHỨNG CHỈ</h4>
-                          <p className="text-xs text-slate-500">Đánh giá trình độ ngoại ngữ, chứng chỉ chuyên môn và các dự án bổ trợ</p>
+                          <p className="text-xs text-slate-500">Đánh giá trình độ ngoại ngữ và chứng chỉ chuyên môn theo yêu cầu vị trí</p>
                         </div>
                       </div>
                       <div className="text-right bg-amber-50 px-3.5 py-1.5 rounded-xl border border-amber-200 shrink-0">
@@ -1768,7 +1837,7 @@ export function CandidateScoringWorkspace({
                       )}
 
                       <p className="text-slate-700 leading-relaxed">
-                        Điểm số thành phần này phản ánh việc ứng viên sở hữu chứng chỉ chuyên môn, trình độ ngoại ngữ (Tiếng Anh, v.v.) và các dự án thực tế bổ trợ liên quan trực tiếp đến vị trí tuyển dụng.
+                        Điểm số thành phần này phản ánh việc ứng viên sở hữu chứng chỉ chuyên môn và trình độ ngoại ngữ đáp ứng yêu cầu của vị trí tuyển dụng.
                       </p>
 
                       {/* 1. Ngoại ngữ (Languages) */}
@@ -1827,22 +1896,6 @@ export function CandidateScoringWorkspace({
                           <p className="text-slate-500 italic text-[11px]">Chưa khai báo chứng chỉ bổ sung (Vị trí không bắt buộc chứng chỉ).</p>
                         )}
                       </div>
-
-                      {/* 3. Dự án bổ trợ (Projects) */}
-                      {projects && projects.length > 0 && (
-                        <div className="space-y-2 pt-2 border-t border-amber-200">
-                          <span className="font-bold text-amber-950 block text-xs flex items-center gap-1.5">
-                            <FolderGit2 className="w-3.5 h-3.5 text-amber-700" /> Dự án thực tế đã ghi nhận ({projects.length}):
-                          </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {projects.map((p: any, idx: number) => (
-                              <span key={idx} className="px-2.5 py-1 bg-white rounded-lg border border-amber-300 text-amber-900 font-semibold text-[11px]">
-                                📁 {p.projectName} ({p.projectRole || "Thành viên"})
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}

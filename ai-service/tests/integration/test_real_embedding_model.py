@@ -1,6 +1,5 @@
-# pyrefly: ignore [missing-import]
+from pathlib import Path
 import pytest
-# pyrefly: ignore [missing-import]
 from app.services.matching.semantic import SemanticMatcher
 
 
@@ -8,10 +7,14 @@ from app.services.matching.semantic import SemanticMatcher
 @pytest.mark.integration
 def test_real_sentence_transformer_similarity():
     """
-    Integration test using real SentenceTransformer('all-MiniLM-L6-v2') local model.
+    Integration test using the local fine-tuned Vietnamese/bilingual SentenceTransformer model.
     Validates semantic similarity between related tech descriptions vs. unrelated topics.
     """
-    matcher = SemanticMatcher(model_name="all-MiniLM-L6-v2")
+    matcher = SemanticMatcher()
+    model_path = matcher._model_name or ""
+    if not (model_path and Path(model_path).exists()):
+        pytest.skip(f"Local embedding model not available at {model_path}")
+
     matcher.initialize()
 
     text_target = "Junior Backend Developer with NestJS and PostgreSQL REST API experience"

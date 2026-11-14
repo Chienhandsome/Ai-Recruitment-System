@@ -134,16 +134,39 @@ class GenericMatchingEngine:
                 job_subdomain, cand_subdomain
             )
 
+            eval_dt = self._parse_eval_date(getattr(job, "evaluation_date", None))
+
             # V4 Audit & Temporal Diagnostics
             audit_res = anti_inflation_auditor.audit_profile(cand_profile, job)
             career_vel_res = temporal_engine.calculate_career_velocity(
-                cand_profile.work_experiences
+                cand_profile.work_experiences, eval_date=eval_dt
+            )
+
+            # V4 Late Interaction token alignment (computed before experience scoring)
+            jd_clauses = late_interaction_scorer.extract_clauses_from_job(job)
+            cand_passages = late_interaction_scorer.extract_passages_from_profile(
+                cand_profile
+            )
+            late_score, late_alignments = late_interaction_scorer.compute_clause_maxsim(
+                jd_clauses, cand_passages
             )
 
             skills_res = self._match_skills(
-                cand_profile, job, domain_compat, job_subdomain, cand_subdomain
+                cand_profile,
+                job,
+                domain_compat,
+                job_subdomain,
+                cand_subdomain,
+                eval_dt=eval_dt,
             )
-            exp_res = self._match_experience(cand_profile, job, domain_compat, job_subdomain)
+            exp_res = self._match_experience(
+                cand_profile,
+                job,
+                domain_compat,
+                job_subdomain,
+                late_interaction_score=late_score,
+                eval_dt=eval_dt,
+            )
             edu_res = self._match_education(cand_profile, job, job_subdomain)
             cert_res = self._match_certificates(cand_profile, job)
             lang_res = language_matcher.match(cand_profile, job)
@@ -178,15 +201,6 @@ class GenericMatchingEngine:
                 "cand_lang_count": len(getattr(cand_profile, "languages", []) or []),
             }
 
-            # V4 Late Interaction token alignment
-            jd_clauses = late_interaction_scorer.extract_clauses_from_job(job)
-            cand_passages = late_interaction_scorer.extract_passages_from_profile(
-                cand_profile
-            )
-            late_score, late_alignments = late_interaction_scorer.compute_clause_maxsim(
-                jd_clauses, cand_passages
-            )
-
             # Calculate real temporal recency score across matched skills
             matched_skills_list = skills_res.get("matched", [])
             if matched_skills_list:
@@ -195,6 +209,7 @@ class GenericMatchingEngine:
                         m["name"],
                         cand_profile.work_experiences or [],
                         cand_profile.projects or [],
+                        eval_date=eval_dt,
                     )[0]
                     for m in matched_skills_list
                 ]
@@ -219,1083 +234,49 @@ class GenericMatchingEngine:
         finally:
             semantic_matcher.clear_cache()
 
+    @staticmethod
+    def _to_utc(dt: datetime) -> datetime:
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+
+    @classmethod
+    def _parse_eval_date(cls, eval_date: Any) -> datetime:
+        if isinstance(eval_date, datetime):
+            return cls._to_utc(eval_date)
+        if isinstance(eval_date, str) and eval_date.strip():
+            try:
+                parsed = datetime.fromisoformat(eval_date.strip().replace("Z", "+00:00"))
+                return cls._to_utc(parsed)
+            except Exception:
+                pass
+        return datetime.now(timezone.utc)
+
+    @staticmethod
+    def _merge_interval_days(intervals: List[Tuple[datetime, datetime]]) -> float:
+        if not intervals:
+            return 0.0
+        ordered = sorted(intervals, key=lambda x: x[0])
+        merged: List[Tuple[datetime, datetime]] = []
+        for s, e in ordered:
+            if not merged:
+                merged.append((s, e))
+            else:
+                ls, le = merged[-1]
+                if s <= le:
+                    merged[-1] = (ls, max(le, e))
+                else:
+                    merged.append((s, e))
+        return float(sum(max(0, (e - s).days) for s, e in merged))
+
     def _has_any_kw(self, text: str, keywords: List[str]) -> bool:
-        for kw in keywords:
-            pattern = rf"(?<![a-zA-Z0-9À-ỹ]){re.escape(kw)}(?![a-zA-Z0-9À-ỹ])"
-            if re.search(pattern, text, re.IGNORECASE):
-                return True
-        return False
+        return skill_kg._has_any_kw((text or "").lower(), keywords)
 
     def _detect_subdomain(self, text: str) -> str:
-        """
-        Tự động phân lớp Ngành nghề dọc & Mô hình Kinh doanh (14 Nhóm Ngành Lớn - 38 Phân ngành Chuyên sâu).
-        Sử dụng ranh giới từ (word-boundary) để chống khớp nhầm chuỗi con (như 'llm' trong 'fulfillment'/'Pullman' hoặc 'arm' trong 'Pharma').
-        """
-        t = (text or "").lower()
-        if not t.strip():
-            return "GENERAL_PROFESSIONAL"
-
-        # REAL ESTATE & BROKERAGE (REAL_) - Bất động sản & Địa ốc
-        if self._has_any_kw(
-            t,
-            [
-                "bất động sản",
-                "địa ốc",
-                "nhà đất",
-                "sàn giao dịch",
-                "môi giới bất động sản",
-                "môi giới bđs",
-                "real estate broker",
-                "condotel",
-                "đất nền",
-                "novaland",
-                "vinhomes",
-                "căn hộ",
-                "biệt thự",
-            ],
-        ):
-            return "REAL_ESTATE_BROKERAGE"
-
-        # 0. SALES & COMMERCIAL DISTRIBUTION (SALES_) - Ưu tiên nhận diện vai trò bán hàng & quản lý kênh phân phối
-        if self._has_any_kw(
-            t,
-            [
-                "area sales manager",
-                "asm",
-                "rsm",
-                "nsm",
-                "quản lý bán hàng",
-                "giám sát bán hàng",
-                "sales supervisor",
-                "sales manager",
-                "sales lead",
-                "sales director",
-                "b2b sales",
-                "enterprise b2b",
-                "enterprise sales",
-                "account executive",
-                "key account manager",
-                "business development manager",
-                "business development lead",
-                "quản lý kinh doanh",
-                "trưởng phòng kinh doanh",
-                "kênh phân phối",
-                "nhà phân phối",
-                "npp",
-                "horeca",
-                "foodservice",
-                "sell-in",
-                "sell-out",
-                "điểm bán lẻ",
-                "tổng thầu phân phối",
-                "commercial negotiation",
-                "key accounts",
-                "sales team management",
-                "territory leadership",
-                "solution selling",
-                "sales pipeline",
-            ],
-        ):
-            if self._has_any_kw(
-                t,
-                [
-                    "pharma",
-                    "dược",
-                    "thuốc",
-                    "trình dược",
-                    "bệnh viện",
-                    "kênh etc",
-                    "kênh otc",
-                    "nhà thuốc",
-                ],
-            ):
-                return "SALES_PHARMA_HEALTHCARE"
-            if self._has_any_kw(
-                t,
-                [
-                    "fmcg",
-                    "thực phẩm",
-                    "đồ uống",
-                    "f&b",
-                    "bánh kẹo",
-                    "gia vị",
-                    "hóa mỹ phẩm",
-                    "tiêu dùng nhanh",
-                    "sauce",
-                    "nước mắm",
-                    "mì ăn liền",
-                    "nước ngọt",
-                ],
-            ):
-                return "SALES_FMCG_CONSUMER"
-            if self._has_any_kw(
-                t,
-                [
-                    "b2b",
-                    "enterprise",
-                    "doanh nghiệp",
-                    "khách hàng doanh nghiệp",
-                    "giải pháp b2b",
-                    "thiết bị",
-                    "account executive",
-                    "solution selling",
-                    "crm",
-                ],
-            ):
-                return "SALES_B2B_ENTERPRISE"
-            return "SALES_DISTRIBUTION_CHANNELS"
-
-        if self._has_any_kw(t, ["fmcg", "tiêu dùng nhanh"]) and self._has_any_kw(
-            t, ["sales", "bán hàng", "kinh doanh", "thị trường", "phân phối"]
-        ):
-            return "SALES_FMCG_CONSUMER"
-
-        if self._has_any_kw(
-            t,
-            [
-                "trình dược viên",
-                "trình dược y tế",
-                "sales pharma",
-                "quản lý trình dược",
-            ],
-        ):
-            return "SALES_PHARMA_HEALTHCARE"
-
-        # 2. DESIGN & CREATIVE (DESIGN_) - Đặt trước IT_ để Product/UI/UX Designer có nhắc HTML/CSS không bị nhầm sang Frontend
-        if self._has_any_kw(
-            t,
-            [
-                "figma",
-                "ui/ux",
-                "design system",
-                "wireframe",
-                "wireframing",
-                "prototyping",
-                "product design",
-                "ux design",
-                "ui design",
-                "ui designer",
-                "ux designer",
-                "product designer",
-                "user research",
-                "ux research",
-                "usability testing",
-                "interaction design",
-            ],
-        ):
-            return "DESIGN_UI_UX"
-        if self._has_any_kw(
-            t,
-            [
-                "3d artist",
-                "blender",
-                "maya",
-                "3d animation",
-                "game art",
-                "concept art",
-            ],
-        ):
-            return "DESIGN_3D_GAME_ART"
-        if self._has_any_kw(
-            t,
-            [
-                "graphic designer",
-                "graphic design",
-                "illustrator",
-                "photoshop",
-                "thiết kế đồ họa",
-                "in ấn",
-                "branding",
-                "art director",
-            ],
-        ):
-            return "DESIGN_GRAPHIC_BRANDING"
-
-        # 8. HUMAN RESOURCES (HR_) - Đặt trước IT_ để HRBP/Tech Recruiter không bị nhầm sang IT
-        if self._has_any_kw(
-            t,
-            [
-                "tuyển dụng",
-                "recruiter",
-                "headhunt",
-                "talent acquisition",
-                "sourcing",
-                "hrbp",
-                "hr business partner",
-                "hr manager",
-                "hr lead",
-                "hr director",
-                "hr consultant",
-                "hr specialist",
-                "employer branding",
-                "onboarding",
-            ],
-        ):
-            return "HR_RECRUITMENT_TALENT"
-        if self._has_any_kw(
-            t,
-            [
-                "c&b",
-                "lương thưởng",
-                "phúc lợi",
-                "bảo hiểm xã hội",
-                "payroll",
-                "compensation",
-                "labor law",
-                "luật lao động",
-            ],
-        ):
-            return "HR_COMPENSATION_BENEFITS"
-        if self._has_any_kw(
-            t,
-            [
-                "hành chính nhân sự",
-                "hr generalist",
-                "văn hóa doanh nghiệp",
-                "employee relations",
-                "human resources",
-                "performance management",
-            ],
-        ):
-            return "HR_GENERAL_OPERATIONS"
-
-        # 3. FINANCE & ACCOUNTING (FIN_)
-        if self._has_any_kw(
-            t,
-            [
-                "chứng khoán",
-                "định giá cổ phiếu",
-                "equity research",
-                "equity analyst",
-                "cfa",
-                "quỹ đầu tư",
-                "investment banking",
-                "investment associate",
-                "investment analyst",
-                "private equity",
-                "venture capital",
-                "portfolio manager",
-                "bloomberg",
-                "m&a",
-                "thẩm định đầu tư",
-                "dcf modeling",
-                "lbo valuation",
-                "stock picking",
-            ],
-        ):
-            return "FIN_INVESTMENT_BANKING"
-        if self._has_any_kw(
-            t,
-            [
-                "accounts payable",
-                "accounts receivable",
-                "ap specialist",
-                "ar specialist",
-                "invoice processing",
-                "3-way matching",
-            ],
-        ):
-            return "FIN_AP_AR_OPERATIONS"
-        if self._has_any_kw(
-            t,
-            [
-                "kiểm toán",
-                "auditing",
-                "external audit",
-                "big 4",
-                "soát xét",
-                "internal audit",
-                "kiểm soát nội bộ",
-            ],
-        ):
-            return "FIN_AUDIT_INTERNAL_CONTROL"
-        if self._has_any_kw(
-            t,
-            [
-                "kế toán",
-                "quyết toán thuế",
-                "báo cáo thuế",
-                "hạch toán",
-                "kế toán misa",
-                "misa sme",
-                "sổ sách kế toán",
-                "thuế tndn",
-                "tax accountant",
-                "general accountant",
-                "financial accountant",
-                "senior accountant",
-                "chief accountant",
-                "kế toán trưởng",
-                "cpa việt nam",
-                "chứng chỉ cpa",
-                "general ledger",
-                "financial reporting",
-                "tax compliance",
-                "corporate income tax",
-                "account reconciliation",
-                "sap fico",
-                "vas",
-            ],
-        ):
-            return "FIN_TAX_ACCOUNTING"
-        if self._has_any_kw(
-            t,
-            [
-                "ngân hàng bán lẻ",
-                "thẩm định tín dụng",
-                "credit risk",
-                "teller",
-                "giao dịch viên",
-                "tín dụng ngân hàng",
-                "hồ sơ vay tín chấp",
-                "tín dụng thế chấp",
-            ],
-        ):
-            return "FIN_RETAIL_BANKING"
-
-        # 7. LOGISTICS & SUPPLY CHAIN (LOG_)
-        if self._has_any_kw(
-            t,
-            [
-                "kho bãi",
-                "wms",
-                "quản lý kho",
-                "inventory",
-                "inventory management",
-                "kho vận",
-                "warehouse",
-                "warehouse management",
-                "fulfillment",
-                "supply chain",
-                "supply chain planning",
-                "demand forecasting",
-                "logistics",
-                "3pl",
-            ],
-        ):
-            return "LOG_WAREHOUSE_WMS"
-        if self._has_any_kw(
-            t,
-            [
-                "xuất nhập khẩu",
-                "hải quan",
-                "forwarding",
-                "import export",
-                "freight",
-                "incoterms",
-                "customs clearance",
-                "bill of lading",
-            ],
-        ):
-            return "LOG_CUSTOMS_FORWARDING"
-        if self._has_any_kw(
-            t,
-            ["đội xe", "fleet", "vận tải", "giao nhận", "last mile", "tài xế", "tms"],
-        ):
-            return "LOG_FLEET_TRANSPORT"
-
-        # 10. MANUFACTURING & INDUSTRIAL (MFG_)
-        if self._has_any_kw(
-            t,
-            [
-                "plc",
-                "scada",
-                "tự động hóa",
-                "kỹ sư điện tự động",
-                "automation engineer",
-                "automation & quality",
-                "industrial automation",
-                "hmi",
-            ],
-        ):
-            return "MFG_AUTOMATION_PLC"
-        if self._has_any_kw(
-            t,
-            [
-                "qa/qc",
-                "quản lý chất lượng",
-                "iso 9001",
-                "kiểm soát chất lượng",
-                "qc nhà máy",
-                "lean manufacturing",
-                "six sigma",
-                "kaizen",
-                "fmea",
-                "spc",
-                "iatf 16949",
-            ],
-        ):
-            return "MFG_QUALITY_CONTROL"
-        if self._has_any_kw(
-            t,
-            [
-                "quản đốc",
-                "sản xuất nhà máy",
-                "dây chuyền sản xuất",
-                "plant manager",
-                "lean 5s",
-                "preventive maintenance",
-                "bảo trì nhà máy",
-            ],
-        ):
-            return "MFG_PLANT_OPERATIONS"
-
-        # 11. HOSPITALITY & F&B (HOSP_)
-        if self._has_any_kw(
-            t,
-            [
-                "khách sạn",
-                "hotel manager",
-                "hotel",
-                "resort",
-                "tiền sảnh",
-                "front office",
-                "front desk",
-                "buồng phòng",
-                "housekeeping",
-                "guest experience",
-                "guest relations",
-                "opera pms",
-                "concierge",
-                "night audit",
-                "hospitality",
-            ],
-        ):
-            return "HOSP_HOTEL_RESORT"
-        if self._has_any_kw(
-            t,
-            [
-                "nhà hàng",
-                "bếp trưởng",
-                "executive chef",
-                "sous chef",
-                "culinary",
-                "barista",
-                "phục vụ bàn",
-                "quản lý nhà hàng",
-                "restaurant manager",
-            ],
-        ):
-            return "HOSP_FB_RESTAURANT"
-
-        # 4. MARKETING & GROWTH (MKT_)
-        if self._has_any_kw(
-            t,
-            [
-                "app install",
-                "cpi",
-                "appsflyer",
-                "adjust",
-                "skadnetwork",
-                "unity ads",
-                "game marketing",
-                "mobile game marketing",
-                "game ua",
-            ],
-        ) or (
-            self._has_any_kw(t, ["game", "gaming"])
-            and self._has_any_kw(
-                t,
-                [
-                    "marketing",
-                    "ua",
-                    "acquisition",
-                    "user acquisition",
-                    "ads",
-                    "publisher",
-                    "phát hành",
-                ],
-            )
-        ):
-            return "MKT_MOBILE_GAMING_UA"
-        if self._has_any_kw(
-            t,
-            [
-                "b2b marketing",
-                "b2b saas",
-                "lead gen",
-                "mql",
-                "sql lead",
-                "hubspot",
-            ],
-        ):
-            return "MKT_B2B_SAAS"
-        if self._has_any_kw(
-            t,
-            [
-                "agency",
-                "media planner",
-                "tài khoản khách hàng",
-                "nhãn hàng",
-                "media executive",
-            ],
-        ):
-            return "MKT_AGENCY_SERVICES"
-        if self._has_any_kw(
-            t,
-            [
-                "performance marketing",
-                "performance marketer",
-                "digital marketing",
-                "digital marketer",
-                "growth marketing",
-                "growth marketer",
-                "user acquisition",
-                "paid media",
-                "paid ads",
-                "google ads",
-                "meta ads",
-                "facebook ads",
-                "tiktok ads",
-                "roas",
-                "sem",
-                "ppc",
-                "seo",
-                "ga4",
-                "google analytics",
-                "e-commerce",
-                "ecommerce",
-                "d2c",
-                "shopee",
-                "tiktok shop",
-                "shopify",
-                "lazada",
-                "bán lẻ trực tuyến",
-                "giỏ hàng",
-            ],
-        ):
-            return "MKT_ECOMMERCE_D2C"
-        if self._has_any_kw(
-            t,
-            [
-                "content writer",
-                "content marketing",
-                "fanpage",
-                "social media",
-                "post engagement",
-                "livestream",
-                "canva",
-                "copywriter",
-                "copywriting",
-            ],
-        ):
-            return "MKT_SOCIAL_CONTENT"
-
-        # 1. IT & SOFTWARE ENGINEERING & DATA (IT_)
-        if self._has_any_kw(
-            t,
-            [
-                "data analyst",
-                "bi engineer",
-                "business intelligence",
-                "power bi",
-                "tableau",
-                "data modeling",
-                "etl",
-                "data warehouse",
-                "bigquery",
-                "snowflake",
-                "dbt",
-                "airflow",
-                "looker",
-                "data analytics",
-                "data science",
-                "data scientist",
-                "data engineer",
-                "ai engineer",
-                "machine learning",
-                "deep learning",
-                "nlp",
-                "llm",
-                "pytorch",
-                "tensorflow",
-            ],
-        ):
-            return "IT_AI_DATA_SCIENCE"
-        if self._has_any_kw(
-            t,
-            [
-                "fullstack",
-                "full stack",
-                "full-stack",
-                "web developer",
-                "lập trình web",
-                "kỹ sư phần mềm",
-                "software engineer",
-            ],
-        ):
-            return "IT_FULLSTACK_DEV"
-        if (
-            self._has_any_kw(
-                t,
-                [
-                    "flutter",
-                    "dart",
-                    "react native",
-                    "react-native",
-                    "mobile developer",
-                    "mobile app",
-                    "lập trình mobile",
-                    "lập trình di động",
-                    "swiftui",
-                    "jetpack compose",
-                    "ios developer",
-                    "android developer",
-                    "lập trình ios",
-                    "lập trình android",
-                    "swift",
-                    "kotlin",
-                    "xcode",
-                    "objective-c",
-                    "cocoapods",
-                ],
-            )
-            or bool(
-                re.search(
-                    r"\b(?:ios|android)\s+(?:developer|engineer|dev|app|application|sdk)\b",
-                    t,
-                )
-            )
-        ):
-            return "IT_MOBILE_APP"
-        if self._has_any_kw(
-            t,
-            [
-                "react",
-                "vue",
-                "nextjs",
-                "next.js",
-                "angular",
-                "frontend",
-                "front-end",
-                "html/css",
-                "tailwind",
-                "ui developer",
-            ],
-        ):
-            return "IT_FRONTEND_WEB"
-        if self._has_any_kw(
-            t,
-            [
-                "java",
-                "spring",
-                "spring boot",
-                "backend",
-                "back-end",
-                "microservices",
-                "postgresql",
-                "kafka",
-                "redis",
-                "golang",
-                "nodejs",
-                "node.js",
-                "rest api",
-            ],
-        ):
-            return "IT_BACKEND_SYSTEMS"
-        if self._has_any_kw(
-            t,
-            [
-                "devops",
-                "kubernetes",
-                "docker",
-                "ci/cd",
-                "aws",
-                "terraform",
-                "cloud architect",
-                "sysadmin",
-                "sre",
-            ],
-        ):
-            return "IT_DEVOPS_CLOUD"
-        if self._has_any_kw(
-            t,
-            [
-                "embedded",
-                "firmware",
-                "iot",
-                "microcontroller",
-                "stm32",
-                "arm cortex",
-                "rtos",
-                "c/c++",
-                "phần cứng",
-            ],
-        ):
-            return "IT_EMBEDDED_FIRMWARE"
-
-        # 5. EDUCATION & TRAINING (EDU_)
-        if self._has_any_kw(
-            t,
-            [
-                "academic english",
-                "celta",
-                "tesol",
-                "tiếng anh học thuật",
-                "giáo viên tiếng anh",
-                "english teacher",
-                "esl teacher",
-                "ielts instructor",
-                "ielts teacher",
-            ],
-        ):
-            return "EDU_ACADEMIC_ESL"
-        if self._has_any_kw(
-            t,
-            ["mầm non", "montessori", "tiểu học", "k12", "giáo viên tiểu học"],
-        ):
-            return "EDU_EARLY_CHILDHOOD_K12"
-        if self._has_any_kw(
-            t,
-            [
-                "đào tạo nội bộ",
-                "corporate trainer",
-                "instructional design",
-                "l&d",
-            ],
-        ):
-            return "EDU_CORPORATE_TRAINING"
-
-        # 6. HEALTHCARE & MEDICINE (MED_)
-        if self._has_any_kw(
-            t,
-            [
-                "bác sĩ",
-                "chẩn đoán lâm sàng",
-                "khám chữa bệnh",
-                "doctor",
-                "medical practitioner",
-                "physician",
-            ],
-        ):
-            return "MED_CLINICAL_DOCTOR"
-        if self._has_any_kw(
-            t, ["dược sĩ", "dược lâm sàng", "pharmacist", "clinical pharmacist"]
-        ):
-            return "MED_PHARMACEUTICAL"
-        if self._has_any_kw(
-            t, ["điều dưỡng", "y tá", "chăm sóc bệnh nhân", "nursing", "registered nurse"]
-        ):
-            return "MED_NURSING_CARE"
-
-        # 9. LEGAL & COMPLIANCE (LAW_)
-        if self._has_any_kw(
-            t,
-            [
-                "luật sư",
-                "hợp đồng thương mại",
-                "pháp chế doanh nghiệp",
-                "corporate legal",
-                "m&a legal",
-                "legal counsel",
-            ],
-        ):
-            return "LAW_CORPORATE_LEGAL"
-        if self._has_any_kw(
-            t,
-            [
-                "sở hữu trí tuệ",
-                "patent",
-                "bản quyền",
-                "trademark",
-                "ip attorney",
-            ],
-        ):
-            return "LAW_INTELLECTUAL_PROPERTY"
-        if self._has_any_kw(
-            t,
-            [
-                "pháp chế tuân thủ",
-                "regulatory compliance",
-                "legal compliance",
-                "pháp lý rủi ro",
-            ],
-        ):
-            return "LAW_REGULATORY_COMPLIANCE"
-
-        # 12. REAL ESTATE & CONSTRUCTION (REAL_)
-        if self._has_any_kw(
-            t,
-            [
-                "kỹ sư xây dựng",
-                "chỉ huy trưởng",
-                "thi công công trình",
-                "civil engineer",
-                "autocad xây dựng",
-                "structural engineer",
-            ],
-        ):
-            return "REAL_CIVIL_CONSTRUCTION"
-
-        # 13. AGRICULTURE & AGRITECH (AGRI_)
-        if self._has_any_kw(
-            t,
-            [
-                "trồng trọt",
-                "nông nghiệp công nghệ cao",
-                "nhà màng",
-                "thổ nhưỡng",
-                "cây trồng",
-                "agritech",
-                "agronomist",
-            ],
-        ):
-            return "AGRI_CROP_FARMING"
-        if self._has_any_kw(
-            t,
-            [
-                "chăn nuôi",
-                "thú y",
-                "thức ăn chăn nuôi",
-                "gia súc",
-                "gia cầm",
-                "veterinary",
-                "veterinarian",
-            ],
-        ):
-            return "AGRI_LIVESTOCK_VET"
-
-        # 14. CUSTOMER SERVICE & SUPPORT (CS_)
-        if self._has_any_kw(
-            t,
-            [
-                "cskh",
-                "chăm sóc khách hàng",
-                "call center",
-                "tổng đài",
-                "customer support",
-                "customer service",
-            ],
-        ):
-            return "CS_CUSTOMER_CARE"
-        if self._has_any_kw(
-            t, ["it support", "helpdesk", "hỗ trợ kỹ thuật", "cài đặt phần cứng"]
-        ):
-            return "CS_TECH_HELPDESK"
-
-        return "GENERAL_PROFESSIONAL"
+        return skill_kg.classify_domain(text)
 
     def _calc_domain_compatibility(self, job_dom: str, cand_dom: str) -> float:
-        """
-        Tính toán Hệ số Tương thích Mô hình Doanh nghiệp (Domain Compatibility Gating)
-        trên Ma trận Taxonomy 15 Ngành Lớn.
-        """
-        if job_dom == cand_dom:
-            return 1.0
-        if "GENERAL" in job_dom or "GENERAL" in cand_dom:
-            return 0.85
-
-        job_family = job_dom.split("_")[0]
-        cand_family = cand_dom.split("_")[0]
-
-        # Khác khối ngành hoàn toàn
-        if job_family != cand_family:
-            # Ngoại lệ chuyển giao kỹ thuật công nghệ & thiết kế sản phẩm
-            if ("MFG_AUTOMATION" in job_dom and "IT_EMBEDDED" in cand_dom) or (
-                "IT_EMBEDDED" in job_dom and "MFG_AUTOMATION" in cand_dom
-            ):
-                return 0.65
-            if ("MFG_" in job_dom and "REAL_CIVIL" in cand_dom) or (
-                "REAL_CIVIL" in job_dom and "MFG_" in cand_dom
-            ):
-                return 0.50
-            if ("DESIGN_UI_UX" in job_dom and ("IT_FRONTEND" in cand_dom or "IT_FULLSTACK" in cand_dom)) or (
-                ("IT_FRONTEND" in job_dom or "IT_FULLSTACK" in job_dom) and "DESIGN_UI_UX" in cand_dom
-            ):
-                return 0.55
-            if ("IT_BACKEND" in job_dom and "DESIGN_UI_UX" in cand_dom) or (
-                "DESIGN_UI_UX" in job_dom and "IT_BACKEND" in cand_dom
-            ):
-                return 0.40
-            # Ngoại lệ chuyển giao Bán hàng / Marketing / Tài chính / Nhân sự / Logistics / Khách sạn
-            if ("SALES_FMCG" in job_dom and "MED_PHARMACEUTICAL" in cand_dom) or (
-                "MED_PHARMACEUTICAL" in job_dom and "SALES_FMCG" in cand_dom
-            ):
-                return 0.75
-            if ("SALES_" in job_dom and "MKT_" in cand_dom) or (
-                "MKT_" in job_dom and "SALES_" in cand_dom
-            ):
-                return 0.65
-            if ("SALES_" in job_dom and "HOSP_" in cand_dom) or (
-                "HOSP_" in job_dom and "SALES_" in cand_dom
-            ):
-                return 0.60
-            if ("HOSP_" in job_dom and "CS_" in cand_dom) or (
-                "CS_" in job_dom and "HOSP_" in cand_dom
-            ):
-                return 0.60
-            if ("HR_" in job_dom and ("EDU_CORPORATE" in cand_dom or "LAW_CORPORATE" in cand_dom)) or (
-                ("EDU_CORPORATE" in job_dom or "LAW_CORPORATE" in job_dom) and "HR_" in cand_dom
-            ):
-                return 0.55
-            if ("LOG_" in job_dom and ("MFG_" in cand_dom or "SALES_" in cand_dom)) or (
-                ("MFG_" in job_dom or "SALES_" in job_dom) and "LOG_" in cand_dom
-            ):
-                return 0.55
-            if ("SALES_" in job_dom and "REAL_" in cand_dom) or (
-                "REAL_" in job_dom and "SALES_" in cand_dom
-            ):
-                return 0.35
-            return 0.15
-
-        # CÙNG KHỐI NGÀNH (Intra-Family Distance)
-
-        # 1. IT & Engineering
-        if "IT_" in job_dom and "IT_" in cand_dom:
-            if "FULLSTACK" in job_dom or "FULLSTACK" in cand_dom:
-                if "EMBEDDED" in job_dom or "EMBEDDED" in cand_dom:
-                    return 0.48
-                return 0.95
-            if ("MOBILE" in job_dom and "FRONTEND" in cand_dom) or (
-                "FRONTEND" in job_dom and "MOBILE" in cand_dom
-            ):
-                return 0.95
-            if ("MOBILE" in job_dom and "BACKEND" in cand_dom) or (
-                "BACKEND" in job_dom and "MOBILE" in cand_dom
-            ):
-                return 0.85
-            if ("FRONTEND" in job_dom and "BACKEND" in cand_dom) or (
-                "BACKEND" in job_dom and "FRONTEND" in cand_dom
-            ):
-                return 0.85
-            if ("DEVOPS" in job_dom and "BACKEND" in cand_dom) or (
-                "BACKEND" in job_dom and "DEVOPS" in cand_dom
-            ):
-                return 0.85
-            if ("AI" in job_dom and "BACKEND" in cand_dom) or (
-                "BACKEND" in job_dom and "AI" in cand_dom
-            ):
-                return 0.80
-            if "EMBEDDED" in job_dom or "EMBEDDED" in cand_dom:
-                return 0.48
-            return 0.90
-
-        # 2. Marketing
-        if "MKT_" in job_dom and "MKT_" in cand_dom:
-            if ("AGENCY" in job_dom and "ECOMMERCE" in cand_dom) or (
-                "ECOMMERCE" in job_dom and "AGENCY" in cand_dom
-            ):
-                return 0.90
-            if ("B2B" in job_dom and "ECOMMERCE" in cand_dom) or (
-                "ECOMMERCE" in job_dom and "B2B" in cand_dom
-            ):
-                return 0.85
-            if "CONTENT" in job_dom or "CONTENT" in cand_dom:
-                return 0.55
-            if "GAMING" in job_dom or "GAMING" in cand_dom:
-                return 0.55
-            return 0.85
-
-        # 3. Finance & Accounting
-        if "FIN_" in job_dom and "FIN_" in cand_dom:
-            if ("TAX" in job_dom and "AUDIT" in cand_dom) or (
-                "AUDIT" in job_dom and "TAX" in cand_dom
-            ):
-                return 0.85
-            if ("TAX" in job_dom and "AP_AR" in cand_dom) or (
-                "AP_AR" in job_dom and "TAX" in cand_dom
-            ):
-                return 0.70
-            if ("TAX" in job_dom and "INVESTMENT" in cand_dom) or (
-                "INVESTMENT" in job_dom and "TAX" in cand_dom
-            ):
-                return 0.35
-            if ("TAX" in job_dom and "RETAIL" in cand_dom) or (
-                "RETAIL" in job_dom and "TAX" in cand_dom
-            ):
-                return 0.35
-            if ("RETAIL" in job_dom and "INVESTMENT" in cand_dom) or (
-                "INVESTMENT" in job_dom and "RETAIL" in cand_dom
-            ):
-                return 0.50
-            return 0.75
-
-        # 4. Healthcare
-        if ("CLINICAL" in job_dom and "PHARMACEUTICAL" in cand_dom) or (
-            "PHARMACEUTICAL" in job_dom and "CLINICAL" in cand_dom
-        ):
-            return 0.60
-        if ("CLINICAL" in job_dom and "NURSING" in cand_dom) or (
-            "NURSING" in job_dom and "CLINICAL" in cand_dom
-        ):
-            return 0.65
-
-        # 5. Logistics
-        if "LOG_" in job_dom and "LOG_" in cand_dom:
-            if ("WAREHOUSE" in job_dom and "CUSTOMS" in cand_dom) or (
-                "CUSTOMS" in job_dom and "WAREHOUSE" in cand_dom
-            ):
-                return 0.90
-            if ("FLEET" in job_dom and "WAREHOUSE" in cand_dom) or (
-                "WAREHOUSE" in job_dom and "FLEET" in cand_dom
-            ):
-                return 0.85
-            return 0.85
-
-        # 6. Human Resources
-        if "HR_" in job_dom and "HR_" in cand_dom:
-            return 0.88
-
-        # 7. Legal
-        if ("CORPORATE" in job_dom and "INTELLECTUAL" in cand_dom) or (
-            "INTELLECTUAL" in job_dom and "CORPORATE" in cand_dom
-        ):
-            return 0.70
-        if ("CORPORATE" in job_dom and "REGULATORY" in cand_dom) or (
-            "REGULATORY" in job_dom and "CORPORATE" in cand_dom
-        ):
-            return 0.80
-
-        # 8. Manufacturing
-        if "MFG_" in job_dom and "MFG_" in cand_dom:
-            return 0.90
-
-        # 9. Hospitality
-        if ("HOTEL" in job_dom and "FB" in cand_dom) or (
-            "FB" in job_dom and "HOTEL" in cand_dom
-        ):
-            return 0.75
-
-        # 10. Real Estate
-        if ("PROPERTY" in job_dom and "CIVIL" in cand_dom) or (
-            "CIVIL" in job_dom and "PROPERTY" in cand_dom
-        ):
-            return 0.45
-
-        # 11. Agriculture
-        if ("CROP" in job_dom and "LIVESTOCK" in cand_dom) or (
-            "LIVESTOCK" in job_dom and "CROP" in cand_dom
-        ):
-            return 0.55
-
-        # 12. Customer Service
-        if ("CUSTOMER" in job_dom and "TECH" in cand_dom) or (
-            "TECH" in job_dom and "CUSTOMER" in cand_dom
-        ):
-            return 0.65
-
-        # 13. Sales & Commercial Distribution
-        if "SALES_" in job_dom and "SALES_" in cand_dom:
-            if ("FMCG" in job_dom and "DISTRIBUTION" in cand_dom) or (
-                "DISTRIBUTION" in job_dom and "FMCG" in cand_dom
-            ):
-                return 0.95
-            if ("FMCG" in job_dom and "PHARMA" in cand_dom) or (
-                "PHARMA" in job_dom and "FMCG" in cand_dom
-            ):
-                return 0.75
-            if ("DISTRIBUTION" in job_dom and "PHARMA" in cand_dom) or (
-                "PHARMA" in job_dom and "DISTRIBUTION" in cand_dom
-            ):
-                return 0.80
-            if ("B2B" in job_dom and "FMCG" in cand_dom) or (
-                "FMCG" in job_dom and "B2B" in cand_dom
-            ):
-                return 0.70
-            return 0.85
-
-        # Mặc định các phân ngành cùng họ
-        return 0.65
+        return skill_kg.compute_domain_compatibility(job_dom, cand_dom)
 
     def _collect_semantic_texts(
         self, cand_profile: CandidateProfilePayload, job: JobPayload
@@ -1309,53 +290,28 @@ class GenericMatchingEngine:
             f"{job.title}. {job.description or ''}. {job.requirements or ''}"
         )
         add(job.title, job_full_text)
-        job_subdom = self._detect_subdomain(job_full_text)
-        job_context = f"[CONTEXT] Domain: {job_subdom} | Environment: {job.work_mode or 'Professional'}"
 
         for skill in job.required_skills:
             add(skill.skill_name.strip())
-            add(f"{job_context} [CONTENT] {skill.skill_name}")
 
         for skill in cand_profile.skills:
-            cand_s_domain = self._detect_subdomain(skill.skill_name)
-            cand_context_pro = f"[CONTEXT] Type: professional_employment | Domain: {cand_s_domain} | Seniority: experienced"
             add(skill.skill_name.strip())
-            add(
-                f"{cand_context_pro} [CONTENT] {normalize_skill_name(skill.skill_name)}"
-            )
+            norm_cand = normalize_skill_name(skill.skill_name).strip()
+            if norm_cand:
+                add(norm_cand)
 
         for exp in cand_profile.work_experiences:
             exp_text = (
                 f"{exp.position_title} {exp.description or ''} {exp.achievements or ''}"
             )
-            exp_domain = self._detect_subdomain(exp_text)
-            seniority = (
-                "senior"
-                if any(
-                    k in (exp.position_title or "").lower()
-                    for k in ["senior", "trưởng", "manager", "lead", "head"]
-                )
-                else "experienced"
-            )
-            add(
-                exp.position_title,
-                f"{exp.position_title}. {exp.description or ''}. {exp.achievements or ''}",
-                f"[CONTEXT] Type: professional_employment | Domain: {exp_domain} | Seniority: {seniority} [CONTENT] {exp_text}",
-            )
+            add(exp.position_title, exp_text)
 
         for education in cand_profile.educations:
-            edu_domain = self._detect_subdomain(education.major or "")
-            add(
-                education.major,
-                f"[CONTEXT] Type: academic | Domain: {edu_domain} | Seniority: intern [CONTENT] {education.major}",
-            )
+            add(education.major)
 
         for project in cand_profile.projects:
             proj_text = f"{project.project_name} {project.description or ''} {' '.join(project.technologies)}"
-            proj_domain = self._detect_subdomain(proj_text)
-            add(
-                f"[CONTEXT] Type: project | Domain: {proj_domain} | Seniority: experienced [CONTENT] {proj_text}"
-            )
+            add(proj_text)
 
         for certificate in job.required_certificates:
             add(certificate.certificate_name)
@@ -1387,7 +343,10 @@ class GenericMatchingEngine:
         domain_compat: float = 1.0,
         job_subdom: str | None = None,
         cand_subdom: str | None = None,
+        eval_dt: Optional[datetime] = None,
     ) -> Dict[str, Any]:
+        eval_dt = self._parse_eval_date(eval_dt or getattr(job, "evaluation_date", None))
+        has_dated_history = bool(cand_profile.work_experiences or cand_profile.projects)
         job_req_skills = job.required_skills
         if not job_req_skills:
             return {
@@ -1507,7 +466,14 @@ class GenericMatchingEngine:
                 )
                 continue
 
-            cand_skill_years = self._calculate_skill_years(req.skill_name, cand_profile)
+            cand_skill_years = self._calculate_skill_years(req.skill_name, cand_profile, eval_dt=eval_dt)
+            w_rec, _ = temporal_engine.calculate_skill_recency(
+                req.skill_name,
+                cand_profile.work_experiences or [],
+                cand_profile.projects or [],
+                eval_date=eval_dt,
+            )
+            recency_mult = (0.85 + 0.15 * w_rec) if has_dated_history else 1.0
 
             # 1. Khớp chính xác danh sách kỹ năng
             if idx in exact_matched_reqs:
@@ -1517,7 +483,7 @@ class GenericMatchingEngine:
                     self._get_level_val(cand_s.proficiency_level)
                     / float(self._get_level_val(req.minimum_level)),
                 )
-                score = 1.0 * level_mult
+                score = 1.0 * level_mult * recency_mult
 
                 # Check skill experience years requirement
                 years_gap_info = None
@@ -1549,6 +515,7 @@ class GenericMatchingEngine:
                         "source": "skills_list",
                         "actual_years": cand_skill_years,
                         "req_years": req_min_years,
+                        "recency_factor": w_rec,
                         "years_gap": years_gap_info,
                     }
                 )
@@ -1568,6 +535,8 @@ class GenericMatchingEngine:
             ai_matched = False
             best_sem_score = 0.0
             best_cs_match = None
+            req_is_discrete = self._is_discrete_entity(req.skill_name)
+            sem_threshold_here = max(mandatory_threshold, 0.85 if req_is_discrete else mandatory_threshold)
             for cs in valid_cand_skills:
                 if self._skill_match_key(cs) in used_cand_skills:
                     continue
@@ -1578,22 +547,32 @@ class GenericMatchingEngine:
                 gated_sem = raw_sem * (0.35 + 0.65 * domain_compat)
                 if raw_sem >= 0.80 and domain_compat >= 0.5:
                     gated_sem = max(gated_sem, raw_sem * 0.95)
-                if gated_sem >= mandatory_threshold and gated_sem > best_sem_score:
+                if gated_sem >= sem_threshold_here and gated_sem > best_sem_score:
                     best_sem_score = gated_sem
                     best_cs_match = cs
 
-            if best_sem_score >= mandatory_threshold and best_cs_match:
+            if best_sem_score >= sem_threshold_here and best_cs_match:
                 used_cand_skills.add(self._skill_match_key(best_cs_match))
+                w_rec_match, _ = temporal_engine.calculate_skill_recency(
+                    best_cs_match.skill_name,
+                    cand_profile.work_experiences or [],
+                    cand_profile.projects or [],
+                    eval_date=eval_dt,
+                )
+                recency_mult_match = (0.85 + 0.15 * max(w_rec, w_rec_match)) if has_dated_history else 1.0
                 level_multiplier = min(
                     1.0,
                     self._get_level_val(best_cs_match.proficiency_level)
                     / float(self._get_level_val(req.minimum_level)),
                 )
-                final_skill_score = best_sem_score * level_multiplier
+                final_skill_score = best_sem_score * level_multiplier * recency_mult_match
 
                 # Check skill experience years requirement
                 years_gap_info = None
-                effective_years = max(cand_skill_years, self._calculate_skill_years(best_cs_match.skill_name, cand_profile))
+                effective_years = max(
+                    cand_skill_years,
+                    self._calculate_skill_years(best_cs_match.skill_name, cand_profile, eval_dt=eval_dt),
+                )
                 if req_min_years > 0:
                     if effective_years < req_min_years:
                         ratio = effective_years / req_min_years
@@ -1646,7 +625,7 @@ class GenericMatchingEngine:
                     target_min_level=req.minimum_level,
                     candidate_skills=available_transfer_skills,
                     get_level_val_fn=self._get_level_val,
-                    calc_skill_years_fn=self._calculate_skill_years,
+                    calc_skill_years_fn=lambda s_name, cp: self._calculate_skill_years(s_name, cp, eval_dt=eval_dt),
                     cand_profile=cand_profile,
                     domain_context=job_subdom,
                 )
@@ -1657,13 +636,20 @@ class GenericMatchingEngine:
                     )
                     if matching_cs is not None:
                         used_cand_skills.add(self._skill_match_key(matching_cs))
+                    w_rec_trans, _ = temporal_engine.calculate_skill_recency(
+                        best_trans.source_skill,
+                        cand_profile.work_experiences or [],
+                        cand_profile.projects or [],
+                        eval_date=eval_dt,
+                    )
+                    recency_mult_trans = (0.85 + 0.15 * w_rec_trans) if has_dated_history else 1.0
                     cs_level = matching_cs.proficiency_level if matching_cs else "BEGINNER"
                     level_multiplier = min(
                         1.0,
                         self._get_level_val(cs_level)
                         / float(self._get_level_val(req.minimum_level)),
                     )
-                    final_skill_score = best_trans.credit * level_multiplier
+                    final_skill_score = best_trans.credit * level_multiplier * recency_mult_trans
 
                     # Experience inheritance & years gap evaluation
                     years_gap_info = None
@@ -1710,6 +696,7 @@ class GenericMatchingEngine:
                             "actual_years": best_trans.transferred_years,
                             "source_years": best_trans.source_years,
                             "req_years": req_min_years,
+                            "recency_factor": w_rec_trans,
                             "years_gap": years_gap_info,
                             "transfer_direction": best_trans.direction.value,
                             "transfer_credit": best_trans.credit,
@@ -1818,14 +805,15 @@ class GenericMatchingEngine:
                 else:
                     optional_scores.append(ctx_score * 0.85)
             else:
-                domain_credit = self._calc_domain_transferability(
-                    req.skill_name,
-                    cand_norm_names,
-                    is_man,
-                    job,
-                    domain_compat,
-                    job_subdom,
+                avail_kg_skills = [
+                    cs.skill_name
+                    for cs in valid_cand_skills
+                    if self._skill_match_key(cs) not in used_cand_skills
+                ]
+                kg_credit, kg_src, kg_expl = skill_kg.get_transferability(
+                    req.skill_name, avail_kg_skills, domain_compat=domain_compat
                 )
+                domain_credit = round(kg_credit * 0.70, 2) if kg_credit > 0.0 else 0.0
                 if is_man:
                     mandatory_scores.append(domain_credit)
                     missing_mandatory.append(req.skill_name)
@@ -1838,6 +826,7 @@ class GenericMatchingEngine:
                         "isMandatory": is_man,
                         "transfer_credit": domain_credit,
                         "req_years": req_min_years,
+                        **({"transfer_source": kg_src, "transfer_explanation": kg_expl} if kg_src else {}),
                     }
                 )
 
@@ -1889,9 +878,13 @@ class GenericMatchingEngine:
         return is_trans, credit
 
     def _calculate_skill_years(
-        self, skill_name: str, cand_profile: CandidateProfilePayload
+        self,
+        skill_name: str,
+        cand_profile: CandidateProfilePayload,
+        eval_dt: Optional[datetime] = None,
     ) -> float:
         """Calculates cumulative years candidate has explicitly worked with this specific technology or skill."""
+        now_dt = self._parse_eval_date(eval_dt)
         s_clean = skill_name.lower().strip()
         total_months = 0.0
 
@@ -1971,15 +964,15 @@ class GenericMatchingEngine:
                 end_d = getattr(exp, "end_date", None)
                 if start_d:
                     try:
-                        dt_start = datetime.fromisoformat(
+                        dt_start = self._to_utc(datetime.fromisoformat(
                             str(start_d).replace("Z", "+00:00")
-                        )
+                        ))
                         if getattr(exp, "is_current", False) or not end_d:
-                            dt_end = datetime.now(timezone.utc)
+                            dt_end = now_dt
                         else:
-                            dt_end = datetime.fromisoformat(
+                            dt_end = self._to_utc(datetime.fromisoformat(
                                 str(end_d).replace("Z", "+00:00")
-                            )
+                            ))
                         if dt_start <= dt_end:
                             intervals.append((dt_start, dt_end))
                     except Exception:
@@ -2001,12 +994,12 @@ class GenericMatchingEngine:
                     proj, "end_date", None
                 ):
                     try:
-                        dt_start = datetime.fromisoformat(
+                        dt_start = self._to_utc(datetime.fromisoformat(
                             str(proj.start_date).replace("Z", "+00:00")
-                        )
-                        dt_end = datetime.fromisoformat(
+                        ))
+                        dt_end = self._to_utc(datetime.fromisoformat(
                             str(proj.end_date).replace("Z", "+00:00")
-                        )
+                        ))
                         if dt_start <= dt_end:
                             intervals.append((dt_start, dt_end))
                     except Exception:
@@ -2016,18 +1009,7 @@ class GenericMatchingEngine:
                         total_months += 3.0
 
         if intervals:
-            intervals.sort(key=lambda x: x[0])
-            merged = []
-            for s, e in intervals:
-                if not merged:
-                    merged.append((s, e))
-                else:
-                    ls, le = merged[-1]
-                    if s <= le:
-                        merged[-1] = (ls, max(le, e))
-                    else:
-                        merged.append((s, e))
-            total_days = sum((e - s).days for s, e in merged)
+            total_days = self._merge_interval_days(intervals)
             total_months += max(1.0, total_days / 30.44)
 
         # If total_months is 0 but candidate explicitly listed skill in profile.skills:
@@ -2035,25 +1017,24 @@ class GenericMatchingEngine:
             for cs in getattr(cand_profile, "skills", []) or []:
                 cs_name = cs.skill_name.lower().strip()
                 if any(
-                    alias == cs_name or alias in cs_name or cs_name in alias
+                    alias == cs_name or skill_kg._token_boundary_contains(alias, cs_name) or skill_kg._token_boundary_contains(cs_name, alias)
                     for alias in target_aliases
                 ):
                     work_exps = getattr(cand_profile, "work_experiences", None) or []
                     if work_exps:
-                        # Candidate explicitly possesses skill and has verified career history
-                        # Calculate cumulative tenure across relevant positions
-                        tot_exp_days = 0
+                        exp_intervals: List[Tuple[datetime, datetime]] = []
                         for exp in work_exps:
                             start_d = getattr(exp, "start_date", None)
                             end_d = getattr(exp, "end_date", None)
                             if start_d:
                                 try:
-                                    dt_s = datetime.fromisoformat(str(start_d).replace("Z", "+00:00"))
-                                    dt_e = datetime.now(timezone.utc) if (getattr(exp, "is_current", False) or not end_d) else datetime.fromisoformat(str(end_d).replace("Z", "+00:00"))
+                                    dt_s = self._to_utc(datetime.fromisoformat(str(start_d).replace("Z", "+00:00")))
+                                    dt_e = now_dt if (getattr(exp, "is_current", False) or not end_d) else self._to_utc(datetime.fromisoformat(str(end_d).replace("Z", "+00:00")))
                                     if dt_s <= dt_e:
-                                        tot_exp_days += (dt_e - dt_s).days
+                                        exp_intervals.append((dt_s, dt_e))
                                 except Exception:
                                     pass
+                        tot_exp_days = self._merge_interval_days(exp_intervals)
                         if tot_exp_days > 0:
                             total_months = max(18.0, (tot_exp_days / 30.44) * 0.75)
                         else:
@@ -2082,75 +1063,8 @@ class GenericMatchingEngine:
             return canonical_name.strip().casefold()
         return normalize_skill_name(skill.skill_name).strip().casefold()
 
-    def _calc_domain_transferability(
-        self,
-        target_skill: str,
-        cand_skills: set,
-        is_man: bool,
-        job: JobPayload = None,
-        domain_compat: float = 1.0,
-        job_subdom: str = "GENERAL",
-    ) -> float:
-        if not is_man or not cand_skills:
-            return 0.0
-        job_context = f"[CONTEXT] Domain: {job_subdom} | Environment: {job.work_mode if job else 'Professional'}"
-        target_skill_v2 = f"{job_context} [CONTENT] {target_skill}"
-
-        sim_scores = []
-        for cs in cand_skills:
-            cs_domain = self._detect_subdomain(cs)
-            cand_context_pro = f"[CONTEXT] Type: professional_employment | Domain: {cs_domain} | Seniority: experienced"
-            sim_scores.append(
-                semantic_matcher.compute_similarity(
-                    target_skill_v2, f"{cand_context_pro} [CONTENT] {cs}"
-                )
-                * (0.2 + 0.8 * domain_compat)
-            )
-
-        best_sim = max(sim_scores + [0.0])
-        is_entry_level = self._is_entry_level(job)
-        threshold = 0.70 if is_entry_level else 0.78
-        if is_man and best_sim < threshold:
-            return 0.0
-        return best_sim
-
     def _is_discrete_entity(self, skill_name: str) -> bool:
-        """
-        Determines whether a skill is a Discrete Tool, Specific Software, Programming Language,
-        Runtime Framework, Specific Database, ERP/PMS/CRM System, or Regulatory Standard.
-        For these discrete entities, candidate must explicitly mention the tool/standard in their
-        experience/project text. Vague semantic text inference from a project without mentioning
-        the entity is strictly prohibited across all industries.
-        """
-        s = (skill_name or "").lower().strip()
-        if not s:
-            return False
-
-        # 1. Any entity matching tokens in transferable skill clusters
-        for _, cluster_tokens in transferable_skills_engine._clusters:
-            if any(transferable_skills_engine._token_boundary_matches(tok, s) for tok in cluster_tokens):
-                return True
-
-        # 2. Known discrete technical and industry entities
-        discrete_keywords = {
-            "python", "java", "c++", "c#", "golang", "go", "php", "ruby", "rust",
-            "swift", "kotlin", "typescript", "javascript", "react", "vue", "angular",
-            "django", "fastapi", "flask", "spring", "spring boot", "laravel", ".net",
-            "dotnet", "asp.net", "docker", "kubernetes", "k8s", "aws", "gcp", "azure",
-            "postgresql", "mysql", "mongodb", "redis", "elasticsearch", "sql server",
-            "misa", "fast", "bravo", "sap", "sap fico", "oracle erp", "dynamics 365",
-            "opera", "opera pms", "smile", "smile pms", "ezcloud", "fidelio",
-            "figma", "sketch", "photoshop", "illustrator", "autocad", "solidworks",
-            "incoterms", "vnaccs", "vcis", "wms", "tms", "salesforce", "hubspot",
-            "tailwind", "tailwind css", "bootstrap", "graphql", "kafka", "rabbitmq",
-        }
-        if s in discrete_keywords:
-            return True
-
-        if re.search(r"\b(?:java|python|c\+\+|c#|react|angular|vue|spring|dotnet|\.net)\s*\d*", s):
-            return True
-
-        return False
+        return skill_kg.is_discrete_entity(skill_name)
 
     def _search_in_context(
         self,
@@ -2262,25 +1176,25 @@ class GenericMatchingEngine:
 
         return best_score, best_text, best_source
 
-    def _calc_single_tenure(self, exp) -> float:
+    def _calc_single_tenure(self, exp, eval_dt: Optional[datetime] = None) -> float:
         if not exp:
             return 0.0
-        now = datetime.now()
+        now = self._parse_eval_date(eval_dt)
         try:
             start = (
-                datetime.strptime(str(exp.start_date).split("T")[0], "%Y-%m-%d")
+                self._to_utc(datetime.strptime(str(exp.start_date).split("T")[0], "%Y-%m-%d"))
                 if exp.start_date
                 else now
             )
-        except:
+        except Exception:
             start = now
         try:
             end = (
-                datetime.strptime(str(exp.end_date).split("T")[0], "%Y-%m-%d")
+                self._to_utc(datetime.strptime(str(exp.end_date).split("T")[0], "%Y-%m-%d"))
                 if exp.end_date and not exp.is_current
                 else now
             )
-        except:
+        except Exception:
             end = now
         if start > end:
             start, end = end, start
@@ -2292,7 +1206,10 @@ class GenericMatchingEngine:
         job: JobPayload,
         domain_compat: float,
         job_subdomain: Optional[str] = None,
+        late_interaction_score: Optional[float] = None,
+        eval_dt: Optional[datetime] = None,
     ) -> Dict[str, Any]:
+        eval_dt = self._parse_eval_date(eval_dt or getattr(job, "evaluation_date", None))
         experiences = cand_profile.work_experiences or []
         req_years = float(job.required_experience_years or 0.0)
         req_level = (job.experience_level or "").upper()
@@ -2308,7 +1225,7 @@ class GenericMatchingEngine:
                 job.evaluation_date,
             )
 
-        total_years = self._calculate_total_years(experiences)
+        total_years = self._calculate_total_years(experiences, eval_dt=eval_dt)
 
         # Detect all-intern or all-freelance profiles
         all_intern = bool(experiences) and all(
@@ -2346,6 +1263,12 @@ class GenericMatchingEngine:
         candidate_titles = []
         best_rel = 0.0
 
+        seniority_pattern = re.compile(
+            r"(?:^|\s)(?:intern|internship|thực tập sinh|thực tập|fresher|junior|jr\.?|middle|mid|senior|sr\.?|lead|principal|staff|nhân viên|chuyên viên|trưởng nhóm|quản lý)(?=\s|$)",
+            re.IGNORECASE,
+        )
+        j_core = re.sub(r"\s+", " ", seniority_pattern.sub(" ", j_title_lower)).strip()
+
         for exp in experiences:
             p_title = (exp.position_title or "").strip()
             if not p_title:
@@ -2353,24 +1276,36 @@ class GenericMatchingEngine:
             candidate_titles.append(p_title)
             p_title_lower = p_title.lower()
 
-            # Base title relevance
+            # Base title relevance (compare stripped core role to prevent shared seniority tokens inflating unrelated roles)
             if p_title_lower in j_title_lower or j_title_lower in p_title_lower:
                 rel = 1.0
             else:
-                rel = semantic_matcher.compute_similarity(job.title, p_title)
+                full_rel = semantic_matcher.compute_similarity(job.title, p_title)
+                p_core = re.sub(r"\s+", " ", seniority_pattern.sub(" ", p_title_lower)).strip()
+                if j_core and p_core and (j_core != j_title_lower or p_core != p_title_lower):
+                    core_rel = (
+                        1.0
+                        if (p_core in j_core or j_core in p_core)
+                        else semantic_matcher.compute_similarity(j_core, p_core)
+                    )
+                    rel = 0.65 * core_rel + 0.35 * full_rel
+                else:
+                    rel = full_rel
 
             # Intern penalty if applying to non-intern job
             if ("intern" in p_title_lower or "thực tập" in p_title_lower) and not is_job_intern:
                 rel *= 0.35
 
-            # Weight tenure by domain compatibility & title relevance
-            tenure = self._calc_single_tenure(exp)
+            # Weight tenure & effective role relevance by domain compatibility
+            tenure = self._calc_single_tenure(exp, eval_dt=eval_dt)
             if domain_compat < 0.40:
-                # Cross-domain completely unrelated work (e.g. Gaming Marketer applying to Software Engineer)
+                # Cross-domain completely unrelated work
+                rel *= 0.40 + 0.60 * domain_compat
                 factor = min(0.15, rel * 0.20)
             elif domain_compat < 0.65:
-                # Adjacent domain
-                factor = min(1.0, max(0.55, rel * 0.80))
+                # Adjacent / partially overlapping track within broad industry
+                rel *= 0.50 + 0.50 * domain_compat
+                factor = min(1.0, rel * 0.85)
             else:
                 # Compatible domain
                 factor = min(1.0, rel)
@@ -2398,7 +1333,10 @@ class GenericMatchingEngine:
         else:
             EPSILON_YEARS = 0.05
             if req_years == 0.0:
-                duration_score = 1.0
+                if experiences:
+                    duration_score = min(1.0, max(0.15, best_rel * (0.40 + 0.60 * domain_compat)))
+                else:
+                    duration_score = 0.0
             elif relevant_years >= (req_years - EPSILON_YEARS):
                 duration_score = 1.0
             else:
@@ -2409,7 +1347,14 @@ class GenericMatchingEngine:
                 if rel_ratio < 0.20:
                     duration_score = max(0.18, duration_score * 0.65)
 
-        relevance_score = 0.60 * best_rel + 0.40 * (0.30 + 0.70 * domain_compat)
+        if late_interaction_score is not None:
+            relevance_score = (
+                0.45 * best_rel
+                + 0.30 * late_interaction_score
+                + 0.25 * (0.30 + 0.70 * domain_compat)
+            )
+        else:
+            relevance_score = 0.60 * best_rel + 0.40 * (0.30 + 0.70 * domain_compat)
         exp_score = (
             0.55 * duration_score + 0.45 * relevance_score
             if experiences
@@ -2484,45 +1429,39 @@ class GenericMatchingEngine:
             "best_title": candidate_titles[0] if candidate_titles else None,
             "project_metrics": project_metrics,
             "level_assessment": level_assessment,
+            "late_interaction_score": (
+                round(late_interaction_score, 4)
+                if late_interaction_score is not None
+                else None
+            ),
         }
 
-    def _calculate_total_years(self, experiences) -> float:
+    def _calculate_total_years(self, experiences, eval_dt: Optional[datetime] = None) -> float:
         if not experiences:
             return 0.0
-        now = datetime.now()
-        intervals = []
+        now = self._parse_eval_date(eval_dt)
+        intervals: List[Tuple[datetime, datetime]] = []
         for exp in experiences:
             try:
                 start = (
-                    datetime.strptime(str(exp.start_date).split("T")[0], "%Y-%m-%d")
+                    self._to_utc(datetime.strptime(str(exp.start_date).split("T")[0], "%Y-%m-%d"))
                     if exp.start_date
                     else now
                 )
-            except:
+            except Exception:
                 start = now
             try:
                 end = (
-                    datetime.strptime(str(exp.end_date).split("T")[0], "%Y-%m-%d")
+                    self._to_utc(datetime.strptime(str(exp.end_date).split("T")[0], "%Y-%m-%d"))
                     if exp.end_date and not exp.is_current
                     else now
                 )
-            except:
+            except Exception:
                 end = now
             if start > end:
                 start, end = end, start
             intervals.append((start, end))
-        intervals.sort(key=lambda x: x[0])
-        merged = []
-        for s, e in intervals:
-            if not merged:
-                merged.append((s, e))
-            else:
-                ls, le = merged[-1]
-                if s <= le:
-                    merged[-1] = (ls, max(le, e))
-                else:
-                    merged.append((s, e))
-        return sum((e - s).days for s, e in merged) / 365.25
+        return self._merge_interval_days(intervals) / 365.25
 
     DEGREE_HIERARCHY: Dict[str, int] = {
         "doctorate": 5,
@@ -3082,13 +2021,27 @@ class GenericMatchingEngine:
         "ART_MUSIC": {"ART_MUSIC", "DESIGN_CREATIVE"},
     }
 
+    _BOUNDARY_KW_CACHE: Dict[str, re.Pattern] = {}
+
+    @classmethod
+    def _boundary_kw_in(cls, kw: str, text_low: str) -> bool:
+        if not kw or not text_low:
+            return False
+        kw_low = kw.lower()
+        if kw_low not in text_low:
+            return False
+        pat = cls._BOUNDARY_KW_CACHE.get(kw_low)
+        if pat is None:
+            pat = re.compile(rf"(?<![a-zA-Z0-9À-ỹ]){re.escape(kw_low)}(?![a-zA-Z0-9À-ỹ])")
+            cls._BOUNDARY_KW_CACHE[kw_low] = pat
+        return bool(pat.search(text_low))
+
     def _parse_degree_level(self, text: str) -> int:
         if not text:
             return 0
         t = text.lower()
         for kw, lvl in self.DEGREE_HIERARCHY.items():
-            pattern = rf"(?<![a-zA-Z0-9À-ỹ]){re.escape(kw)}(?![a-zA-Z0-9À-ỹ])"
-            if re.search(pattern, t):
+            if self._boundary_kw_in(kw, t):
                 return lvl
         return 0
 
@@ -3145,10 +2098,7 @@ class GenericMatchingEngine:
         # 2. Check title and education section
         for disc_key, disc_info in self.ACADEMIC_DISCIPLINES.items():
             if any(
-                re.search(
-                    rf"(?<![a-zA-Z0-9À-ỹ]){re.escape(kw)}(?![a-zA-Z0-9À-ỹ])",
-                    target_text,
-                )
+                self._boundary_kw_in(kw, target_text)
                 for kw in disc_info["keywords"]
             ):
                 if disc_key not in matched_disciplines:
@@ -3156,12 +2106,10 @@ class GenericMatchingEngine:
 
         # 3. Fallback to full requirements if still empty
         if not matched_disciplines:
+            reqs_low = reqs.lower()
             for disc_key, disc_info in self.ACADEMIC_DISCIPLINES.items():
                 if any(
-                    re.search(
-                        rf"(?<![a-zA-Z0-9À-ỹ]){re.escape(kw)}(?![a-zA-Z0-9À-ỹ])",
-                        reqs.lower(),
-                    )
+                    self._boundary_kw_in(kw, reqs_low)
                     for kw in disc_info["keywords"]
                 ):
                     if disc_key not in matched_disciplines:
@@ -3177,10 +2125,7 @@ class GenericMatchingEngine:
         found: Set[str] = set()
         for disc_key, disc_info in self.ACADEMIC_DISCIPLINES.items():
             if any(
-                re.search(
-                    rf"(?<![a-zA-Z0-9À-ỹ]){re.escape(kw)}(?![a-zA-Z0-9À-ỹ])",
-                    m_lower,
-                )
+                self._boundary_kw_in(kw, m_lower)
                 for kw in disc_info["keywords"]
             ):
                 found.add(disc_key)

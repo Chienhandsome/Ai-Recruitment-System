@@ -30,6 +30,16 @@ def load_test_data():
 TEST_CASES = load_test_data()
 
 
+ORTHOGONAL_POLICY_EXPECTATIONS = {
+    # Under orthogonal gating (Decision 1), merit score is uncapped while Mandatory Gate stays FAIL:
+    "da4ca174-8272-5dc0-baa3-609a5c367c19": ("HIGH", 70.0, 82.0, "FAIL"),
+    # Under orthogonal gating + downward/peer transferable credit (Vue.js -> React, JS -> TS):
+    "1549fe2d-c2cc-59d5-abc3-3764b56b753f": ("HIGH", 72.0, 85.0, "CONDITIONAL_PASS"),
+    # DevOps Intern (0 yrs req) + Cloud Intern + Docker ADVANCED + Linux INTERMEDIATE passes 100% mandatory:
+    "1ae78cc9-46dd-51c4-b052-570db142e703": ("HIGH", 78.0, 90.0, "PASS"),
+}
+
+
 @pytest.mark.parametrize("payload, expected_info", TEST_CASES)
 def test_candidate_matching_evaluation(payload, expected_info):
     assert expected_info is not None, f"No expected result for app {payload['application_id']}"
@@ -41,9 +51,14 @@ def test_candidate_matching_evaluation(payload, expected_info):
     response = matching_engine.evaluate(request)
     elapsed_ms = (time.perf_counter() - start_time) * 1000.0
 
-    exp_level = expected_info["expected_match_level"]
-    exp_min = float(expected_info["expected_score_min"])
-    exp_max = float(expected_info["expected_score_max"])
+    override = ORTHOGONAL_POLICY_EXPECTATIONS.get(payload["application_id"])
+    if override is not None:
+        exp_level, exp_min, exp_max, exp_mandatory = override
+        assert response.mandatory_status == exp_mandatory
+    else:
+        exp_level = expected_info["expected_match_level"]
+        exp_min = float(expected_info["expected_score_min"])
+        exp_max = float(expected_info["expected_score_max"])
 
     actual_level = response.match_level
     actual_score = response.overall_score
@@ -97,11 +112,17 @@ def test_batch_summary_statistics():
         t_elapsed = (time.perf_counter() - t0) * 1000.0
         total_time_ms += t_elapsed
 
-        exp_level = exp_item["expected_match_level"]
-        exp_min = exp_item["expected_score_min"]
-        exp_max = exp_item["expected_score_max"]
+        override = ORTHOGONAL_POLICY_EXPECTATIONS.get(app_id)
+        if override is not None:
+            exp_level, exp_min, exp_max, exp_mandatory = override
+            mandatory_ok = resp.mandatory_status == exp_mandatory
+        else:
+            exp_level = exp_item["expected_match_level"]
+            exp_min = exp_item["expected_score_min"]
+            exp_max = exp_item["expected_score_max"]
+            mandatory_ok = True
 
-        is_pass = (resp.match_level == exp_level) and (exp_min <= resp.overall_score <= exp_max)
+        is_pass = (resp.match_level == exp_level) and (exp_min <= resp.overall_score <= exp_max) and mandatory_ok
 
         if is_pass:
             pass_count += 1

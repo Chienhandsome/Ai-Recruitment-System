@@ -61,6 +61,15 @@ export class PrismaClientExceptionFilter implements ExceptionFilter {
             error: 'Bad Request',
           });
         }
+        case 'P2021':
+        case 'P2022': {
+          return response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+            statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+            message:
+              'Cấu trúc cơ sở dữ liệu chưa được đồng bộ với phiên bản máy chủ.',
+            error: 'Internal Server Error',
+          });
+        }
         case 'P2024': {
           return response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
             statusCode: HttpStatus.SERVICE_UNAVAILABLE,

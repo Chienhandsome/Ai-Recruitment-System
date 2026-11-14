@@ -104,7 +104,12 @@ class LLMAdjudicator:
 
     @property
     def is_available(self) -> bool:
-        return bool(self._api_key and self._client is not None and not self._quota_exhausted)
+        return bool(
+            settings.llm_enabled
+            and self._api_key
+            and self._client is not None
+            and not self._quota_exhausted
+        )
 
     def adjudicate(
         self,
@@ -146,7 +151,7 @@ class LLMAdjudicator:
                     system_instruction=ADJUDICATION_SYSTEM_PROMPT,
                     response_mime_type="application/json",
                     response_schema=LLMAdjudicationResult,
-                    temperature=0.1,
+                    temperature=0.0,
                 ),
             )
             if not response.text:
@@ -161,8 +166,8 @@ class LLMAdjudicator:
                 self._adjudicate_cache.popitem(last=False)
 
             logger.info(
-                "[LLMAdjudicator] Candidate: %s, Impact: %.1f, Confirmed: %s, Reason: %s",
-                getattr(cand_profile.profile, "desired_title", "Candidate"),
+                "[LLMAdjudicator] Job: %s, Impact: %.1f, Confirmed: %s, Reason: %s",
+                getattr(job, "title", "Job"),
                 result.project_impact_score,
                 result.borderline_skill_confirmed,
                 result.concise_reasoning,
@@ -286,7 +291,6 @@ Kỹ năng yêu cầu: {', '.join(req_skills) if req_skills else 'N/A'}
 Mô tả công việc: {(job.description or '')[:800]}
 
 HỒ SƠ ỨNG VIÊN (CANDIDATE PROFILE):
-Chức danh kỳ vọng: {getattr(cand_profile.profile, 'desired_title', '') or 'N/A'}
 Tóm tắt năng lực: {getattr(cand_profile.profile, 'professional_summary', '') or 'N/A'}
 Kỹ năng khai báo: {', '.join(skills_list) if skills_list else 'N/A'}
 Kinh nghiệm làm việc:

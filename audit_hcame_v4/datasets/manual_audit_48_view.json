@@ -1,0 +1,3804 @@
+[
+  {
+    "pair_id": "HF-1336__KAG-24103168",
+    "macro_industry": "Accounting & Auditing",
+    "cv_industry": "Accounting & Auditing",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Management Accountant",
+    "jd_req_skills": [
+      "Maintenance*",
+      "Payroll",
+      "Mentoring"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "Unspecified",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Financial Accountant",
+    "cv_skills": [
+      "Accounts Receivable",
+      "Financial Reporting",
+      "Financial Statements",
+      "GAAP",
+      "IFRS",
+      "SAP",
+      "Variance Analysis",
+      "Cost Control",
+      "Forecasting",
+      "Maintenance",
+      "Logistics",
+      "Financial reporting expert"
+    ],
+    "cv_exps": [
+      [
+        "Financial Accountant",
+        "2016-01",
+        "cur"
+      ],
+      [
+        "Business Analyst",
+        "2015-07",
+        "2016-12"
+      ],
+      [
+        "Financial Accountant",
+        "2014-09",
+        "2014-12"
+      ],
+      [
+        "Accountant Analyst",
+        "2014-06",
+        "2014-09"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Arts",
+        "Accounting and Controlling"
+      ],
+      [
+        "Certificate",
+        "Business Accounting"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [
+      "English(Fluent)",
+      "Spanish(Fluent)",
+      "French(Fluent)",
+      "German(Fluent)"
+    ],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 79.15,
+      "oracle_relevance_grade": 4,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 13.25,
+      "oracle_relevant_years": 13.25,
+      "pair_tfidf_similarity": 0.1953
+    }
+  },
+  {
+    "pair_id": "HF-16177__KAG-16237710",
+    "macro_industry": "Accounting & Auditing",
+    "cv_industry": "Accounting & Auditing",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Client Service/Accounting Associate",
+    "jd_req_skills": [
+      "QuickBooks*",
+      "Accounts Receivable",
+      "Payroll",
+      "Journal Entries"
+    ],
+    "jd_req_yrs": 0.5,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Accountant",
+    "cv_skills": [
+      "General Ledger",
+      "Accounts Receivable",
+      "Financial Reporting",
+      "Payroll",
+      "Business Development",
+      "Corporate Finance",
+      "Periodic financial reporting expert",
+      "Invoice coding familiarity",
+      "Strong communication skills",
+      "General ledger accounting skills",
+      "Complex problem solving",
+      "Account reconciliation expert"
+    ],
+    "cv_exps": [
+      [
+        "Accountant",
+        "2012-07",
+        "2015-10"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Select One",
+        null
+      ],
+      [
+        "Bachelor of Arts",
+        "Business Studies"
+      ],
+      [
+        "Association of Business Executive",
+        "Business"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EDUCATION",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 44.19,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 3.25,
+      "oracle_relevant_years": 3.25,
+      "pair_tfidf_similarity": 0.1083
+    }
+  },
+  {
+    "pair_id": "HF-5917__KAG-17392859",
+    "macro_industry": "Accounting & Auditing",
+    "cv_industry": "Finance & Banking",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Accounting Professional",
+    "jd_req_skills": [
+      "General Ledger*",
+      "Financial Reporting*",
+      "Accounts Payable",
+      "Accounts Receivable",
+      "Financial Statements"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Director of Finance",
+    "cv_skills": [
+      "Budgeting",
+      "Equities",
+      "Fixed Income",
+      "Financial Statements",
+      "Internal Controls",
+      "Journal Entries",
+      "Tax Preparation",
+      "General Ledger",
+      "CPA",
+      "SAP",
+      "Accurate",
+      "Bloomberg"
+    ],
+    "cv_exps": [
+      [
+        "Director of Finance",
+        "2016-05",
+        "cur"
+      ],
+      [
+        "Sr. Operations Analyst-Fund Accounting",
+        "2015-09",
+        "2016-04"
+      ],
+      [
+        "Financial Analyst-General Accounting",
+        "2013-10",
+        "2015-09"
+      ],
+      [
+        "Tax Analyst",
+        "2011-06",
+        "2011-08"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "MBA",
+        "Accounting"
+      ],
+      [
+        "Bachelor of Science",
+        "Accounting"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 63.6,
+      "oracle_relevance_grade": 3,
+      "oracle_domain_compat": 0.72,
+      "oracle_mandatory_skill_ratio": 0.5,
+      "oracle_total_years": 23.92,
+      "oracle_relevant_years": 18.26,
+      "pair_tfidf_similarity": 0.2755
+    }
+  },
+  {
+    "pair_id": "HF-972__KAG-26585242",
+    "macro_industry": "Accounting & Auditing",
+    "cv_industry": "Healthcare",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Internal Auditor",
+    "jd_req_skills": [
+      "Auditing*",
+      "Risk Management*",
+      "Internal Controls",
+      "Compliance"
+    ],
+    "jd_req_yrs": 5.0,
+    "jd_req_edu": "Master's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Senior Analyst Data Quality & Governance",
+    "cv_skills": [
+      "HIPAA",
+      "Pharmacy",
+      "Project Management",
+      "Customer Service",
+      "Microsoft Excel",
+      "Data Analysis",
+      "Compliance",
+      "SQL Server",
+      "Budgeting",
+      "Tableau",
+      "SQL",
+      "Microsoft Access"
+    ],
+    "cv_exps": [
+      [
+        "Senior Analyst Data Quality & Governance",
+        "2018-04",
+        ""
+      ],
+      [
+        "Healthcare Data Analyst",
+        "2012-04",
+        ""
+      ],
+      [
+        "Business Analyst",
+        "2008-03",
+        ""
+      ],
+      [
+        "Finance Analyst",
+        "2005-06",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Masters of Business Information Technology",
+        "Project Management"
+      ],
+      [
+        "Bachelor",
+        "Business Administration"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "EDUCATION",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 27.94,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 24.75,
+      "oracle_relevant_years": 21.42,
+      "pair_tfidf_similarity": 0.0641
+    }
+  },
+  {
+    "pair_id": "HF-8757__KAG-25061645",
+    "macro_industry": "Design & Creative",
+    "cv_industry": "Design & Creative",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Graphic Designer",
+    "jd_req_skills": [
+      "Adobe InDesign*",
+      "Typography*",
+      "Branding"
+    ],
+    "jd_req_yrs": 2.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Graphic Designer",
+    "cv_skills": [
+      "Creative Suite",
+      "Graphic Design",
+      "Typography",
+      "Layout",
+      "Branding",
+      "HTML",
+      "CSS",
+      "Web Design",
+      "Adobe Creative Suite (Illustrator",
+      "Photoshop",
+      "InDesign)",
+      "and CorelDraw"
+    ],
+    "cv_exps": [
+      [
+        "Graphic Designer",
+        "2014-08",
+        ""
+      ],
+      [
+        "Manager Assistant / Graphic Designer",
+        "2014-07",
+        ""
+      ],
+      [
+        "Graphic Designer",
+        "2013-10",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Arts",
+        "Visual Arts - Graphic Design"
+      ],
+      [
+        "Associate of Fine Arts",
+        "Graphic Design"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [
+      "English(Fluent)",
+      "Chinese(Fluent)"
+    ],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 94.03,
+      "oracle_relevance_grade": 4,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 13.08,
+      "oracle_relevant_years": 13.08,
+      "pair_tfidf_similarity": 0.3138
+    }
+  },
+  {
+    "pair_id": "HF-3240__KAG-41950126",
+    "macro_industry": "Design & Creative",
+    "cv_industry": "Design & Creative",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Senior / Lead Designer",
+    "jd_req_skills": [
+      "Visual Design*",
+      "Typography",
+      "Branding"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "Unspecified",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Loss Prevention/ BSA Analyst",
+    "cv_skills": [
+      "Customer Service",
+      "Quality Control",
+      "Risk Management",
+      "General Ledger",
+      "Cross-selling",
+      "Compliance",
+      "AML",
+      "Analytical",
+      "Detail-oriented",
+      "Excellent communication skills",
+      "Strong work ethic",
+      "Risk management expertise"
+    ],
+    "cv_exps": [
+      [
+        "Loss Prevention/ BSA Analyst",
+        "2015-07",
+        "cur"
+      ],
+      [
+        "Branch Representative",
+        "2014-04",
+        "2015-07"
+      ],
+      [
+        "Operations Supervisor",
+        "2011-11",
+        "2013-10"
+      ],
+      [
+        "Senior Operations Associate",
+        "2008-02",
+        "2011-11"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Science",
+        "Business Administration"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 42.99,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 26.5,
+      "oracle_relevant_years": 5.66,
+      "pair_tfidf_similarity": 0.0374
+    }
+  },
+  {
+    "pair_id": "HF-13186__KAG-21669215",
+    "macro_industry": "Design & Creative",
+    "cv_industry": "Marketing & Digital Media",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Human Centered Industrial Designer",
+    "jd_req_skills": [
+      "Creative Suite*",
+      "Prototyping*",
+      "Branding*",
+      "Visual Design*",
+      "Vendor Management*",
+      "Procurement",
+      "SolidWorks",
+      "Sourcing"
+    ],
+    "jd_req_yrs": 5.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Marketing Coordinator",
+    "cv_skills": [
+      "Digital Marketing",
+      "Social Media",
+      "Public Relations",
+      "Press Releases",
+      "Communications",
+      "Customer Service",
+      "Salesforce",
+      "BLS",
+      "advertisements",
+      "approach",
+      "content",
+      "databases"
+    ],
+    "cv_exps": [
+      [
+        "Marketing Coordinator",
+        "2016-01",
+        "cur"
+      ],
+      [
+        "Customer Support Specialist",
+        "2014-01",
+        "2016-01"
+      ],
+      [
+        "Public Relations and Marketing Intern",
+        "2013-01",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "BA",
+        "Communication-Public Relations Marketing"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EDUCATION",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 30.72,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.62,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 13.83,
+      "oracle_relevant_years": 13.83,
+      "pair_tfidf_similarity": 0.0521
+    }
+  },
+  {
+    "pair_id": "HF-13949__KAG-26767199",
+    "macro_industry": "Design & Creative",
+    "cv_industry": "Finance & Banking",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Junior Digital Designer",
+    "jd_req_skills": [
+      "Creative Suite*",
+      "Editorial*"
+    ],
+    "jd_req_yrs": 0.5,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Finance Manager",
+    "cv_skills": [
+      "Financial Analysis",
+      "FP&A",
+      "Compliance",
+      "Financial Reporting",
+      "Internal Controls",
+      "Variance Analysis",
+      "Journal Entries",
+      "General Ledger",
+      "Data Analysis",
+      "Fixed Assets",
+      "Recruiting",
+      "Auditing"
+    ],
+    "cv_exps": [
+      [
+        "Finance Manager",
+        "2007-12",
+        "cur"
+      ],
+      [
+        "Accounting Manager",
+        "2002-02",
+        "2007-12"
+      ],
+      [
+        "Accounting Supervisor",
+        "1995-04",
+        "2002-02"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Master of Science",
+        "Accounting"
+      ],
+      [
+        "Bachelor of Science",
+        "Accounting"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 34.0,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 31.59,
+      "oracle_relevant_years": 18.92,
+      "pair_tfidf_similarity": 0.0128
+    }
+  },
+  {
+    "pair_id": "HF-4454__KAG-66906212",
+    "macro_industry": "Education & Training",
+    "cv_industry": "Education & Training",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_VAL",
+    "jd_title": "Secondary Special Education Teacher",
+    "jd_req_skills": [
+      "Teaching*",
+      "Special Education*",
+      "Quality Assurance",
+      "Compliance"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Teacher",
+    "cv_skills": [
+      "Lesson Planning",
+      "Classroom Management",
+      "Teaching",
+      "Tutoring",
+      "Special Education",
+      "Florida",
+      "Creative lesson planning",
+      "Critical thinker",
+      "Adept classroom manager",
+      "Experiential learning",
+      "Self-motivated",
+      "Fast learner"
+    ],
+    "cv_exps": [
+      [
+        "Teacher",
+        "2014-08",
+        "cur"
+      ],
+      [
+        "Student Teacher",
+        "2014-01",
+        "2014-05"
+      ],
+      [
+        "Director and Manager",
+        "2010-02",
+        "2015-06"
+      ],
+      [
+        "Manager/Buyer/Special Events Coordinator",
+        "2009-11",
+        "cur"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Arts",
+        "Criminal Justice"
+      ],
+      [
+        "Bachelor of Arts",
+        "Secondary Social Studies Education"
+      ],
+      [
+        "Bachelor of Arts",
+        "Political Science"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 77.73,
+      "oracle_relevance_grade": 3,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 17.0,
+      "oracle_relevant_years": 17.0,
+      "pair_tfidf_similarity": 0.1412
+    }
+  },
+  {
+    "pair_id": "HF-14995__KAG-20626794",
+    "macro_industry": "Education & Training",
+    "cv_industry": "Education & Training",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_VAL",
+    "jd_title": "ATO - Ground Instructor",
+    "jd_req_skills": [
+      "Teaching*",
+      "Flight Operations*",
+      "Aviation*"
+    ],
+    "jd_req_yrs": 0.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "preschool teacher",
+    "cv_skills": [
+      "Teaching",
+      "Customer Service",
+      "Shipping",
+      "CPR",
+      "Microsoft",
+      "excel experienced",
+      "wpm 38"
+    ],
+    "cv_exps": [
+      [
+        "preschool teacher",
+        "2015-05",
+        "cur"
+      ],
+      [
+        "warehouse",
+        "2015-01",
+        "2015-05"
+      ],
+      [
+        "Customer Service Inbond calls",
+        "2014-11",
+        "2015-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "associate medical",
+        "Medical specalties"
+      ]
+    ],
+    "cv_certs": [
+      "RN",
+      "CPR"
+    ],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 61.39,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.333,
+      "oracle_total_years": 12.0,
+      "oracle_relevant_years": 11.5,
+      "pair_tfidf_similarity": 0.0276
+    }
+  },
+  {
+    "pair_id": "HF-3189__KAG-24402267",
+    "macro_industry": "Education & Training",
+    "cv_industry": "Human Resources",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Secondary Biology Teacher",
+    "jd_req_skills": [
+      "Special Education*",
+      "Classroom Management",
+      "Teaching"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "Master's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Designation: HR Assistant",
+    "cv_skills": [
+      "Employee Relations",
+      "HRIS",
+      "Payroll",
+      "Performance Management",
+      "Training & Development",
+      "Compliance",
+      "Sourcing",
+      "Staff Training",
+      "Scheduling",
+      "ISO 9001",
+      "Grading",
+      "New employee orientations"
+    ],
+    "cv_exps": [
+      [
+        "Designation: HR Assistant",
+        "2008-03",
+        "2010-06"
+      ],
+      [
+        "Management Trainee, QA",
+        "2007-08",
+        "2007-12"
+      ],
+      [
+        "HR Coordinator",
+        "2006-11",
+        "2007-04"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "MBA",
+        "Human Resource"
+      ],
+      [
+        "B.COM",
+        "Commerce"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [
+      "English(Fluent)",
+      "Spanish(Fluent)"
+    ],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EDUCATION",
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 18.41,
+      "oracle_relevance_grade": 0,
+      "oracle_domain_compat": 0.5,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 3.0,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0241
+    }
+  },
+  {
+    "pair_id": "HF-10728__KAG-20172393",
+    "macro_industry": "Education & Training",
+    "cv_industry": "Healthcare",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_VAL",
+    "jd_title": "High School Special Education Building Substitute Teacher",
+    "jd_req_skills": [
+      "Special Education*",
+      "Classroom Management",
+      "Teaching"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "Master's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Clinical Research Coordinator Mentor - Quality Assurance",
+    "cv_skills": [
+      "Patient Care",
+      "Clinical Trials",
+      "Quality Assurance",
+      "Project Management",
+      "Data Analysis",
+      "Pivot Tables",
+      "Maintenance",
+      "Compliance",
+      "Audits",
+      "Database",
+      "Clerical",
+      "Clerk"
+    ],
+    "cv_exps": [
+      [
+        "Clinical Research Coordinator Mentor - Quality Assurance",
+        "2011-08",
+        "cur"
+      ],
+      [
+        "Clinical Subjects Coordinator - Regulatory",
+        "2010-02",
+        "2011-08"
+      ],
+      [
+        "Administrative Assistant Senior Healthcare",
+        "2007-11",
+        "2010-02"
+      ],
+      [
+        "Administrative Assistant Intermediate Healthcare",
+        "2006-08",
+        "2007-11"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Business Administration",
+        "Management"
+      ],
+      [
+        "Associates",
+        "Society of Clinical Research"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "EDUCATION",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 24.07,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 25.92,
+      "oracle_relevant_years": 3.5,
+      "pair_tfidf_similarity": 0.026
+    }
+  },
+  {
+    "pair_id": "HF-11379__KAG-12654876",
+    "macro_industry": "Engineering & Construction",
+    "cv_industry": "Engineering & Construction",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Electrical Reliability Specialist - CMMS EAM MS Office - Mobile, AL",
+    "jd_req_skills": [
+      "Electrical Engineering*",
+      "Maintenance*",
+      "Cost Estimation",
+      "Root Cause Analysis"
+    ],
+    "jd_req_yrs": 5.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Senior Facilities and Construction Project Manager",
+    "cv_skills": [
+      "AutoCAD",
+      "Electrical Engineering",
+      "HVAC",
+      "OSHA",
+      "Construction Management",
+      "Maintenance",
+      "Inspection",
+      "Procurement",
+      "Accounts Payable",
+      "Transportation",
+      "Compliance",
+      "Budgeting"
+    ],
+    "cv_exps": [
+      [
+        "Senior Facilities and Construction Project Manager",
+        "2015-08",
+        "cur"
+      ],
+      [
+        "Director of Buildings",
+        "2012-01",
+        "2015-01"
+      ],
+      [
+        "Director of Buildings",
+        "2012-01",
+        "2015-01"
+      ],
+      [
+        "Project Manager and Estimator",
+        "2007-01",
+        "2008-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Facilities and Technology Management",
+        "Electrical Engineering Technology"
+      ],
+      [
+        "FMP - Facilities Management Professional - International Facilities Management Association at Boston University",
+        null
+      ],
+      [
+        "Electricity-Electrical Construction and Maintenance - Mohawk Valley Community College",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 76.98,
+      "oracle_relevance_grade": 3,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 32.25,
+      "oracle_relevant_years": 32.25,
+      "pair_tfidf_similarity": 0.1129
+    }
+  },
+  {
+    "pair_id": "HF-5949__KAG-12890045",
+    "macro_industry": "Engineering & Construction",
+    "cv_industry": "Engineering & Construction",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Senior Mechanical Design Engineer",
+    "jd_req_skills": [
+      "Mechanical Engineering*",
+      "HVAC*",
+      "Transportation*",
+      "Shipping*",
+      "Prototyping"
+    ],
+    "jd_req_yrs": 10.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Construction Project Coordinator",
+    "cv_skills": [
+      "OSHA",
+      "Scheduling",
+      "Maintenance",
+      "Conflict Resolution",
+      "Inventory Control",
+      "Microsoft Excel",
+      "Risk Management",
+      "Communications",
+      "Bookkeeping",
+      "Forecasting",
+      "QuickBooks",
+      "Mentoring"
+    ],
+    "cv_exps": [
+      [
+        "Construction Project Coordinator",
+        "2014-12",
+        "2015-12"
+      ],
+      [
+        "Office Administrator",
+        "2013-07",
+        "2015-12"
+      ],
+      [
+        "Marketing Assistant",
+        "2013-06",
+        "2013-07"
+      ],
+      [
+        "Administrative Coordinator",
+        "2006-01",
+        "2012-07"
+      ]
+    ],
+    "cv_edus": [],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [
+        "EDUCATION_DATA_MISSING"
+      ],
+      "oracle_competency_score": 25.65,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.25,
+      "oracle_total_years": 16.33,
+      "oracle_relevant_years": 2.42,
+      "pair_tfidf_similarity": 0.0205
+    }
+  },
+  {
+    "pair_id": "HF-8123__KAG-16850314",
+    "macro_industry": "Engineering & Construction",
+    "cv_industry": "Logistics & Aviation",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Civil Engineer",
+    "jd_req_skills": [
+      "AutoCAD*",
+      "CAD*",
+      "Civil Engineering",
+      "Layout"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "STOREKEEPER II",
+    "cv_skills": [
+      "Procurement",
+      "Purchasing",
+      "Shipping",
+      "Forklift",
+      "Aviation",
+      "Inventory Control",
+      "Customer Service",
+      "Quality Control",
+      "Interviewing",
+      "Maintenance",
+      "AutoCAD",
+      "Architectural Drafting"
+    ],
+    "cv_exps": [
+      [
+        "STOREKEEPER II",
+        "2002-01",
+        "2013-01"
+      ],
+      [
+        "WAREHOUSE FLOOR SUPERVISOR",
+        "1996-01",
+        "2001-01"
+      ],
+      [
+        "Aviation Structural Mechanic",
+        "",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor's Degree",
+        "Business Management Administration"
+      ],
+      [
+        "Associate Degree",
+        null
+      ],
+      [
+        "Graduate",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 47.32,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 0.5,
+      "oracle_mandatory_skill_ratio": 0.5,
+      "oracle_total_years": 16.0,
+      "oracle_relevant_years": 5.0,
+      "pair_tfidf_similarity": 0.0246
+    }
+  },
+  {
+    "pair_id": "HF-17445__KAG-20393721",
+    "macro_industry": "Engineering & Construction",
+    "cv_industry": "Accounting & Auditing",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Structural CAD Designer - 3D modeling",
+    "jd_req_skills": [
+      "3D Modeling*",
+      "POS*",
+      "CAD",
+      "Merchandising"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "Unspecified",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Accountant",
+    "cv_skills": [
+      "Financial Statements",
+      "GAAP",
+      "Tax Accounting",
+      "Payroll",
+      "Auditing",
+      "SOX",
+      "QuickBooks",
+      "Pivot Tables",
+      "Compliance",
+      "Data Analysis",
+      "Forecasting",
+      "Sage"
+    ],
+    "cv_exps": [
+      [
+        "Accountant",
+        "2016-01",
+        "cur"
+      ],
+      [
+        "Retail and Wholesale Clothing Merchandiser Accounting Assistant",
+        "2015-02",
+        "2016-01"
+      ],
+      [
+        "Stock Clerk",
+        "2010-05",
+        "2011-08"
+      ],
+      [
+        "Restaurant Operations Manager",
+        "1996-09",
+        "2004-03"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Master of Science",
+        "Taxation"
+      ],
+      [
+        "Core focus in Tax Accounting January 2018 - Present\nRelevant Coursework: Insurance and Qualified Employee Benefit, Employee Benefit and Retirement Planning, Advanced Corporate Taxation, and Tax Research",
+        null
+      ],
+      [
+        "Bachelor of Science",
+        "Accounting"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 24.16,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 20.5,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.015
+    }
+  },
+  {
+    "pair_id": "HF-3181__KAG-28522529",
+    "macro_industry": "Finance & Banking",
+    "cv_industry": "Finance & Banking",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_VAL",
+    "jd_title": "Head of Treasury",
+    "jd_req_skills": [
+      "Treasury*",
+      "Compliance*",
+      "Forecasting",
+      "Budgeting",
+      "Accounts Payable"
+    ],
+    "jd_req_yrs": 7.0,
+    "jd_req_edu": "Unspecified",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Finance Manager",
+    "cv_skills": [
+      "Financial Analysis",
+      "Risk Management",
+      "Treasury",
+      "Forecasting",
+      "Budgeting",
+      "Fixed Income",
+      "KYC",
+      "AML",
+      "Compliance",
+      "Internal Controls",
+      "Variance Analysis",
+      "Accounts Payable"
+    ],
+    "cv_exps": [
+      [
+        "Finance Manager",
+        "2012-03",
+        "2013-05"
+      ],
+      [
+        "Finance Manager",
+        "2008-05",
+        "2011-12"
+      ],
+      [
+        "Manager",
+        "1993-12",
+        "2008-05"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "M.B.M",
+        "Bank Management"
+      ],
+      [
+        "B.Sc",
+        null
+      ],
+      [
+        "Proficiency in computer application software MS word, Excel, Power point and outlook express Training / Certifications Risk Management (Conducted by Reserve Bank's Bankers' training College, Mumbai) Derivatives in Treasury Management (Conducted by National Institute of Bank Mngmnt, Pune) Certification in Owners Association Management by DREI, UAE",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 86.38,
+      "oracle_relevance_grade": 4,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 19.16,
+      "oracle_relevant_years": 19.16,
+      "pair_tfidf_similarity": 0.1657
+    }
+  },
+  {
+    "pair_id": "HF-6858__KAG-60182829",
+    "macro_industry": "Finance & Banking",
+    "cv_industry": "Finance & Banking",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Business Development Manager - Banking & Investment IT Solutions",
+    "jd_req_skills": [
+      "Wealth Management*",
+      "Lead Generation*"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "CAREER SENIOR EXECUTIVE SERVICE MEMBER / DIRECTOR FINANCE, SYSTEMS AND BUDGET GROUP",
+    "cv_skills": [
+      "Budgeting",
+      "Compliance",
+      "Electronic Health Records",
+      "Account Management",
+      "Employee Relations",
+      "Project Management",
+      "Leadership/communication skills",
+      "Business operations organization",
+      "Client account management",
+      "Human resources",
+      "Budgeting expertise",
+      "Negotiations expert"
+    ],
+    "cv_exps": [
+      [
+        "CAREER SENIOR EXECUTIVE SERVICE MEMBER / DIRECTOR FINANCE, SYSTEMS AND BUDGET GROUP",
+        "2004-01",
+        "2012-01"
+      ],
+      [
+        "VICE PRESIDENT & MANAGING DIRECTOR",
+        "1996-01",
+        "2002-01"
+      ],
+      [
+        "Vice President & Divisional Credit Officer",
+        "",
+        ""
+      ],
+      [
+        "Owner",
+        "",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "MBA",
+        null
+      ],
+      [
+        "BS",
+        "Finance & Insurance"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 51.1,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 14.0,
+      "oracle_relevant_years": 14.0,
+      "pair_tfidf_similarity": 0.0415
+    }
+  },
+  {
+    "pair_id": "HF-1051__KAG-78403342",
+    "macro_industry": "Finance & Banking",
+    "cv_industry": "Accounting & Auditing",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Financial Analyst",
+    "jd_req_skills": [
+      "GAAP*",
+      "Financial Analysis",
+      "Forecasting",
+      "Budgeting"
+    ],
+    "jd_req_yrs": 3.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [
+      "German(Fluent)"
+    ],
+    "cv_title": "Accountant",
+    "cv_skills": [
+      "General Ledger",
+      "Auditing",
+      "SAP",
+      "Microsoft Excel",
+      "Compliance",
+      "Portfolio Management",
+      "Risk Management",
+      "Complex problem solving",
+      "Strong communication skills",
+      "Expert in customer relations",
+      "Proficient in Microsoft Office",
+      "Microsoft Excel expert"
+    ],
+    "cv_exps": [
+      [
+        "Accountant",
+        "2026-11",
+        "2026-11"
+      ],
+      [
+        "Accounting Coordinator Associate",
+        "2011-08",
+        "2014-05"
+      ],
+      [
+        "Auditor",
+        "2007-02",
+        "2011-08"
+      ],
+      [
+        "Claims reviewer",
+        "2007-02",
+        "2007-04"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Accounting Certificate",
+        "Accounting"
+      ],
+      [
+        "Performing Payroll in QuickBooks 2009 Certificate",
+        "Payroll"
+      ],
+      [
+        "Bachelor of Science",
+        "General Studies"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "LANGUAGE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 34.76,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.72,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 14.5,
+      "oracle_relevant_years": 9.49,
+      "pair_tfidf_similarity": 0.1077
+    }
+  },
+  {
+    "pair_id": "HF-1545__KAG-86184722",
+    "macro_industry": "Finance & Banking",
+    "cv_industry": "Human Resources",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_VAL",
+    "jd_title": "Loan Officer",
+    "jd_req_skills": [
+      "Auditing*",
+      "Portfolio Management",
+      "Customer Service",
+      "Sourcing"
+    ],
+    "jd_req_yrs": 5.0,
+    "jd_req_edu": "Unspecified",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "HR Generalist",
+    "cv_skills": [
+      "Recruiting",
+      "Employee Relations",
+      "HRIS",
+      "ADP",
+      "Payroll",
+      "Performance Management",
+      "Compliance",
+      "ATS",
+      "Succession Planning",
+      "Customer Service",
+      "Maintenance",
+      "Auditing"
+    ],
+    "cv_exps": [
+      [
+        "HR Generalist",
+        "2015-01",
+        "cur"
+      ],
+      [
+        "Sr. Administrative Assistant",
+        "2012-01",
+        "2015-01"
+      ],
+      [
+        "Human Resource Representative",
+        "2010-01",
+        "2012-01"
+      ],
+      [
+        "Human Resources Administrator",
+        "2005-01",
+        "2010-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Master of Business Administration",
+        null
+      ],
+      [
+        "B.S",
+        "Public Administration"
+      ],
+      [
+        "Currently studying for the CHRP Exam",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "EXPERIENCE"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 34.0,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 21.83,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0239
+    }
+  },
+  {
+    "pair_id": "HF-6863__KAG-16132195",
+    "macro_industry": "Healthcare",
+    "cv_industry": "Healthcare",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Licensed Vocational Nurse (LVN)",
+    "jd_req_skills": [
+      "Nursing*",
+      "CPR*",
+      "Medication Administration",
+      "Compliance",
+      "Teaching"
+    ],
+    "jd_req_yrs": 0.5,
+    "jd_req_edu": "",
+    "jd_certs": [
+      "CPR"
+    ],
+    "jd_langs": [],
+    "cv_title": "Personal Healthcare Assistant",
+    "cv_skills": [
+      "Nursing",
+      "CPR",
+      "Vital Signs",
+      "Medical Terminology",
+      "Transportation",
+      "Maintenance",
+      "Understands medical procedures",
+      "Understands mobility assistance needs",
+      "Charting expertise",
+      "Able to lift 50+ pounds",
+      "Respiratory equipment training",
+      "Documentation procedures expert"
+    ],
+    "cv_exps": [
+      [
+        "Personal Healthcare Assistant",
+        "2013-06",
+        "2013-12"
+      ],
+      [
+        "Personal Home Health Care Assistant",
+        "2010-01",
+        "2012-08"
+      ],
+      [
+        "Personal Healthcare Assistant",
+        "2005-04",
+        "2007-07"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Professional HealthCare In-Service",
+        "Adult Behavioral and Diagnosed Mental Health Disorders"
+      ],
+      [
+        "Professional HealthCare In-Service",
+        "Early Childhood, Adolescent and Adult Behavioral, Emotional and Diagnosed Mental Health Disorders"
+      ],
+      [
+        "High School Diploma",
+        "General"
+      ]
+    ],
+    "cv_certs": [
+      "CPR"
+    ],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 77.84,
+      "oracle_relevance_grade": 3,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 5.33,
+      "oracle_relevant_years": 2.75,
+      "pair_tfidf_similarity": 0.1456
+    }
+  },
+  {
+    "pair_id": "HF-16469__KAG-36861863",
+    "macro_industry": "Healthcare",
+    "cv_industry": "Healthcare",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Licensed Massage Therapist/Integrated Practice Model!",
+    "jd_req_skills": [
+      "Customer Service*",
+      "Scheduling*"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "High School or equivalent",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Advisor",
+    "cv_skills": [
+      "Customer Relationship Management",
+      "Conflict Resolution",
+      "Customer Service",
+      "Compliance",
+      "Billing",
+      "CRM",
+      "High customer service standards",
+      "Call center management experience",
+      "Proficient in customer account software",
+      "Strong problem solving ability",
+      "Conflict resolution proficiency​",
+      "Professional"
+    ],
+    "cv_exps": [
+      [
+        "Advisor",
+        "2007-02",
+        ""
+      ],
+      [
+        "Healthcare Representative",
+        "2005-08",
+        ""
+      ],
+      [
+        "Billing Specialist Supervisor",
+        "2001-04",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Arts",
+        "Business Management"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 66.88,
+      "oracle_relevance_grade": 3,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.5,
+      "oracle_total_years": 25.59,
+      "oracle_relevant_years": 21.25,
+      "pair_tfidf_similarity": 0.0335
+    }
+  },
+  {
+    "pair_id": "HF-14570__KAG-19920687",
+    "macro_industry": "Healthcare",
+    "cv_industry": "Finance & Banking",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Occupational Therapist (Home Health)",
+    "jd_req_skills": [
+      "Patient Care*",
+      "CPR*",
+      "Transportation*"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [
+      "CPR"
+    ],
+    "jd_langs": [],
+    "cv_title": "Assistant Banking Center Manager",
+    "cv_skills": [
+      "Compliance",
+      "Performance Management",
+      "Project Management",
+      "Account Executive",
+      "Customer Service",
+      "Loans",
+      "Mortgage",
+      "Sales",
+      "And Sales",
+      "Mortgage Loans",
+      "Clients",
+      "Escrow"
+    ],
+    "cv_exps": [
+      [
+        "Assistant Banking Center Manager",
+        "2011-01",
+        "2014-10"
+      ],
+      [
+        "Wells Fargo Company Licensed Financial Specialist",
+        "2008-03",
+        "2010-03"
+      ],
+      [
+        "Accredited Home Lenders, Field Account Executive",
+        "2006-11",
+        "2007-09"
+      ],
+      [
+        "Senior Loan Officer",
+        "2000-07",
+        "2006-10"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "BS",
+        "Electrical and Computer Engineering"
+      ],
+      [
+        "Certificate",
+        "Project Management"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "CERTIFICATE",
+        "DOMAIN_MISMATCH",
+        "EDUCATION",
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 12.38,
+      "oracle_relevance_grade": 0,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 12.83,
+      "oracle_relevant_years": 0.83,
+      "pair_tfidf_similarity": 0.0182
+    }
+  },
+  {
+    "pair_id": "HF-9411__KAG-28939941",
+    "macro_industry": "Healthcare",
+    "cv_industry": "Accounting & Auditing",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Pharmacist frome Europe ($2200)",
+    "jd_req_skills": [
+      "Pharmacy*",
+      "Merchandising"
+    ],
+    "jd_req_yrs": 2.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Accountant",
+    "cv_skills": [
+      "Training & Development",
+      "Customer Service",
+      "Market Research",
+      "Forecasting",
+      "Sourcing",
+      ".NET",
+      "Microsoft Office [Word",
+      "Excel",
+      "Access",
+      "Power point",
+      "Outlook]",
+      "Visual Basic .Net)"
+    ],
+    "cv_exps": [
+      [
+        "Accountant",
+        "2001-11",
+        "2004-06"
+      ],
+      [
+        "Customer service representative",
+        "2004-06",
+        "2006-11"
+      ],
+      [
+        "Retail Supervisor",
+        "2006-12",
+        "2008-09"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Master of International Business Administration",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "EDUCATION",
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 18.67,
+      "oracle_relevance_grade": 0,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 6.75,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0628
+    }
+  },
+  {
+    "pair_id": "HF-8897__KAG-10001727",
+    "macro_industry": "Hospitality & Culinary",
+    "cv_industry": "Hospitality & Culinary",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Front Desk Concierge (Luxury Condo)",
+    "jd_req_skills": [
+      "Hospitality*",
+      "Customer Service*",
+      "Scheduling*",
+      "Transportation"
+    ],
+    "jd_req_yrs": 2.0,
+    "jd_req_edu": "Some College Coursework Completed",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Sous Chef",
+    "cv_skills": [
+      "Culinary Arts",
+      "Hospitality",
+      "Customer Service",
+      "Reservation Systems",
+      "Scheduling",
+      "POS",
+      "Inventory Management",
+      "Project Management",
+      "Compliance",
+      "Auditing",
+      "OSHA",
+      "CPR"
+    ],
+    "cv_exps": [
+      [
+        "Sous Chef",
+        "2010-07",
+        ""
+      ],
+      [
+        "Front Desk Agent",
+        "",
+        ""
+      ],
+      [
+        "Front Desk Manager",
+        "2013-01",
+        "2014-01"
+      ],
+      [
+        "Baquet- Front desk",
+        "2010-01",
+        "2013-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Master's",
+        "Business Administration"
+      ],
+      [
+        "Bachelors of Arts",
+        "Hospitality Management"
+      ],
+      [
+        "Associate of Applied Science",
+        "Advanced Culinary Arts"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 78.82,
+      "oracle_relevance_grade": 4,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 17.33,
+      "oracle_relevant_years": 4.5,
+      "pair_tfidf_similarity": 0.1826
+    }
+  },
+  {
+    "pair_id": "HF-1415__KAG-23185829",
+    "macro_industry": "Hospitality & Culinary",
+    "cv_industry": "Hospitality & Culinary",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_VAL",
+    "jd_title": "Hostess (Divan Erbil 5* Hotel)",
+    "jd_req_skills": [
+      "Hospitality*",
+      "Social Media*",
+      "Recruiting*"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Sous chef",
+    "cv_skills": [
+      "ServSafe",
+      "Inventory Control",
+      "Hospitality",
+      "Fine Dining",
+      "Business Development",
+      "ServSafe certified",
+      "TAM Card",
+      "Food Handler's Card",
+      "Knife skills A+",
+      "Operations Management",
+      "P & L management",
+      "Complex problem solver"
+    ],
+    "cv_exps": [
+      [
+        "Sous chef",
+        "2012-06",
+        ""
+      ],
+      [
+        "Sous chef, Bartender",
+        "2010-01",
+        ""
+      ],
+      [
+        "Kitchen, Bartender",
+        "2006-05",
+        ""
+      ],
+      [
+        "Sous Chef",
+        "2003-12",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Science",
+        "Business Administration"
+      ],
+      [
+        "High School Diploma",
+        "General"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 43.74,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.333,
+      "oracle_total_years": 22.92,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0406
+    }
+  },
+  {
+    "pair_id": "HF-8430__KAG-17378327",
+    "macro_industry": "Hospitality & Culinary",
+    "cv_industry": "Sales & Business Development",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Sous Chef",
+    "jd_req_skills": [
+      "Catering*",
+      "Scheduling",
+      "Sanitation"
+    ],
+    "jd_req_yrs": 3.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Sales Advisor",
+    "cv_skills": [
+      "Customer Service",
+      "Public Speaking",
+      "communication skills",
+      "Creative problem solver",
+      "publisher",
+      "MS Windows",
+      "Quick learner",
+      "sales",
+      "phone"
+    ],
+    "cv_exps": [
+      [
+        "Sales Advisor",
+        "2011-01",
+        "cur"
+      ],
+      [
+        "Cardiac Care Assistant",
+        "2008-01",
+        "2009-01"
+      ],
+      [
+        "Analyst",
+        "2003-01",
+        "2005-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelors Degree",
+        "Biology"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 24.41,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.42,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 18.84,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0261
+    }
+  },
+  {
+    "pair_id": "HF-8897__KAG-29930479",
+    "macro_industry": "Hospitality & Culinary",
+    "cv_industry": "Education & Training",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Front Desk Concierge (Luxury Condo)",
+    "jd_req_skills": [
+      "Hospitality*",
+      "Customer Service*",
+      "Scheduling*",
+      "Transportation"
+    ],
+    "jd_req_yrs": 2.0,
+    "jd_req_edu": "Some College Coursework Completed",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Science Teacher",
+    "cv_skills": [
+      "Lesson Planning",
+      "Teaching",
+      "Differentiated Instruction",
+      "Tutoring",
+      "Special Education",
+      "Early Childhood Education",
+      "Skills",
+      "and Power point",
+      "Lesson planning expertise",
+      "Tutoring experience",
+      "Standardized testing",
+      "IEP familiarity"
+    ],
+    "cv_exps": [
+      [
+        "Science Teacher",
+        "2005-09",
+        "cur"
+      ],
+      [
+        "Substitute Teacher K-6",
+        "2004-09",
+        "2005-09"
+      ],
+      [
+        "Teacher Assistant",
+        "2003-09",
+        "2003-11"
+      ],
+      [
+        "Special Education Teacher",
+        "1996-09",
+        "2003-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Masters of Science",
+        "Education & Special Education"
+      ],
+      [
+        "Bachelor of Science",
+        "Early Childhood Education"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 24.26,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 28.67,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0242
+    }
+  },
+  {
+    "pair_id": "HF-10254__KAG-17812897",
+    "macro_industry": "Human Resources",
+    "cv_industry": "Human Resources",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Director of Compensation and Benefits",
+    "jd_req_skills": [
+      "HRIS*",
+      "Compliance*",
+      "Project Management*",
+      "HIPAA"
+    ],
+    "jd_req_yrs": 7.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "HR Manager",
+    "cv_skills": [
+      "Recruiting",
+      "Employee Relations",
+      "HRIS",
+      "ADP",
+      "Payroll",
+      "Performance Management",
+      "Training & Development",
+      "Employment Law",
+      "Compliance",
+      "Workforce Planning",
+      "Benefits Administration",
+      "Project Management"
+    ],
+    "cv_exps": [
+      [
+        "HR Manager",
+        "2015-01",
+        "cur"
+      ],
+      [
+        "Sr. HR Manager",
+        "2013-01",
+        "2015-01"
+      ],
+      [
+        "HR Director",
+        "2008-01",
+        "2012-01"
+      ],
+      [
+        "HR Representative",
+        "2001-01",
+        "2007-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Business Administration",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 85.02,
+      "oracle_relevance_grade": 4,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 23.83,
+      "oracle_relevant_years": 23.83,
+      "pair_tfidf_similarity": 0.2755
+    }
+  },
+  {
+    "pair_id": "HF-3836__KAG-12786012",
+    "macro_industry": "Human Resources",
+    "cv_industry": "Human Resources",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "HR expert",
+    "jd_req_skills": [
+      "Recruiting*",
+      "Interviewing",
+      "Performance Management",
+      "Sourcing"
+    ],
+    "jd_req_yrs": 5.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [
+      "French(Fluent)"
+    ],
+    "cv_title": "HR Coordinator",
+    "cv_skills": [
+      "Recruiting",
+      "Interviewing",
+      "Onboarding",
+      "Employee Relations",
+      "HRIS",
+      "Payroll",
+      "Performance Management",
+      "Employment Law",
+      "Compliance",
+      "Conflict Resolution",
+      "Microsoft Excel",
+      "Maintenance"
+    ],
+    "cv_exps": [
+      [
+        "HR Coordinator",
+        "2013-03",
+        "cur"
+      ],
+      [
+        "Independent HR Contractor",
+        "2012-11",
+        "2012-12"
+      ],
+      [
+        "Human Resource Assistant/ HR Generalist",
+        "2005-04",
+        "2010-07"
+      ],
+      [
+        "Receptionist/Administrative Assistant",
+        "2003-11",
+        "2004-10"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "MBA",
+        "Human Resource Management"
+      ],
+      [
+        "B.A",
+        "Communications"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "LANGUAGE"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 72.28,
+      "oracle_relevance_grade": 3,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 19.92,
+      "oracle_relevant_years": 19.0,
+      "pair_tfidf_similarity": 0.1022
+    }
+  },
+  {
+    "pair_id": "HF-13583__KAG-22807104",
+    "macro_industry": "Human Resources",
+    "cv_industry": "Education & Training",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "HR Specialist",
+    "jd_req_skills": [
+      "Procurement*",
+      "Premiere*",
+      "Recruiting",
+      "Payroll",
+      "Communications"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Teacher",
+    "cv_skills": [
+      "Teaching",
+      "Student Engagement",
+      "Inventory Management",
+      "Conflict Resolution",
+      "Inventory Control",
+      "Customer Service",
+      "Point of Sale",
+      "Retail Sales",
+      "Store operations Sales professional",
+      "Outstanding communication skills Reliable",
+      "Flexible schedule",
+      "Accounting"
+    ],
+    "cv_exps": [
+      [
+        "Teacher",
+        "2008-08",
+        "2009-06"
+      ],
+      [
+        "Assistant Manager",
+        "2010-01",
+        "cur"
+      ],
+      [
+        "Cashier",
+        "2014-07",
+        "cur"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Associates",
+        "Nursing, Nursing English, Mathematics and Accounting"
+      ],
+      [
+        "Training course in Microsoft Excel and Word. Coursework included English, Mathematics and\nAccounting.",
+        null
+      ],
+      [
+        "High School Diploma",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 36.25,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.5,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 17.66,
+      "oracle_relevant_years": 12.34,
+      "pair_tfidf_similarity": 0.0318
+    }
+  },
+  {
+    "pair_id": "HF-16479__KAG-91268638",
+    "macro_industry": "Human Resources",
+    "cv_industry": "Hospitality & Culinary",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_VAL",
+    "jd_title": "HR Generalist",
+    "jd_req_skills": [
+      "Employee Relations*",
+      "HRIS*",
+      "ATS*",
+      "Performance Management",
+      "Compliance",
+      "Benefits Administration"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [
+      "SHRM-CP"
+    ],
+    "jd_langs": [],
+    "cv_title": "Event Lead / Prep Cook / Assistant Pastry Chef",
+    "cv_skills": [
+      "Menu Planning",
+      "Food Preparation",
+      "Catering",
+      "Scheduling",
+      "Sanitation",
+      "Pastry",
+      "Compliance",
+      "Attention to detail",
+      "budget",
+      "cooking",
+      "baking",
+      "customer satisfaction"
+    ],
+    "cv_exps": [
+      [
+        "Event Lead / Prep Cook / Assistant Pastry Chef",
+        "2015-01",
+        "2016-12"
+      ],
+      [
+        "Line Cook",
+        "2014-05",
+        "2015-12"
+      ],
+      [
+        "Line Cook",
+        "2014-05",
+        "2014-10"
+      ],
+      [
+        "Baker",
+        "2013-12",
+        "2014-05"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "High School Diploma",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "CERTIFICATE",
+        "DOMAIN_MISMATCH",
+        "EDUCATION",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 15.36,
+      "oracle_relevance_grade": 0,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 6.83,
+      "oracle_relevant_years": 3.83,
+      "pair_tfidf_similarity": 0.0301
+    }
+  },
+  {
+    "pair_id": "HF-936__KAG-27770859",
+    "macro_industry": "IT & Software",
+    "cv_industry": "IT & Software",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Junior System Administrator",
+    "jd_req_skills": [
+      "PHP*",
+      "MySQL*"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Information Technology Administrator",
+    "cv_skills": [
+      "PHP",
+      "MySQL",
+      "HTML",
+      "Linux",
+      "Project Management",
+      "Maintenance",
+      "Purchasing",
+      "Systems administration",
+      "Strong verbal and written communication",
+      "Vast help desk experience",
+      "Team leadership",
+      "Network administration"
+    ],
+    "cv_exps": [
+      [
+        "Information Technology Administrator",
+        "2014-09",
+        "cur"
+      ],
+      [
+        "Associate Director of Computer Services",
+        "2000-07",
+        "2014-09"
+      ],
+      [
+        "District Computer Technician",
+        "1999-08",
+        "2000-07"
+      ],
+      [
+        "Electrician's Apprentice",
+        "1990-06",
+        "1999-07"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Science",
+        "Exercise and Sports Sciences"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 82.7,
+      "oracle_relevance_grade": 4,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 36.33,
+      "oracle_relevant_years": 12.17,
+      "pair_tfidf_similarity": 0.0266
+    }
+  },
+  {
+    "pair_id": "HF-3423__KAG-28126340",
+    "macro_industry": "IT & Software",
+    "cv_industry": "IT & Software",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_VAL",
+    "jd_title": "DATA SCIENTIST",
+    "jd_req_skills": [
+      "Java*",
+      "Linux*",
+      "Machine Learning*"
+    ],
+    "jd_req_yrs": 7.0,
+    "jd_req_edu": "Doctorate",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Information Technology Coordinator",
+    "cv_skills": [
+      "JavaScript",
+      "PHP",
+      "SQL",
+      "MySQL",
+      "Oracle",
+      "SQL Server",
+      "HTML",
+      "CSS",
+      "Linux",
+      "Customer Service",
+      "Layout",
+      "Marketing"
+    ],
+    "cv_exps": [
+      [
+        "Information Technology Coordinator",
+        "2003-11",
+        "cur"
+      ],
+      [
+        "Web Developer",
+        "2003-06",
+        "cur"
+      ],
+      [
+        "Intranet Application Support Analyst",
+        "2003-01",
+        "2007-07"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor's",
+        "Computer Information Systems"
+      ]
+    ],
+    "cv_certs": [
+      "Six Sigma"
+    ],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EDUCATION",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 54.24,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.333,
+      "oracle_total_years": 23.83,
+      "oracle_relevant_years": 23.83,
+      "pair_tfidf_similarity": 0.0407
+    }
+  },
+  {
+    "pair_id": "HF-15654__KAG-28078163",
+    "macro_industry": "IT & Software",
+    "cv_industry": "Engineering & Construction",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Front-end User Interface Developer",
+    "jd_req_skills": [
+      "JavaScript*",
+      "CSS*",
+      "WordPress*",
+      "Hospitality"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Software Engineering Manager",
+    "cv_skills": [
+      "Video Editing",
+      "JavaScript",
+      "REST API",
+      "Jenkins",
+      "Scrum",
+      "C++",
+      "C#",
+      "API",
+      "Approach",
+      "ATL",
+      "audio",
+      "backup"
+    ],
+    "cv_exps": [
+      [
+        "Software Engineering Manager",
+        "2009-09",
+        "cur"
+      ],
+      [
+        "Software Engineering Manager",
+        "2005-11",
+        "2009-08"
+      ],
+      [
+        "Principal Software Engineer",
+        "1997-08",
+        "2005-10"
+      ],
+      [
+        "Software Engineer",
+        "1994-08",
+        "1997-07"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "M.S",
+        "Computer Science"
+      ],
+      [
+        "B.E",
+        "Electronics and Communication Engineering"
+      ],
+      [
+        "Products: http://www.imaginecommunications.com/products/playout/video-servers",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 43.35,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 0.45,
+      "oracle_mandatory_skill_ratio": 0.333,
+      "oracle_total_years": 32.0,
+      "oracle_relevant_years": 20.91,
+      "pair_tfidf_similarity": 0.0699
+    }
+  },
+  {
+    "pair_id": "HF-5713__KAG-12587973",
+    "macro_industry": "IT & Software",
+    "cv_industry": "Education & Training",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Software Engineer / Web Developer",
+    "jd_req_skills": [
+      "Python*",
+      "PHP*",
+      "Ruby*",
+      "MySQL*",
+      "HTML*",
+      "Maintenance"
+    ],
+    "jd_req_yrs": 2.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Substitute Teacher",
+    "cv_skills": [
+      "Teaching",
+      "Business Development",
+      "Contract Negotiation",
+      "Account Management",
+      "Quality Assurance",
+      "Customer Service",
+      "Cold Calling",
+      "Interviewing",
+      "Negotiation",
+      "Budgeting",
+      "Payroll",
+      "agency"
+    ],
+    "cv_exps": [
+      [
+        "Substitute Teacher",
+        "2016-01",
+        ""
+      ],
+      [
+        "Operations Sales Manager",
+        "2008-09",
+        ""
+      ],
+      [
+        "Insurance Agent",
+        "2005-08",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "High School Diploma",
+        null
+      ],
+      [
+        "Associate of Science",
+        null
+      ],
+      [
+        "MEDICAL",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [
+      "English(Fluent)",
+      "Spanish(Fluent)"
+    ],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "EDUCATION",
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 16.71,
+      "oracle_relevance_grade": 0,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 21.25,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0198
+    }
+  },
+  {
+    "pair_id": "HF-12604__KAG-16850314",
+    "macro_industry": "Logistics & Aviation",
+    "cv_industry": "Logistics & Aviation",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Purchasing Agent",
+    "jd_req_skills": [
+      "Purchasing*",
+      "Procurement",
+      "Scheduling"
+    ],
+    "jd_req_yrs": 2.0,
+    "jd_req_edu": "Associate Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "STOREKEEPER II",
+    "cv_skills": [
+      "Procurement",
+      "Purchasing",
+      "Shipping",
+      "Forklift",
+      "Aviation",
+      "Inventory Control",
+      "Customer Service",
+      "Quality Control",
+      "Interviewing",
+      "Maintenance",
+      "AutoCAD",
+      "Architectural Drafting"
+    ],
+    "cv_exps": [
+      [
+        "STOREKEEPER II",
+        "2002-01",
+        "2013-01"
+      ],
+      [
+        "WAREHOUSE FLOOR SUPERVISOR",
+        "1996-01",
+        "2001-01"
+      ],
+      [
+        "Aviation Structural Mechanic",
+        "",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor's Degree",
+        "Business Management Administration"
+      ],
+      [
+        "Associate Degree",
+        null
+      ],
+      [
+        "Graduate",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 84.36,
+      "oracle_relevance_grade": 4,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 16.0,
+      "oracle_relevant_years": 5.0,
+      "pair_tfidf_similarity": 0.0987
+    }
+  },
+  {
+    "pair_id": "HF-14403__KAG-26279402",
+    "macro_industry": "Logistics & Aviation",
+    "cv_industry": "Logistics & Aviation",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Merchant Data Warehouse Lead",
+    "jd_req_skills": [
+      "Oracle*",
+      "Linux*",
+      "Java*",
+      "ETL*",
+      "SQL*",
+      "Customer Service",
+      "Sourcing"
+    ],
+    "jd_req_yrs": 7.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Outside Machinist",
+    "cv_skills": [
+      "Aviation",
+      "Maintenance",
+      "Inspection",
+      "Scheduling",
+      "Shielded Metal Arc Weld: Flat",
+      "Vertical",
+      "Horizontal and Over-head position",
+      "Horizontal position",
+      " Administrative",
+      "Inventory",
+      "Maintenance Schedules",
+      "Weapons"
+    ],
+    "cv_exps": [
+      [
+        "Outside Machinist",
+        "2012-12",
+        "cur"
+      ],
+      [
+        "Aviation Ordnanceman",
+        "1996-11",
+        "2012-01"
+      ]
+    ],
+    "cv_edus": [],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 43.02,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 29.08,
+      "oracle_relevant_years": 15.16,
+      "pair_tfidf_similarity": 0.0386
+    }
+  },
+  {
+    "pair_id": "HF-10749__KAG-31694970",
+    "macro_industry": "Logistics & Aviation",
+    "cv_industry": "Engineering & Construction",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Purchasing Manager",
+    "jd_req_skills": [
+      "Procurement*",
+      "Purchasing*",
+      "Cost Control*",
+      "Sourcing"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Industrial Engineering Intern",
+    "cv_skills": [
+      "AutoCAD",
+      "Project Management",
+      "Quality Control",
+      "Data Analysis",
+      "Compliance",
+      "Budgeting",
+      "Payroll",
+      "Layout",
+      "ERP",
+      "SAP",
+      "C#",
+      "ASP.NET"
+    ],
+    "cv_exps": [
+      [
+        "Industrial Engineering Intern",
+        "2014-08",
+        ""
+      ],
+      [
+        "Industrial Engineer",
+        "2011-01",
+        ""
+      ],
+      [
+        "Industrial Engineer",
+        "2007-01",
+        ""
+      ],
+      [
+        "Manufacturing Quality Engineer",
+        "2005-01",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Master of Science",
+        "Industrial and Manufacturing Engineering"
+      ],
+      [
+        "Bachelor of Engineering",
+        "Materials and Metallurgical Engineering"
+      ],
+      [
+        "CERTIFICATION\nPMI, Certified Project Management Professional (PMP) July 2013",
+        null
+      ]
+    ],
+    "cv_certs": [
+      "Six Sigma"
+    ],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EDUCATION",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 30.81,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.5,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 21.83,
+      "oracle_relevant_years": 12.25,
+      "pair_tfidf_similarity": 0.0645
+    }
+  },
+  {
+    "pair_id": "HF-10749__KAG-20001721",
+    "macro_industry": "Logistics & Aviation",
+    "cv_industry": "IT & Software",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Purchasing Manager",
+    "jd_req_skills": [
+      "Procurement*",
+      "Purchasing*",
+      "Cost Control*",
+      "Sourcing"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "INFORMATION TECHNOLOGY STUDENT",
+    "cv_skills": [
+      "SQL",
+      "SQL Server",
+      "Linux",
+      "Customer Service",
+      "Maintenance",
+      "Compliance",
+      "VBA",
+      "Database servers",
+      "Structured query language (SQL) expert",
+      "Programming and design skills",
+      "Document management",
+      "Strong collaborative skills"
+    ],
+    "cv_exps": [
+      [
+        "INFORMATION TECHNOLOGY STUDENT",
+        "2014-01",
+        "cur"
+      ],
+      [
+        "FORECLOSURE PROCESSOR PARALEGAL",
+        "2010-09",
+        "2013-10"
+      ],
+      [
+        "TOEFL/TESL INSTRUCTOR",
+        "2008-02",
+        "2008-05"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Arts",
+        "English"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "EDUCATION",
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 18.32,
+      "oracle_relevance_grade": 0,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 16.16,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0295
+    }
+  },
+  {
+    "pair_id": "HF-14121__KAG-23810469",
+    "macro_industry": "Marketing & Digital Media",
+    "cv_industry": "Marketing & Digital Media",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Web Content Manager German native speaker",
+    "jd_req_skills": [
+      "SEO*",
+      "SEM*",
+      "Editorial"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Global Sr. Manager, Paid Media",
+    "cv_skills": [
+      "Digital Marketing",
+      "SEO",
+      "SEM",
+      "Social Media",
+      "Lead Generation",
+      "Blogging",
+      "Social Media Marketing",
+      "Brand Managemen",
+      "Online Advertising",
+      "Search Engine Marketing",
+      "Product Marketing",
+      "Strategic & Tactical Planning"
+    ],
+    "cv_exps": [
+      [
+        "Global Sr. Manager, Paid Media",
+        "2014-04",
+        ""
+      ],
+      [
+        "Director of Digital Marketing",
+        "2013-01",
+        "2013-11"
+      ],
+      [
+        "Director of Product Marketing",
+        "2011-06",
+        "2013-01"
+      ],
+      [
+        "Account Director",
+        "2010-06",
+        "2011-05"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Masters of Business Administration",
+        "International Marketing"
+      ],
+      [
+        "Bachelors of Science",
+        "Dietetics"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 76.59,
+      "oracle_relevance_grade": 3,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 19.33,
+      "oracle_relevant_years": 19.33,
+      "pair_tfidf_similarity": 0.0982
+    }
+  },
+  {
+    "pair_id": "HF-15312__KAG-17562754",
+    "macro_industry": "Marketing & Digital Media",
+    "cv_industry": "Marketing & Digital Media",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Growth Hacker at SPOKE",
+    "jd_req_skills": [
+      "SEO*",
+      "PPC*",
+      "Google Analytics*",
+      "Copywriting*",
+      "Social Media",
+      "Performance Marketing"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Director of Digital Transformation",
+    "cv_skills": [
+      "Digital Marketing",
+      "SEO",
+      "Social Media",
+      "Media Relations",
+      "Editorial",
+      "Blogging",
+      "Business Development",
+      "Journalism",
+      "Leadership",
+      "New Media",
+      "Digital Media",
+      "Audience Development"
+    ],
+    "cv_exps": [
+      [
+        "Director of Digital Transformation",
+        "1999-01",
+        "2006-01"
+      ],
+      [
+        "CEO and General Manager",
+        "1996-01",
+        "1999-01"
+      ],
+      [
+        "Managing Editor and Art Director of El Periódico de Catalunya Executive Editor",
+        "1992-01",
+        "1995-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Master in Journalism (MA)",
+        null
+      ],
+      [
+        "Bachelor's Degree (BA)",
+        "Journalism"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 59.56,
+      "oracle_relevance_grade": 2,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.25,
+      "oracle_total_years": 13.0,
+      "oracle_relevant_years": 6.0,
+      "pair_tfidf_similarity": 0.0685
+    }
+  },
+  {
+    "pair_id": "HF-13853__KAG-78149576",
+    "macro_industry": "Marketing & Digital Media",
+    "cv_industry": "Design & Creative",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Email Marketing Analyst",
+    "jd_req_skills": [
+      "Email Marketing*",
+      "CRM*",
+      "HTML*",
+      "CSS*",
+      "SQL*",
+      "Sourcing"
+    ],
+    "jd_req_yrs": 2.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Floral Designer",
+    "cv_skills": [
+      "Customer Service",
+      "POS",
+      "Billings",
+      "cash handling",
+      "cashier",
+      "creativity",
+      "Magic",
+      "pick"
+    ],
+    "cv_exps": [
+      [
+        "Floral Designer",
+        "2016-01",
+        ""
+      ],
+      [
+        "Designer",
+        "2015-01",
+        ""
+      ],
+      [
+        "Floral Designer\n*Delivery Driver",
+        "2014-01",
+        "2015-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "working towards Floral Design \n Certificate",
+        null
+      ],
+      [
+        "Front Range Community College working towards Floral Design \n Certificate",
+        null
+      ],
+      [
+        "Associates",
+        "Horticulture"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EDUCATION",
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 16.58,
+      "oracle_relevance_grade": 0,
+      "oracle_domain_compat": 0.62,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 12.83,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0042
+    }
+  },
+  {
+    "pair_id": "HF-13622__KAG-19545827",
+    "macro_industry": "Marketing & Digital Media",
+    "cv_industry": "Accounting & Auditing",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Digital Brand Architects Community Manager",
+    "jd_req_skills": [
+      "Social Media*",
+      "Communications*"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Accountant",
+    "cv_skills": [
+      "Accounts Payable",
+      "Accounts Receivable",
+      "Payroll",
+      "Budgeting",
+      "Fixed Assets",
+      "CPA",
+      "Billing",
+      "Project Management",
+      "Quality Assurance",
+      "Customer Service",
+      "Public Relations",
+      "Public Speaking"
+    ],
+    "cv_exps": [
+      [
+        "Accountant",
+        "2014-08",
+        "2015-05"
+      ],
+      [
+        "District Administrative Manager",
+        "2014-02",
+        "2014-06"
+      ],
+      [
+        "Business Manager",
+        "2005-01",
+        "2014-02"
+      ],
+      [
+        "Staffing Manager",
+        "2003-01",
+        "2004-01"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Master of Arts",
+        "Christian Education"
+      ],
+      [
+        "Bachelor of Arts",
+        "Economics"
+      ],
+      [
+        "Associates of Applied Science",
+        "Accounting"
+      ]
+    ],
+    "cv_certs": [
+      "CPA"
+    ],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 34.0,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 13.16,
+      "oracle_relevant_years": 12.41,
+      "pair_tfidf_similarity": 0.0272
+    }
+  },
+  {
+    "pair_id": "HF-15444__KAG-65708020",
+    "macro_industry": "Sales & Business Development",
+    "cv_industry": "Sales & Business Development",
+    "sampling_tier": "TIER_A_SAME_IND_TOP",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Business Development Account Executive - Life Sciences Business Consulting",
+    "jd_req_skills": [
+      "Account Management*",
+      "Business Development*",
+      "Account Executive",
+      "Revenue Growth",
+      "Branding"
+    ],
+    "jd_req_yrs": 7.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Business Development",
+    "cv_skills": [
+      "Account Management",
+      "Business Development",
+      "Prospecting",
+      "Inventory Management",
+      "Customer Service",
+      "Transportation",
+      "Logistics",
+      "Branding",
+      "OSHA",
+      "Relationship Building",
+      "Networking",
+      "Sales/Market Analysis"
+    ],
+    "cv_exps": [
+      [
+        "Business Development",
+        "2014-09",
+        "cur"
+      ],
+      [
+        "Director of New Products",
+        "2013-03",
+        "2014-08"
+      ],
+      [
+        "Director of Sales and Marketing/Business Development Manager",
+        "2006-05",
+        "2013-03"
+      ],
+      [
+        "Business Development Associate",
+        "2003-01",
+        "2006-05"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Bachelor of Science",
+        "Marketing and Legal Studies in Business"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "PASS",
+      "oracle_gate_failures": [],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 86.87,
+      "oracle_relevance_grade": 4,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 1.0,
+      "oracle_total_years": 23.75,
+      "oracle_relevant_years": 23.75,
+      "pair_tfidf_similarity": 0.2445
+    }
+  },
+  {
+    "pair_id": "HF-16324__KAG-18328743",
+    "macro_industry": "Sales & Business Development",
+    "cv_industry": "Sales & Business Development",
+    "sampling_tier": "TIER_B_SAME_IND_HARD_NEG",
+    "holdout_split": "DOUBLE_HOLDOUT_VAL",
+    "jd_title": "Business Development Manager",
+    "jd_req_skills": [
+      "Negotiation*",
+      "Business Development",
+      "Prospecting",
+      "Revenue Growth"
+    ],
+    "jd_req_yrs": 4.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Sales",
+    "cv_skills": [
+      "Communications",
+      "Bookkeeping",
+      "literate",
+      "MS Excel",
+      "Microsoft Word",
+      "AS400",
+      "accounting",
+      "advertising",
+      "balance",
+      "Computer",
+      "Human Relations",
+      "Management Training"
+    ],
+    "cv_exps": [
+      [
+        "Sales",
+        "2004-05",
+        "2007-08"
+      ],
+      [
+        "sales and marketing",
+        "1997-04",
+        "2004-05"
+      ],
+      [
+        "Key Account Sales Representative",
+        "1972-02",
+        "1996-03"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "Management Training Programs at Florida State - Dudley M. Hughes, Macon, Georgia May, 1966 - Jul, 1968) Graduated 2 years of accounting and Bookkeeping,1967,1968 Management Training Programs at Florida State University, Principles and Methods of Persuasive Communications, Effective Human Relations as applied to sales",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "EDUCATION",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 37.24,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 1.0,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 34.41,
+      "oracle_relevant_years": 34.41,
+      "pair_tfidf_similarity": 0.1038
+    }
+  },
+  {
+    "pair_id": "HF-6540__KAG-51769822",
+    "macro_industry": "Sales & Business Development",
+    "cv_industry": "Human Resources",
+    "sampling_tier": "TIER_C_ADJACENT_IND",
+    "holdout_split": "DOUBLE_HOLDOUT_TEST",
+    "jd_title": "Business Development Executive",
+    "jd_req_skills": [
+      "B2B Sales*",
+      "CRM",
+      "Prospecting",
+      "Procurement"
+    ],
+    "jd_req_yrs": 1.0,
+    "jd_req_edu": "",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "HR Specialist",
+    "cv_skills": [
+      "Employee Relations",
+      "Payroll",
+      "Customer Service",
+      "Bookkeeping",
+      "Purchasing",
+      "Billing",
+      "Freight",
+      "Administration/",
+      "Accounting/HR",
+      "Administration / Office support Purchasing",
+      "Inventory (PO/PR)",
+      "Real Estate / Leasing"
+    ],
+    "cv_exps": [
+      [
+        "HR Specialist",
+        "2014-06",
+        "2014-06"
+      ],
+      [
+        "Leasing Agent",
+        "2012-10",
+        "2014-04"
+      ],
+      [
+        "Administrative Assistant",
+        "2006-09",
+        "2012-10"
+      ],
+      [
+        "French Speaking Executive Assistant",
+        "2005-08",
+        "2006-09"
+      ]
+    ],
+    "cv_edus": [
+      [
+        "BA",
+        "Administration Commercial\nAdministration"
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [
+      "English(Fluent)",
+      "French(Fluent)"
+    ],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 35.43,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.45,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 15.09,
+      "oracle_relevant_years": 7.17,
+      "pair_tfidf_similarity": 0.0222
+    }
+  },
+  {
+    "pair_id": "HF-15826__KAG-12334140",
+    "macro_industry": "Sales & Business Development",
+    "cv_industry": "IT & Software",
+    "sampling_tier": "TIER_D_CROSS_IND_NEG",
+    "holdout_split": "DEV_CALIBRATION",
+    "jd_title": "Guest Sales Executive",
+    "jd_req_skills": [
+      "Hospitality*",
+      "Account Management"
+    ],
+    "jd_req_yrs": 10.0,
+    "jd_req_edu": "Bachelor's Degree",
+    "jd_certs": [],
+    "jd_langs": [],
+    "cv_title": "Production Associate",
+    "cv_skills": [
+      "Risk Management",
+      "Maintenance",
+      "Scheduling",
+      "Accounting",
+      "administrative",
+      "agency",
+      "Basic Programming",
+      "Bookkeeping",
+      "Business Communication",
+      "hardware",
+      "Finance",
+      "fundraising"
+    ],
+    "cv_exps": [
+      [
+        "Production Associate",
+        "2006-03",
+        ""
+      ],
+      [
+        "Information Technology Technician",
+        "2000-01",
+        ""
+      ],
+      [
+        "Information Technology Technician",
+        "1996-02",
+        ""
+      ]
+    ],
+    "cv_edus": [
+      [
+        "KnowledgeSoft, Inc., Mechanicsburg, PA, 3/1997\nCourses in Intranetware 4.11 Administration and 4.1a Advanced Administration",
+        null
+      ],
+      [
+        "B.S.B.A",
+        "Business Administration/Office Administration"
+      ],
+      [
+        "Business Communication, Business Programming, Marketing, Finance, IBM Software Applications, and Management",
+        null
+      ]
+    ],
+    "cv_certs": [],
+    "cv_langs": [],
+    "oracle": {
+      "oracle_gate_status": "FAIL",
+      "oracle_gate_failures": [
+        "DOMAIN_MISMATCH",
+        "EXPERIENCE",
+        "SKILL"
+      ],
+      "oracle_gate_unknowns": [],
+      "oracle_competency_score": 28.03,
+      "oracle_relevance_grade": 1,
+      "oracle_domain_compat": 0.15,
+      "oracle_mandatory_skill_ratio": 0.0,
+      "oracle_total_years": 30.75,
+      "oracle_relevant_years": 0.0,
+      "pair_tfidf_similarity": 0.0261
+    }
+  }
+]

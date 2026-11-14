@@ -46,6 +46,14 @@ const candidateJobDetailInclude = {
       requirementType: true,
     },
   },
+  jobLanguages: {
+    select: {
+      id: true,
+      language: true,
+      proficiency: true,
+      requirementType: true,
+    },
+  },
 } satisfies Prisma.JobPostingInclude;
 
 type CandidateJobListRecord = Prisma.JobPostingGetPayload<{
@@ -110,6 +118,14 @@ export class JobsService {
       dto.certificates?.map((c) => ({
         certificateName: c.certificateName,
         requirementType: c.requirementType,
+      })) || [];
+
+    // Prepare languages data if provided
+    const languagesData =
+      dto.languages?.map((l) => ({
+        language: l.language,
+        proficiency: l.proficiency ?? null,
+        requirementType: l.requirementType,
       })) || [];
 
     // Ensure job code is unique
@@ -179,6 +195,9 @@ export class JobsService {
           jobCertificates: {
             create: certsData,
           },
+          jobLanguages: {
+            create: languagesData,
+          },
         },
         include: {
           department: true,
@@ -187,6 +206,7 @@ export class JobsService {
             include: { skill: true },
           },
           jobCertificates: true,
+          jobLanguages: true,
           applications: {
             include: {
               aiMatchingResults: { take: 1, orderBy: { version: 'desc' } },
@@ -731,6 +751,12 @@ export class JobsService {
         name: certificate.certificateName,
         requirementType: certificate.requirementType,
       })),
+      languages: (job.jobLanguages ?? []).map((lang) => ({
+        id: lang.id,
+        language: lang.language,
+        proficiency: lang.proficiency,
+        requirementType: lang.requirementType,
+      })),
       hasApplied: !!application,
       application,
     };
@@ -774,6 +800,7 @@ export class JobsService {
           include: { skill: true },
         },
         jobCertificates: true,
+        jobLanguages: true,
         _count: {
           select: { applications: true },
         },
@@ -900,6 +927,18 @@ export class JobsService {
       };
     }
 
+    // Handle languages update if provided
+    if (dto.languages) {
+      updateData.jobLanguages = {
+        deleteMany: {},
+        create: dto.languages.map((l) => ({
+          language: l.language,
+          proficiency: l.proficiency ?? null,
+          requirementType: l.requirementType,
+        })),
+      };
+    }
+
     const updated = await this.prisma.jobPosting.update({
       where: { id },
       data: updateData,
@@ -910,6 +949,7 @@ export class JobsService {
           include: { skill: true },
         },
         jobCertificates: true,
+        jobLanguages: true,
       },
     });
 
@@ -959,6 +999,7 @@ export class JobsService {
           include: { skill: true },
         },
         jobCertificates: true,
+        jobLanguages: true,
       },
     });
 
@@ -1013,6 +1054,7 @@ export class JobsService {
           include: { skill: true },
         },
         jobCertificates: true,
+        jobLanguages: true,
       },
     });
 

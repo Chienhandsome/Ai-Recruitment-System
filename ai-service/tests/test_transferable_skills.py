@@ -326,8 +326,8 @@ def test_multi_industry_hospitality_opera_to_smile():
     )
     res_down = matching_engine.evaluate(req_down)
     assert res_down.mandatory_status == "CONDITIONAL_PASS"
+    assert res_down.mandatory_score_cap is None
     assert res_down.match_level == "HIGH"
-    assert res_down.overall_score <= 88.0
     assert "CHUYỂN GIAO NĂNG LỰC" in res_down.summary
 
     # 2. Smile PMS -> Opera PMS (FAIL - Upward transfer cannot pass mandatory gate)
@@ -407,8 +407,8 @@ def test_multi_industry_data_bi_peer_transfer():
     )
     res = matching_engine.evaluate(req)
     assert res.mandatory_status == "CONDITIONAL_PASS"
+    assert res.mandatory_score_cap is None
     assert res.match_level == "HIGH"
-    assert res.overall_score <= 88.0
 
 
 def test_multi_industry_hr_peer_transfer():
@@ -496,12 +496,12 @@ def test_multi_industry_engineering_solidworks_to_autocad():
     assert res.match_level == "HIGH"
 
 
-def test_multi_industry_accounting_sap_to_misa_and_cap():
+def test_multi_industry_accounting_sap_to_misa_and_orthogonal_gate():
     """
     Accounting & Finance Industry:
     SAP ERP -> MISA: Downward transfer (0.95 credit).
     Candidate with SAP ERP satisfies mandatory MISA -> CONDITIONAL_PASS.
-    Score is capped at 88.0 max to ensure strict gate discipline.
+    Under the orthogonal gate policy, no artificial score cap is applied to overall_score.
     """
     req = EvaluationRequest(
         application_id="app-acc-01",
@@ -541,7 +541,7 @@ def test_multi_industry_accounting_sap_to_misa_and_cap():
     )
     res = matching_engine.evaluate(req)
     assert res.mandatory_status == "CONDITIONAL_PASS"
-    assert res.overall_score <= 88.0
+    assert res.mandatory_score_cap is None
     assert res.match_level == "HIGH"
     assert "Ramp-up" in res.summary
 

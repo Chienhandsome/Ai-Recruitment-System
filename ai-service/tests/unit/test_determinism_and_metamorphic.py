@@ -26,7 +26,7 @@ def test_evaluation_determinism(mock_semantic_matcher, valid_payload):
         assert current_result.skills_score == pytest.approx(first_result.skills_score, abs=1e-5)
         assert current_result.experience_score == pytest.approx(first_result.experience_score, abs=1e-5)
         assert current_result.education_score == pytest.approx(first_result.education_score, abs=1e-5)
-        assert current_result.project_score == pytest.approx(first_result.project_score, abs=1e-5)
+        assert current_result.other_score == pytest.approx(first_result.other_score, abs=1e-5)
         assert current_result.match_level == first_result.match_level
         assert current_result.missing_required_skills == first_result.missing_required_skills
 

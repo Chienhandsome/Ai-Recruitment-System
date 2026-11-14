@@ -76,13 +76,16 @@ export function groupSkillEvidence(matched: unknown, evidence: unknown, required
     const direct = excerpts.some(({ source }) => /^(kinh nghiệm|dự án):/i.test(source));
     const kind = inferred ? "inferred" : direct ? "direct" : sources.includes("skills_list") ? "declared" : "unknown";
     const years = record(skill.years_gap);
+    const transferCredit = typeof skill.transfer_credit === "number" && skill.transfer_credit > 0
+      ? `Tỷ lệ chuyển giao kỹ năng: ${Math.round(skill.transfer_credit * 100)}%`
+      : "";
     groups[kind].push({
       name,
       requirement: required.has(key) || skill.isMandatory === true
         ? "Bắt buộc"
         : skill.isMandatory === false ? "Ưu tiên" : null,
       sources: [...new Set(sources.map(displaySource).filter(Boolean))],
-      notes: [text(skill.transfer_explanation), text(years.penalty_msg || years.bonus_msg)].filter(Boolean),
+      notes: [text(skill.transfer_explanation), transferCredit, text(years.penalty_msg || years.bonus_msg)].filter(Boolean),
       excerpts,
     });
   }

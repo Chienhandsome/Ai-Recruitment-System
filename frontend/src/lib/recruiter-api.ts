@@ -38,6 +38,8 @@ export interface JobPostingData {
   maxSalary?: number;
   currency?: string;
   jobCertificates?: { id?: string; certificateName: string; requirementType?: string }[];
+  jobLanguages?: { id?: string; language: string; proficiency?: string | null; requirementType?: string }[];
+  languages?: { id?: string; language: string; proficiency?: string | null; requirementType?: string }[];
   categoryId?: string;
   category?: {
     id: string;
@@ -395,7 +397,7 @@ export async function adjustJobQuota(
     try {
       const parsed = JSON.parse(text);
       if (parsed.message) message = parsed.message;
-    } catch {}
+    } catch { }
     throw new Error(message);
   }
 
@@ -422,7 +424,7 @@ export async function extendJobExpiry(
     try {
       const parsed = JSON.parse(text);
       if (parsed.message) message = parsed.message;
-    } catch {}
+    } catch { }
     throw new Error(message);
   }
 
@@ -430,15 +432,22 @@ export async function extendJobExpiry(
 }
 
 export async function getRecruiterJobDetail(token: string, jobId: string): Promise<JobPostingData> {
+  if (!jobId?.trim()) {
+    throw new Error('Thiếu mã tin tuyển dụng hợp lệ');
+  }
+
   const res = await fetch(`${API_URL}/jobs/${jobId}`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
-    next: { revalidate: 0 },
+    cache: 'no-store',
   });
 
   if (!res.ok) {
-    throw new Error('Failed to fetch job detail');
+    throw new RecruiterApiError(
+      await readRecruiterApiError(res, 'Failed to fetch job detail'),
+      res.status,
+    );
   }
 
   return res.json();

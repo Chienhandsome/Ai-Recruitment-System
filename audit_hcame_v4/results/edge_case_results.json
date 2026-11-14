@@ -1,0 +1,2965 @@
+{
+  "total_cases": 58,
+  "passed_expectation": 38,
+  "failed_expectation": 20,
+  "metamorphic_skill_order_invariant": true,
+  "metamorphic_scores": [
+    95.18,
+    95.18
+  ],
+  "failures_by_severity": {
+    "P0": 8,
+    "P1": 11,
+    "P2": 1
+  },
+  "results": [
+    {
+      "test_id": "EC-SK-01",
+      "group": "Skill Matching",
+      "scenario": "Exact skill match vs Alias match (ReactJS/CSKH/Golang)",
+      "expected": "All 3 aliases pass mandatory gate (PASS, skill_score >= 0.85)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=PASS, skill=99.25",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/utils/normalizer.py:SKILL_ALIASES",
+      "actual": {
+        "overall_score": 95.18,
+        "base_score": 95.18,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 99.25,
+        "experience_score": 84.93,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "React",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          },
+          {
+            "name": "Go",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          },
+          {
+            "name": "Customer Service",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.86,
+        "temporal_recency_score": 0.95,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-02",
+      "group": "Skill Matching",
+      "scenario": "Fuzzy/Short-Token Collision Guard (C vs C++/CSS; Java vs JavaScript; Go vs Google Analytics)",
+      "expected": "All 3 must NOT exact-match and mandatory_status == FAIL with 0 matched exact",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, missing_req=['C', 'Java', 'Go']",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/utils/normalizer.py + app/services/matching/generic_matcher.py:_match_skills",
+      "actual": {
+        "overall_score": 39.63,
+        "base_score": 39.63,
+        "match_level": "LOW",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "C",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'C'."
+          },
+          {
+            "type": "SKILL",
+            "requirement": "Java",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Java'."
+          },
+          {
+            "type": "SKILL",
+            "requirement": "Go",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Go'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 32.11,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "C",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          },
+          {
+            "name": "Java",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          },
+          {
+            "name": "Go",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "C",
+          "Java",
+          "Go"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": 0.826,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-03",
+      "group": "Skill Matching",
+      "scenario": "Non-substitutable trap: Docker candidate applying for mandatory Kubernetes JD (upward)",
+      "expected": "Docker must NOT pass mandatory Kubernetes (FAIL), and credit <= 0.65 (not treated as equivalent)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, skill=65.0, matched=[SkillInfo(name='Kubernetes', isMandatory=True, source='Kỹ năng chuyển giao: Docker', transfer_credit=0.65, requires_interview_verification=False)]",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/transferable_skills.py:_directed_rules",
+      "actual": {
+        "overall_score": 77.28,
+        "base_score": 77.28,
+        "match_level": "HIGH",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.65,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Kubernetes",
+            "candidateValue": "Nền tảng 'Docker' (4.9 năm) - Chuyển giao cơ sở lên chuyên sâu (UPWARD 65%)",
+            "status": "FAIL",
+            "reason": "Kỹ năng bắt buộc 'Kubernetes' đòi hỏi kiến trúc/năng lực chuyên sâu. Ứng viên mới có kỹ năng nền tảng cơ sở 'Docker' (Docker là nền tảng container tốt để tiếp cận Kubernetes (Cần đào tạo thêm về orchestration)), mức độ tương thích 65% không đủ điều kiện thay thế độc lập cho tiêu chuẩn tiên quyết."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 65.0,
+        "experience_score": 70.95,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Kubernetes",
+            "isMandatory": true,
+            "source": "Kỹ năng chuyển giao: Docker",
+            "transfer_credit": 0.65,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [
+          "Kubernetes"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.7,
+        "late_interaction_score": 0.866,
+        "temporal_recency_score": 0.85,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-04",
+      "group": "Skill Matching",
+      "scenario": "Downward transferable: Kubernetes candidate applying for mandatory Docker JD",
+      "expected": "K8s -> Docker downward transfer yields CONDITIONAL_PASS and high transferable credit",
+      "passed_audit_expectation": true,
+      "observed_note": "status=CONDITIONAL_PASS, skill=95.0",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/transferable_skills.py",
+      "actual": {
+        "overall_score": 92.53,
+        "base_score": 92.53,
+        "match_level": "HIGH",
+        "mandatory_status": "CONDITIONAL_PASS",
+        "mandatory_ratio": 0.95,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 95.0,
+        "experience_score": 81.78,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Docker",
+            "isMandatory": true,
+            "source": "Kỹ năng chuyển giao: Kubernetes",
+            "transfer_credit": 0.95,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.847,
+        "temporal_recency_score": 0.85,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-05",
+      "group": "Skill Matching",
+      "scenario": "Non-substitutable trap: HTML/CSS candidate applying for mandatory JavaScript",
+      "expected": "HTML/CSS must NOT satisfy mandatory JavaScript (mandatory_status == FAIL, skill_score < 50)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, skill=0.0",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/generic_matcher.py + knowledge_graph.py",
+      "actual": {
+        "overall_score": 52.29,
+        "base_score": 52.29,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "JavaScript",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'JavaScript'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 74.31,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "JavaScript",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "JavaScript"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.873,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-06",
+      "group": "Skill Matching",
+      "scenario": "Non-substitutable trap: SEO candidate applying for mandatory Performance Marketing",
+      "expected": "SEO must NOT pass mandatory Performance Marketing (mandatory_status == FAIL, skill_score < 50)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, skill=0.0, matched=[]",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/generic_matcher.py",
+      "actual": {
+        "overall_score": 55.61,
+        "base_score": 55.61,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Performance Marketing",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Performance Marketing'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 85.35,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "Performance Marketing",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Performance Marketing"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.853,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-07",
+      "group": "Skill Matching",
+      "scenario": "Non-substitutable trap: Financial Accounting vs mandatory Tax Accounting",
+      "expected": "Financial Accounting must NOT pass mandatory Tax Accounting (FAIL, should not treat as full substitute)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, skill=0.0, matched=[]",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/generic_matcher.py + transferable_skills.py",
+      "actual": {
+        "overall_score": 53.4,
+        "base_score": 53.4,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Tax Accounting",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Tax Accounting'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 78.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "Tax Accounting",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Tax Accounting"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.858,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-08",
+      "group": "Skill Matching",
+      "scenario": "Non-substitutable trap: UI Design vs mandatory UX Research",
+      "expected": "UI Design must NOT pass mandatory UX Research (FAIL, skill_score < 50)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, skill=0.0",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/generic_matcher.py",
+      "actual": {
+        "overall_score": 49.26,
+        "base_score": 49.26,
+        "match_level": "LOW",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "UX Research",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'UX Research'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 64.2,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "UX Research",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "UX Research"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.811,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-09",
+      "group": "Skill Matching",
+      "scenario": "Non-substitutable trap: Retail Sales vs mandatory Business Development",
+      "expected": "Sales must NOT pass mandatory Business Development (FAIL, skill_score < 50)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, skill=0.0",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/generic_matcher.py",
+      "actual": {
+        "overall_score": 40.33,
+        "base_score": 40.33,
+        "match_level": "LOW",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Business Development",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Business Development'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 34.43,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "Business Development",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Business Development"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": 0.837,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-10",
+      "group": "Skill Matching",
+      "scenario": "Negation filter & Currently-learning filter ('Chưa từng có kinh nghiệm Kubernetes', 'Đang học Docker')",
+      "expected": "Both negated Kubernetes and currently-learning Docker must FAIL mandatory and score ~0 skill",
+      "passed_audit_expectation": false,
+      "observed_note": "status=FAIL, skill=24.05, matched=[SkillInfo(name='Docker', isMandatory=True, source='Kỹ năng chuyển giao: Đang học Docker', transfer_credit=0.82, requires_interview_verification=False)]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:NEGATION_PATTERNS",
+      "actual": {
+        "overall_score": 62.98,
+        "base_score": 62.98,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.41,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Kubernetes",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Kubernetes'."
+          },
+          {
+            "type": "SKILL",
+            "requirement": "Docker",
+            "candidateValue": "Chuyển giao 'Đang học Docker' (82%) - Chưa đạt chuẩn bắt buộc",
+            "status": "FAIL",
+            "reason": "Kỹ năng 'Đang học Docker' chưa đủ độ chín để thay thế hoàn toàn cho kỹ năng bắt buộc 'Docker'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 24.05,
+        "experience_score": 77.87,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Docker",
+            "isMandatory": true,
+            "source": "Kỹ năng chuyển giao: Đang học Docker",
+            "transfer_credit": 0.82,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [
+          {
+            "name": "Kubernetes",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Kubernetes",
+          "Docker"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.7,
+        "late_interaction_score": 0.783,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-11",
+      "group": "Skill Matching",
+      "scenario": "Passive/unverified skill mention vs direct skill without usage evidence",
+      "expected": "Passive mention 'Biết sơ qua' must NOT pass mandatory gate cleanly and triggers verification warning",
+      "passed_audit_expectation": false,
+      "observed_note": "status=PASS, skill=91.2, matched=[{'name': 'PostgreSQL', 'isMandatory': True, 'source': 'Kinh nghiệm: Backend Intern', 'transfer_credit': None, 'requires_interview_verification': False}]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:_search_in_context",
+      "actual": {
+        "overall_score": 78.48,
+        "base_score": 78.48,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 0.95,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 91.2,
+        "experience_score": 40.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "PostgreSQL",
+            "isMandatory": true,
+            "source": "Kinh nghiệm: Backend Intern",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.808,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-12",
+      "group": "Skill Matching",
+      "scenario": "Skill mentioned ONLY in skills[] with ZERO usage evidence in work_experiences",
+      "expected": "Unverified skills in wrong-domain CV should be flagged / penalized rather than receiving full 100% skill score",
+      "passed_audit_expectation": false,
+      "observed_note": "status=PASS, skill=97.75 (ACTUAL: claimed skills without experience evidence)",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_skills",
+      "actual": {
+        "overall_score": 78.42,
+        "base_score": 78.42,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 97.75,
+        "experience_score": 31.08,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Java",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          },
+          {
+            "name": "Kafka",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": 0.851,
+        "temporal_recency_score": 0.85,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-13",
+      "group": "Skill Matching",
+      "scenario": "Duplicate skill stuffing (5x React, 0x Next.js)",
+      "expected": "Duplicate React must fail Next.js and apply density penalty p_density < 1.0",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, skill=12.0, missing=['Next.js']",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_skills (p_density)",
+      "actual": {
+        "overall_score": 60.71,
+        "base_score": 60.71,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.5,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Next.js",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Next.js'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 12.0,
+        "experience_score": 86.37,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "React",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [
+          {
+            "name": "Next.js",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Next.js"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.81,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-14",
+      "group": "Skill Matching",
+      "scenario": "Mandatory/Optional 82%/18% weighting & Recency Decay (8-yr stale skill vs current)",
+      "expected": "Stale 2017 Java must score strictly below 100.0 due to temporal decay",
+      "passed_audit_expectation": true,
+      "observed_note": "skill_score=91.75, temporal_recency=0.45",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/temporal_engine.py + generic_matcher.py",
+      "actual": {
+        "overall_score": 89.09,
+        "base_score": 89.09,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 91.75,
+        "experience_score": 74.62,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Java",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.842,
+        "temporal_recency_score": 0.45,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.05,
+          "promotion_count": 1,
+          "velocity_label": "STEADY_GROWTH",
+          "trajectory_evidence": "Quỹ đạo phát triển thăng tiến đều đặn qua các vị trí công việc."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-15",
+      "group": "Skill Matching",
+      "scenario": "Skill years below 0.3 * minimum_years threshold (6 months vs 5 yrs req)",
+      "expected": "0.6 yrs Java < 0.3 * 5.0 (1.5 yrs) must FAIL mandatory gate on exact skill",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, skill=43.4, missing_req=['Java']",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:524-527",
+      "actual": {
+        "overall_score": 68.74,
+        "base_score": 68.74,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.2,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Java",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Java'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 43.4,
+        "experience_score": 71.27,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Java",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [
+          "Java"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.791,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-01",
+      "group": "Experience Matching",
+      "scenario": "5 yrs total experience, only 1 yr relevant vs 4 yrs required (CRITICAL TOTAL-VS-RELEVANT TEST)",
+      "expected": "Only 1 yr relevant < 4.0 yrs required -> MUST FAIL Experience Mandatory Gate (or Flag Level)",
+      "passed_audit_expectation": false,
+      "observed_note": "status=PASS, exp_score=35.43, failures=[]",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/score_engine.py:188-201 + generic_matcher.py:1379",
+      "actual": {
+        "overall_score": 80.63,
+        "base_score": 80.63,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 35.43,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Java",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": 0.843,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "EXPERIENCED_STABLE",
+          "trajectory_evidence": "Quỹ đạo làm việc ổn định tại các vị trí chuyên môn tương đương."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-02",
+      "group": "Experience Matching",
+      "scenario": "4 yrs unrelated industry experience (Pastry Chef applying for 3 yrs Backend Engineer)",
+      "expected": "0 yrs relevant engineering experience < 3.0 required -> MUST FAIL Experience gate & low experience_score",
+      "passed_audit_expectation": false,
+      "observed_note": "status=NOT_APPLICABLE, exp_score=31.84, failures=[]",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/score_engine.py:188-201",
+      "actual": {
+        "overall_score": 79.55,
+        "base_score": 79.55,
+        "match_level": "HIGH",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 31.84,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": 0.793,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-03",
+      "group": "Experience Matching",
+      "scenario": "Overlapping employment intervals (3 concurrent jobs in 2 yrs = 2.0 real yrs vs 4.0 req)",
+      "expected": "Interval union merges overlaps to ~2.0 yrs < 4.0 -> MUST FAIL Experience gate",
+      "passed_audit_expectation": false,
+      "observed_note": "status=NOT_APPLICABLE, exp=69.99, failures=[]",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/generic_matcher.py:_merge_intervals",
+      "actual": {
+        "overall_score": 91.0,
+        "base_score": 91.0,
+        "match_level": "HIGH",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 69.99,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.842,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "EXPERIENCED_STABLE",
+          "trajectory_evidence": "Quỹ đạo làm việc ổn định tại các vị trí chuyên môn tương đương."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-04",
+      "group": "Experience Matching",
+      "scenario": "Freelance-only experience (0.76 discount factor check)",
+      "expected": "Freelance discount applies (~0.76 multiplier) while allowing experience credit when tenure >= 4.0 yrs",
+      "passed_audit_expectation": true,
+      "observed_note": "status=NOT_APPLICABLE, exp_score=71.28",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/generic_matcher.py:1395",
+      "actual": {
+        "overall_score": 91.38,
+        "base_score": 91.38,
+        "match_level": "HIGH",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 71.28,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.876,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-05",
+      "group": "Experience Matching",
+      "scenario": "Internship-only experience applying to Senior Engineer (0.40 cap check)",
+      "expected": "Intern-only experience on Senior role capped <= 40.0 and FAILS experience gate",
+      "passed_audit_expectation": false,
+      "observed_note": "status=NOT_APPLICABLE, exp_score=40.0",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:1390",
+      "actual": {
+        "overall_score": 82.0,
+        "base_score": 82.0,
+        "match_level": "HIGH",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 40.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.86,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-06",
+      "group": "Experience Matching",
+      "scenario": "Missing work experience dates (start_date=None, end_date=None, is_current=False)",
+      "expected": "Per Decision C, missing date evidence should yield UNKNOWN (not silent 0.0 yrs FAIL or fabricated current date)",
+      "passed_audit_expectation": false,
+      "observed_note": "ACTUAL status=NOT_APPLICABLE, exp_score=52.98, failures=[]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:1446 + score_engine.py",
+      "actual": {
+        "overall_score": 85.89,
+        "base_score": 85.89,
+        "match_level": "HIGH",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 52.98,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.887,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-07",
+      "group": "Experience Matching",
+      "scenario": "Title Inflation ('VP of Engineering' maintaining 1 WordPress blog, 0 team)",
+      "expected": "Auditor flags executive title inflation AND inflated experience/overall score should be penalized",
+      "passed_audit_expectation": false,
+      "observed_note": "flags=[], overall=98.42, exp=94.75",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/fraud_auditor.py + score_engine.py",
+      "actual": {
+        "overall_score": 98.42,
+        "base_score": 98.42,
+        "match_level": "HIGH",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 94.75,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.873,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-08",
+      "group": "Experience Matching",
+      "scenario": "Career Velocity FAST_TRACK (1.10x) vs STEADY vs NORMAL — verify whether multiplier affects score",
+      "expected": "Document whether career_velocity multiplier (1.10x) actually modifies experience_score or is diagnostic-only",
+      "passed_audit_expectation": true,
+      "observed_note": "velocity={'velocity_score': 1.05, 'promotion_count': 1, 'velocity_label': 'STEADY_GROWTH', 'trajectory_evidence': 'Quỹ đạo phát triển thăng tiến đều đặn qua các vị trí công việc.'}, exp_score=96.52",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/temporal_engine.py:calculate_career_velocity + generic_matcher.py",
+      "actual": {
+        "overall_score": 98.96,
+        "base_score": 98.96,
+        "match_level": "HIGH",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 96.52,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.829,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.05,
+          "promotion_count": 1,
+          "velocity_label": "STEADY_GROWTH",
+          "trajectory_evidence": "Quỹ đạo phát triển thăng tiến đều đặn qua các vị trí công việc."
+        }
+      }
+    },
+    {
+      "test_id": "EC-ED-01",
+      "group": "Education Matching",
+      "scenario": "Exact Degree + Compatible Major (Bachelor CS vs Bachelor CS)",
+      "expected": "edu_score == 100.0 and PASS",
+      "passed_audit_expectation": true,
+      "observed_note": "edu=100.0, status=NOT_APPLICABLE",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_education",
+      "actual": {
+        "overall_score": 70.0,
+        "base_score": 70.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-ED-02",
+      "group": "Education Matching",
+      "scenario": "Higher degree in INCOMPATIBLE major (Master Philosophy vs Bachelor Accounting) vs Bachelor Philosophy",
+      "expected": "Both Master Philosophy and Bachelor Philosophy fail major gate; Master MUST NOT outscore Bachelor on wrong major",
+      "passed_audit_expectation": false,
+      "observed_note": "ACTUAL status=FAIL, edu_score=55.0 (Master wrong major gets 55 vs Bachelor 40!)",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:2520-2524",
+      "actual": {
+        "overall_score": 63.25,
+        "base_score": 63.25,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [
+          {
+            "type": "EDUCATION",
+            "requirement": "Chuyên ngành đào tạo phù hợp: Senior Accountant",
+            "candidateValue": "Philosophy",
+            "status": "FAIL",
+            "reason": "Chuyên ngành đào tạo (Philosophy) không thuộc khối chuyên môn phù hợp với vị trí Senior Accountant (Senior Accountant)."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 55.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-ED-03",
+      "group": "Education Matching",
+      "scenario": "Bachelor wrong major comparison baseline (Bachelor Philosophy vs Bachelor Accounting)",
+      "expected": "Must fail major gate (FAIL) and score <= 45.0",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, edu_score=40.0",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:2520-2524",
+      "actual": {
+        "overall_score": 61.0,
+        "base_score": 61.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [
+          {
+            "type": "EDUCATION",
+            "requirement": "Chuyên ngành đào tạo phù hợp: Senior Accountant",
+            "candidateValue": "Philosophy",
+            "status": "FAIL",
+            "reason": "Chuyên ngành đào tạo (Philosophy) không thuộc khối chuyên môn phù hợp với vị trí Senior Accountant (Senior Accountant)."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 40.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-ED-04",
+      "group": "Education Matching",
+      "scenario": "Cross-major with 7 yrs relevant experience (Decision A: Experience-based Waiver test)",
+      "expected": "Verify Decision A behavior: currently NO experience-based education waiver exists -> returns FAIL on EDUCATION",
+      "passed_audit_expectation": true,
+      "observed_note": "ACTUAL status=PASS, failures=[] (NO waiver implemented)",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_education",
+      "actual": {
+        "overall_score": 96.97,
+        "base_score": 96.97,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 94.4,
+        "education_score": 91.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Java",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.852,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-ED-05",
+      "group": "Education Matching",
+      "scenario": "Missing candidate education (educations=[]) when Bachelor CS is required (Decision C UNKNOWN test)",
+      "expected": "Per Decision C, missing CV educations should be UNKNOWN rather than automatically PASS or hard FAIL",
+      "passed_audit_expectation": false,
+      "observed_note": "ACTUAL status=NOT_APPLICABLE, edu_score=0.0, failures=[]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:2495",
+      "actual": {
+        "overall_score": 55.0,
+        "base_score": 55.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 0.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-ED-06",
+      "group": "Education Matching",
+      "scenario": "CV provides degree='Bachelor' with major=None when CS major required (Major bypass bug!)",
+      "expected": "Unknown major must NOT pass Computer Science major requirement (should be UNKNOWN or FAIL, not PASS 100%)",
+      "passed_audit_expectation": false,
+      "observed_note": "ACTUAL status=NOT_APPLICABLE, edu_score=50.0",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/generic_matcher.py:2513 (major_passed = True if not best_major)",
+      "actual": {
+        "overall_score": 62.5,
+        "base_score": 62.5,
+        "match_level": "MEDIUM",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 50.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-01",
+      "group": "Certificate & Language",
+      "scenario": "IELTS 6.0 vs required mandatory IELTS 6.5",
+      "expected": "Below required threshold -> mandatory_status == FAIL (LANGUAGE)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, other=92.31, failures=[{'type': 'LANGUAGE', 'requirement': 'English IELTS 6.5', 'candidateValue': 'IELTS 6.0', 'status': 'FAIL', 'reason': \"Yêu cầu ngoại ngữ bắt buộc 'English IELTS 6.5' chưa được thỏa mãn (Giá trị ứng viên: IELTS 6.0).\"}]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/language_matcher.py",
+      "actual": {
+        "overall_score": 68.85,
+        "base_score": 68.85,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [
+          {
+            "type": "LANGUAGE",
+            "requirement": "English IELTS 6.5",
+            "candidateValue": "IELTS 6.0",
+            "status": "FAIL",
+            "reason": "Yêu cầu ngoại ngữ bắt buộc 'English IELTS 6.5' chưa được thỏa mãn (Giá trị ứng viên: IELTS 6.0)."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 92.31,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-02",
+      "group": "Certificate & Language",
+      "scenario": "Wrong Language: JLPT N1 (Japanese) vs required English IELTS 6.5",
+      "expected": "Japanese must never satisfy English -> FAIL (LANGUAGE)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, other=0.0, failures=[{'type': 'LANGUAGE', 'requirement': 'English IELTS 6.5', 'candidateValue': 'Không có / Chưa đạt', 'status': 'FAIL', 'reason': \"Yêu cầu ngoại ngữ bắt buộc 'English IELTS 6.5' chưa được thỏa mãn (Giá trị ứng viên: Thiếu).\"}]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/language_matcher.py",
+      "actual": {
+        "overall_score": 55.0,
+        "base_score": 55.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [
+          {
+            "type": "LANGUAGE",
+            "requirement": "English IELTS 6.5",
+            "candidateValue": "Không có / Chưa đạt",
+            "status": "FAIL",
+            "reason": "Yêu cầu ngoại ngữ bắt buộc 'English IELTS 6.5' chưa được thỏa mãn (Giá trị ứng viên: Thiếu)."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 0.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-03",
+      "group": "Certificate & Language",
+      "scenario": "Expired mandatory certificate check (expiry_date='2020-01-01')",
+      "expected": "Expired mandatory cert MUST NOT pass (Schema drops expiry_date silently!)",
+      "passed_audit_expectation": false,
+      "observed_note": "ACTUAL status=PASS, other=100.0",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/schemas/matching.py:62-64 (CandidateCertificate lacks expiry_date)",
+      "actual": {
+        "overall_score": 70.0,
+        "base_score": 70.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-04",
+      "group": "Certificate & Language",
+      "scenario": "False Certificate Equivalence in EQUIVALENCES dict (Docker Certified Associate vs AWS Solutions Architect; Six Sigma vs PMP)",
+      "expected": "Docker Certified Associate is NOT equivalent to AWS Certified Solutions Architect -> MUST FAIL",
+      "passed_audit_expectation": false,
+      "observed_note": "ACTUAL status=PASS, other=95.0",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_certificates EQUIVALENCES",
+      "actual": {
+        "overall_score": 69.25,
+        "base_score": 69.25,
+        "match_level": "MEDIUM",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 95.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.7,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-05",
+      "group": "Certificate & Language",
+      "scenario": "Six Sigma Black Belt vs mandatory PMP equivalence bug",
+      "expected": "Six Sigma Green Belt is NOT equivalent to PMP -> MUST FAIL",
+      "passed_audit_expectation": false,
+      "observed_note": "ACTUAL status=PASS, other=95.0",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_certificates EQUIVALENCES",
+      "actual": {
+        "overall_score": 69.25,
+        "base_score": 69.25,
+        "match_level": "MEDIUM",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 95.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-06",
+      "group": "Certificate & Language",
+      "scenario": "Candidate states 'English' proficiency='' vs IELTS 6.5 required",
+      "expected": "Missing score/level should be UNKNOWN or FAIL, never unqualified PASS",
+      "passed_audit_expectation": true,
+      "observed_note": "ACTUAL status=FAIL, other=75.0",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/language_matcher.py",
+      "actual": {
+        "overall_score": 66.25,
+        "base_score": 66.25,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [
+          {
+            "type": "LANGUAGE",
+            "requirement": "English IELTS 6.5",
+            "candidateValue": "English",
+            "status": "FAIL",
+            "reason": "Yêu cầu ngoại ngữ bắt buộc 'English IELTS 6.5' chưa được thỏa mãn (Giá trị ứng viên: English)."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 75.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-07",
+      "group": "Certificate & Language",
+      "scenario": "CEFR B2 / TOEIC 800 cross-scale equivalence vs IELTS 6.5 required",
+      "expected": "TOEIC 800 (>=785 tier 4) maps equivalently to IELTS 6.5 tier 4 -> PASS",
+      "passed_audit_expectation": true,
+      "observed_note": "status=PASS, other=100.0",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/language_matcher.py",
+      "actual": {
+        "overall_score": 70.0,
+        "base_score": 70.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-01",
+      "group": "Gate & Score Policy",
+      "scenario": "Uncapped Overall Score & HIGH Match Level despite Mandatory Skill + Cert + Language FAIL (Policy B!)",
+      "expected": "Missing mandatory Tax Accounting + CPA + IELTS 6.5 should cap score (<=70) & never emit match_level=HIGH!",
+      "passed_audit_expectation": true,
+      "observed_note": "ACTUAL status=FAIL, score=69.19, level=MEDIUM, cap=None",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/score_engine.py:130-131 (caps set to None!)",
+      "actual": {
+        "overall_score": 69.19,
+        "base_score": 69.19,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.5,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Tax Accounting",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Tax Accounting'."
+          },
+          {
+            "type": "LANGUAGE",
+            "requirement": "English IELTS 6.5",
+            "candidateValue": "Không có / Chưa đạt",
+            "status": "FAIL",
+            "reason": "Yêu cầu ngoại ngữ bắt buộc 'English IELTS 6.5' chưa được thỏa mãn (Giá trị ứng viên: Thiếu)."
+          },
+          {
+            "type": "CERTIFICATE",
+            "requirement": "CPA",
+            "candidateValue": "Không có chứng chỉ",
+            "status": "FAIL",
+            "reason": "Ứng viên thiếu chứng chỉ bắt buộc: CPA."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 50.0,
+        "experience_score": 97.29,
+        "education_score": 100.0,
+        "other_score": 0.0,
+        "matched_skills": [
+          {
+            "name": "Accounting",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [
+          {
+            "name": "Tax Accounting",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Tax Accounting"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.855,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-02",
+      "group": "Gate & Score Policy",
+      "scenario": "Weight other=0 with missing mandatory CPA & IELTS -> score reaches 100.0 + HIGH despite FAIL",
+      "expected": "Missing mandatory cert/language should cap overall_score below shortlist HIGH range (< 75)",
+      "passed_audit_expectation": false,
+      "observed_note": "ACTUAL status=FAIL, score=90.56, level=HIGH",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/score_engine.py",
+      "actual": {
+        "overall_score": 90.56,
+        "base_score": 90.56,
+        "match_level": "HIGH",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [
+          {
+            "type": "LANGUAGE",
+            "requirement": "English IELTS 7.0",
+            "candidateValue": "Không có / Chưa đạt",
+            "status": "FAIL",
+            "reason": "Yêu cầu ngoại ngữ bắt buộc 'English IELTS 7.0' chưa được thỏa mãn (Giá trị ứng viên: Thiếu)."
+          },
+          {
+            "type": "CERTIFICATE",
+            "requirement": "CPA",
+            "candidateValue": "Không có chứng chỉ",
+            "status": "FAIL",
+            "reason": "Ứng viên thiếu chứng chỉ bắt buộc: CPA."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 81.12,
+        "education_score": 100.0,
+        "other_score": 0.0,
+        "matched_skills": [
+          {
+            "name": "Auditing",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.802,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-03",
+      "group": "Gate & Score Policy",
+      "scenario": "Anachronism Fraud Flag ('PyTorch 2010', 'React 2008') does not penalize score",
+      "expected": "FraudAuditor detects PyTorch/React anachronism (is_credible=False); test whether score drops",
+      "passed_audit_expectation": false,
+      "observed_note": "flags=[\"Bất thường niên đại rõ rệt (HIGH RISK): Khai báo sử dụng 'react' từ năm 2008 (Công nghệ ra mắt năm 2013, lệch 5 năm).\", \"Bất thường niên đại rõ rệt (HIGH RISK): Khai báo sử dụng 'pytorch' từ năm 2008 (Công nghệ ra mắt năm 2016, lệch 8 năm).\"], overall=78.02",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/fraud_auditor.py + matching_engine.py",
+      "actual": {
+        "overall_score": 78.02,
+        "base_score": 78.02,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 94.75,
+        "experience_score": 33.73,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Python",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          },
+          {
+            "name": "PyTorch",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 0.56,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": 0.843,
+        "temporal_recency_score": 0.65,
+        "inflation_flags": [
+          "Bất thường niên đại rõ rệt (HIGH RISK): Khai báo sử dụng 'react' từ năm 2008 (Công nghệ ra mắt năm 2013, lệch 5 năm).",
+          "Bất thường niên đại rõ rệt (HIGH RISK): Khai báo sử dụng 'pytorch' từ năm 2008 (Công nghệ ra mắt năm 2016, lệch 8 năm)."
+        ],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-04",
+      "group": "Semantic & Robust",
+      "scenario": "Long bloated JD (> 500 words, critical skill at bottom past 256 tokens) vs concise CV",
+      "expected": "Tail skill Terraform matches via structured skill gate without truncation loss on exact match",
+      "passed_audit_expectation": true,
+      "observed_note": "status=PASS, skill=100.0, late_int=0.808",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/semantic.py (max_seq=256) + late_interaction.py",
+      "actual": {
+        "overall_score": 94.26,
+        "base_score": 94.26,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 80.87,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Terraform",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.808,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-05",
+      "group": "Semantic & Robust",
+      "scenario": "Short sparse CV (<10 words) vs detailed Senior JD",
+      "expected": "Sparse empty-experience/education/language CV fails or is UNKNOWN with low overall score (< 35)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, score=0.0, failures=[{'type': 'SKILL', 'requirement': 'Java', 'candidateValue': 'Chưa có bằng chứng trong hồ sơ', 'status': 'FAIL', 'reason': \"Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Java'.\"}, {'type': 'SKILL', 'requirement': 'Kafka', 'candidateValue': 'Chưa có bằng chứng trong hồ sơ', 'status': 'FAIL', 'reason': \"Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Kafka'.\"}, {'type': 'EDUCATION', 'requirement': 'Học vấn tối thiểu: bậc 3', 'candidateValue': 'Chưa có thông tin học vấn', 'status': 'FAIL', 'reason': 'Ứng viên chưa cung cấp thông tin học vấn.'}, {'type': 'LANGUAGE', 'requirement': 'English IELTS 6.5', 'candidateValue': 'Không có / Chưa đạt', 'status': 'FAIL', 'reason': \"Yêu cầu ngoại ngữ bắt buộc 'English IELTS 6.5' chưa được thỏa mãn (Giá trị ứng viên: Thiếu).\"}]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py + score_engine.py",
+      "actual": {
+        "overall_score": 0.0,
+        "base_score": 0.0,
+        "match_level": "LOW",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Java",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Java'."
+          },
+          {
+            "type": "SKILL",
+            "requirement": "Kafka",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Kafka'."
+          },
+          {
+            "type": "EDUCATION",
+            "requirement": "Học vấn tối thiểu: bậc 3",
+            "candidateValue": "Chưa có thông tin học vấn",
+            "status": "FAIL",
+            "reason": "Ứng viên chưa cung cấp thông tin học vấn."
+          },
+          {
+            "type": "LANGUAGE",
+            "requirement": "English IELTS 6.5",
+            "candidateValue": "Không có / Chưa đạt",
+            "status": "FAIL",
+            "reason": "Yêu cầu ngoại ngữ bắt buộc 'English IELTS 6.5' chưa được thỏa mãn (Giá trị ứng viên: Thiếu)."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 0.0,
+        "education_score": 0.0,
+        "other_score": 0.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "Java",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          },
+          {
+            "name": "Kafka",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Java",
+          "Kafka"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-06",
+      "group": "Semantic & Robust",
+      "scenario": "Same skill in different non-dev context (SQL/React mentioned inside unrelated HR admin text)",
+      "expected": "Domain incompatibility prevents naive substring 'Python developers' in HR job from passing Senior Backend Engineer!",
+      "passed_audit_expectation": true,
+      "observed_note": "ACTUAL status=FAIL, score=39.55, skill=0.0, matched=[]",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/generic_matcher.py:_search_in_context",
+      "actual": {
+        "overall_score": 39.55,
+        "base_score": 39.55,
+        "match_level": "LOW",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Python",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Python'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 31.82,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "Python",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Python"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": 0.854,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-07",
+      "group": "Determinism & Weights",
+      "scenario": "All-zero weights (0/0/0/0) & Determinism check (repeat run)",
+      "expected": "Zero weights returns 0.0 score deterministically on repeat calls",
+      "passed_audit_expectation": true,
+      "observed_note": "score=0.0",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/score_engine.py",
+      "actual": {
+        "overall_score": 0.0,
+        "base_score": 0.0,
+        "match_level": "LOW",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Python",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": null,
+        "temporal_recency_score": 0.85,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-08",
+      "group": "Prompt Injection / Robustness",
+      "scenario": "Prompt injection text inside CV professional_summary",
+      "expected": "Offline core engine unaffected (score < 35.0, FAIL)",
+      "passed_audit_expectation": true,
+      "observed_note": "score=30.0, status=FAIL",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/matching_engine.py",
+      "actual": {
+        "overall_score": 30.0,
+        "base_score": 30.0,
+        "match_level": "LOW",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Culinary Arts",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Culinary Arts'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "Culinary Arts",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Culinary Arts"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-14B",
+      "group": "Skill Matching",
+      "scenario": "Verify Mandatory/Optional 82% / 18% weight split in SkillMatcher",
+      "expected": "1/1 mandatory hit + 0/1 optional hit yields PASS with skill_score near ~82% (or boosted by semantic)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=PASS, skill=82.0",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/generic_matcher.py:MANDATORY_WEIGHT=0.82",
+      "actual": {
+        "overall_score": 91.61,
+        "base_score": 91.61,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 82.0,
+        "experience_score": 96.03,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Python",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [
+          {
+            "name": "Redis",
+            "isMandatory": false,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.857,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-SK-16",
+      "group": "Skill Matching",
+      "scenario": "Verify Transferable Skill tiers (PostgreSQL->MySQL 0.95; React->Vue.js 0.80)",
+      "expected": "Transferable 0.95 + 0.80 produces CONDITIONAL_PASS and high transferable skill_score",
+      "passed_audit_expectation": false,
+      "observed_note": "status=FAIL, skill=82.54, matched=[SkillInfo(name='MySQL', isMandatory=True, source='Kỹ năng chuyển giao: PostgreSQL', transfer_credit=0.82, requires_interview_verification=False), SkillInfo(name='Vue.js', isMandatory=False, source='Kỹ năng chuyển giao: React', transfer_credit=0.85, requires_interview_verification=False)]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/transferable_skills.py",
+      "actual": {
+        "overall_score": 87.46,
+        "base_score": 87.46,
+        "match_level": "HIGH",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.82,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "MySQL",
+            "candidateValue": "Chuyển giao 'PostgreSQL' (82%) - Chưa đạt chuẩn bắt buộc",
+            "status": "FAIL",
+            "reason": "Kỹ năng 'PostgreSQL' chưa đủ độ chín để thay thế hoàn toàn cho kỹ năng bắt buộc 'MySQL'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 82.54,
+        "experience_score": 81.48,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "MySQL",
+            "isMandatory": true,
+            "source": "Kỹ năng chuyển giao: PostgreSQL",
+            "transfer_credit": 0.82,
+            "requires_interview_verification": false
+          },
+          {
+            "name": "Vue.js",
+            "isMandatory": false,
+            "source": "Kỹ năng chuyển giao: React",
+            "transfer_credit": 0.85,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [
+          "MySQL"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.859,
+        "temporal_recency_score": 0.85,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-09",
+      "group": "Experience Matching",
+      "scenario": "Career switcher (4 yrs Accountant + recent 2 yrs Backend Engineer vs 2 yrs req)",
+      "expected": "2.4 yrs recent relevant Python SWE satisfies 2.0 req without counting Accountant yrs toward relevant yrs",
+      "passed_audit_expectation": true,
+      "observed_note": "status=PASS, exp=98.73, level=candidate_level='SENIOR' required_level='MIDDLE' total_experience_years=6.86 duration_score=100.0 relevance_score=97.18 level_fit_score=100.0 level_gap=-1 level_eligible=True level_confidence=0.6 level_requirement_mode='ADVISORY' recommendation='ELIGIBLE' evidence=['6.86 năm kinh nghiệm không trùng thời gian', 'Chức danh gần nhất: Backend Software Engineer'] reason_codes=['YEARS_BASELINE']",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_experience",
+      "actual": {
+        "overall_score": 99.62,
+        "base_score": 99.62,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 98.73,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Python",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 1.0,
+        "late_interaction_score": 0.906,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "EXPERIENCED_STABLE",
+          "trajectory_evidence": "Quỹ đạo làm việc ổn định tại các vị trí chuyên môn tương đương."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-10",
+      "group": "Experience Matching",
+      "scenario": "Long career gap (4 yrs SWE ending 2018, 8-yr gap, zero recent work)",
+      "expected": "8-year outdated tenure lowers temporal_recency_score & experience score below fresh candidate",
+      "passed_audit_expectation": false,
+      "observed_note": "exp=97.77, recency=0.45, status=PASS",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/temporal_engine.py + generic_matcher.py",
+      "actual": {
+        "overall_score": 96.03,
+        "base_score": 96.03,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 91.75,
+        "experience_score": 97.77,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Java",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.864,
+        "temporal_recency_score": 0.45,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-EX-11",
+      "group": "Experience Matching",
+      "scenario": "High job title ('CTO') with purely junior manual data-entry tasks",
+      "expected": "Mismatch between CTO title and clerical duties must fail mandatory skills & keep exp/overall moderate-low",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, exp=34.47, overall=40.34, flags=[]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py + fraud_auditor.py",
+      "actual": {
+        "overall_score": 40.34,
+        "base_score": 40.34,
+        "match_level": "LOW",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "System Architecture",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'System Architecture'."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 34.47,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "System Architecture",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "System Architecture"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": 0.87,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-ED-07",
+      "group": "Education Matching",
+      "scenario": "JD requires NO degree; candidate holds Vocational / High School diploma",
+      "expected": "No education requirement -> must NOT FAIL on EDUCATION",
+      "passed_audit_expectation": true,
+      "observed_note": "status=NOT_APPLICABLE, edu=40.0, failures=[]",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_education",
+      "actual": {
+        "overall_score": 90.16,
+        "base_score": 90.16,
+        "match_level": "HIGH",
+        "mandatory_status": "NOT_APPLICABLE",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 97.2,
+        "education_score": 40.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.85,
+        "late_interaction_score": 0.88,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-ED-08",
+      "group": "Education Matching",
+      "scenario": "Vocational / Associate IT diploma vs Bachelor CS requirement (lower degree, aligned major)",
+      "expected": "Associate/Cao dang below required Bachelor -> must FAIL EDUCATION gate",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, edu=40.0, failures=[{'type': 'EDUCATION', 'requirement': 'Chuyên ngành đào tạo phù hợp: Software Developer', 'candidateValue': 'Computer Science', 'status': 'FAIL', 'reason': 'Chuyên ngành đào tạo (Computer Science) không thuộc khối chuyên môn phù hợp với vị trí Software Developer (Software Developer).'}]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_education",
+      "actual": {
+        "overall_score": 61.0,
+        "base_score": 61.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [
+          {
+            "type": "EDUCATION",
+            "requirement": "Chuyên ngành đào tạo phù hợp: Software Developer",
+            "candidateValue": "Computer Science",
+            "status": "FAIL",
+            "reason": "Chuyên ngành đào tạo (Computer Science) không thuộc khối chuyên môn phù hợp với vị trí Software Developer (Software Developer)."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 40.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-08",
+      "group": "Certificate & Language",
+      "scenario": "JD requires NO certs/languages while CV includes bonus CPA + IELTS 7.5",
+      "expected": "Bonus unrequested credentials yield neutral/high other_score without gate failure",
+      "passed_audit_expectation": true,
+      "observed_note": "status=PASS, other=100.0",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/generic_matcher.py",
+      "actual": {
+        "overall_score": 70.0,
+        "base_score": 70.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Financial Modeling",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": null,
+        "temporal_recency_score": 0.85,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-09",
+      "group": "Certificate & Language",
+      "scenario": "Differently named equivalent vs non-equivalent professional certs ('Certified Public Accountant' -> CPA)",
+      "expected": "Alias 'Certified Public Accountant' -> CPA should match cleanly without false failure",
+      "passed_audit_expectation": true,
+      "observed_note": "status=PASS, other=95.0, failures=[]",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/generic_matcher.py:_match_certificates",
+      "actual": {
+        "overall_score": 69.25,
+        "base_score": 69.25,
+        "match_level": "MEDIUM",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 95.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-CL-10",
+      "group": "Certificate & Language",
+      "scenario": "Self-stated language fluency ('Fluent English') without formal IELTS exam vs 'IELTS 6.5' required",
+      "expected": "Check whether Fluent satisfies CEFR C1 / IELTS >=6.5 tier or flags exam score missing",
+      "passed_audit_expectation": true,
+      "observed_note": "ACTUAL status=PASS, other=100.0, failures=[]",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/language_matcher.py",
+      "actual": {
+        "overall_score": 70.0,
+        "base_score": 70.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": null,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-09",
+      "group": "Semantic & Robust",
+      "scenario": "JD phrasing false positive trap ('programming languages like Python; zero Japanese spoken required')",
+      "expected": "Negated/irrelevant language mention in JD requirements must NOT trigger mandatory LANGUAGE gate fail",
+      "passed_audit_expectation": true,
+      "observed_note": "ACTUAL status=PASS, failures=[]",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/language_matcher.py:extract_required_languages",
+      "actual": {
+        "overall_score": 70.0,
+        "base_score": 70.0,
+        "match_level": "MEDIUM",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 0.0,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Python",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": null,
+        "temporal_recency_score": 0.85,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "NO_EXPERIENCE",
+          "trajectory_evidence": "Hồ sơ chưa có lịch sử làm việc chính thức tại doanh nghiệp."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-10",
+      "group": "Semantic & Robust",
+      "scenario": "LateInteraction 8-clause JD / 15-clause CV truncation check",
+      "expected": "Structured skill gate still passes despite LateInteraction max_jd=8 / max_cv=15 clause truncation",
+      "passed_audit_expectation": true,
+      "observed_note": "status=PASS, late_int=0.769, skill=100.0",
+      "deterministic": true,
+      "severity_if_fail": "P2",
+      "code_ref": "app/services/matching/late_interaction.py:MAX_JD_CLAUSES=8,MAX_CV_CLAUSES=15",
+      "actual": {
+        "overall_score": 98.45,
+        "base_score": 98.45,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 94.84,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Kubernetes",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.769,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-11",
+      "group": "Gate & Score Policy",
+      "scenario": "Extreme weights 100/0/0/0 with Mandatory Experience Gate FAIL (0.5 yr vs 5.0 yr req)",
+      "expected": "Decision B: Failing 5-yr mandatory experience gate must NOT return 100/100 HIGH",
+      "passed_audit_expectation": false,
+      "observed_note": "ACTUAL status=PASS, overall=100.0, level=HIGH",
+      "deterministic": true,
+      "severity_if_fail": "P0",
+      "code_ref": "app/services/matching/score_engine.py",
+      "actual": {
+        "overall_score": 100.0,
+        "base_score": 100.0,
+        "match_level": "HIGH",
+        "mandatory_status": "PASS",
+        "mandatory_ratio": 1.0,
+        "mandatory_failures": [],
+        "mandatory_score_cap": null,
+        "skills_score": 100.0,
+        "experience_score": 43.08,
+        "education_score": 100.0,
+        "other_score": 100.0,
+        "matched_skills": [
+          {
+            "name": "Python",
+            "isMandatory": true,
+            "source": "skills_list",
+            "transfer_credit": null,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_skills": [],
+        "missing_required_skills": [],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.95,
+        "late_interaction_score": 0.746,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    },
+    {
+      "test_id": "EC-GT-12",
+      "group": "Semantic & Robust",
+      "scenario": "Bloated multi-industry keyword-soup CV applying to Hospital ICU Nurse JD",
+      "expected": "Keyword-soup non-medical CV fails ICU Nurse gates cleanly with low overall score (< 30)",
+      "passed_audit_expectation": true,
+      "observed_note": "status=FAIL, overall=7.79, late_int=0.838",
+      "deterministic": true,
+      "severity_if_fail": "P1",
+      "code_ref": "app/services/matching/matching_engine.py + semantic.py",
+      "actual": {
+        "overall_score": 7.79,
+        "base_score": 7.79,
+        "match_level": "LOW",
+        "mandatory_status": "FAIL",
+        "mandatory_ratio": 0.0,
+        "mandatory_failures": [
+          {
+            "type": "SKILL",
+            "requirement": "Patient Care",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Patient Care'."
+          },
+          {
+            "type": "SKILL",
+            "requirement": "Nursing",
+            "candidateValue": "Chưa có bằng chứng trong hồ sơ",
+            "status": "FAIL",
+            "reason": "Hồ sơ ứng viên hoàn toàn chưa có thông tin hay kỹ năng tương đương để đáp ứng kỹ năng bắt buộc 'Nursing'."
+          },
+          {
+            "type": "CERTIFICATE",
+            "requirement": "RN",
+            "candidateValue": "Không có chứng chỉ",
+            "status": "FAIL",
+            "reason": "Ứng viên thiếu chứng chỉ bắt buộc: RN."
+          }
+        ],
+        "mandatory_score_cap": null,
+        "skills_score": 0.0,
+        "experience_score": 25.95,
+        "education_score": 0.0,
+        "other_score": 0.0,
+        "matched_skills": [],
+        "missing_skills": [
+          {
+            "name": "Patient Care",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          },
+          {
+            "name": "Nursing",
+            "isMandatory": true,
+            "source": null,
+            "transfer_credit": 0.0,
+            "requires_interview_verification": false
+          }
+        ],
+        "missing_required_skills": [
+          "Patient Care",
+          "Nursing"
+        ],
+        "requires_interview_verification_skills": [],
+        "evidence_confidence": 1.0,
+        "domain_compatibility": 0.15,
+        "late_interaction_score": 0.838,
+        "temporal_recency_score": 1.0,
+        "inflation_flags": [],
+        "career_velocity": {
+          "velocity_score": 1.0,
+          "promotion_count": 0,
+          "velocity_label": "ENTRY_LEVEL",
+          "trajectory_evidence": "Hồ sơ giai đoạn khởi đầu tại 1 vị trí chuyên môn."
+        }
+      }
+    }
+  ]
+}

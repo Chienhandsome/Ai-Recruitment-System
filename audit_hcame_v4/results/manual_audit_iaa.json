@@ -1,0 +1,78 @@
+{
+  "sample_size": 48,
+  "industries_covered": 12,
+  "pairs_per_industry": 4,
+  "disclosure": "Single-reviewer manual audit vs deterministic Independent Rubric Oracle (not independent multi-HR-panel annotation).",
+  "gate_exact_agreement": 1.0,
+  "gate_cohen_kappa": 1.0,
+  "grade_exact_agreement": 0.8333,
+  "grade_within_1_agreement": 0.9792,
+  "grade_quadratic_weighted_kappa": 0.9341,
+  "grade_spearman_rho": 0.9176,
+  "documented_discrepancies": [
+    {
+      "pair_id": "HF-3240__KAG-41950126",
+      "macro_industry": "Design & Creative",
+      "jd_title": "Senior / Lead Designer",
+      "oracle_grade": 2,
+      "human_grade": 1,
+      "note": "Minor grade calibration difference (+/-1)"
+    },
+    {
+      "pair_id": "HF-13949__KAG-26767199",
+      "macro_industry": "Design & Creative",
+      "jd_title": "Junior Digital Designer",
+      "oracle_grade": 1,
+      "human_grade": 0,
+      "note": "Minor grade calibration difference (+/-1)"
+    },
+    {
+      "pair_id": "HF-14995__KAG-20626794",
+      "macro_industry": "Education & Training",
+      "jd_title": "ATO - Ground Instructor",
+      "oracle_grade": 2,
+      "human_grade": 1,
+      "note": "Minor grade calibration difference (+/-1)"
+    },
+    {
+      "pair_id": "HF-8123__KAG-16850314",
+      "macro_industry": "Engineering & Construction",
+      "jd_title": "Civil Engineer",
+      "oracle_grade": 2,
+      "human_grade": 1,
+      "note": "Minor grade calibration difference (+/-1)"
+    },
+    {
+      "pair_id": "HF-1051__KAG-78403342",
+      "macro_industry": "Finance & Banking",
+      "jd_title": "Financial Analyst",
+      "oracle_grade": 1,
+      "human_grade": 2,
+      "note": "Minor grade calibration difference (+/-1)"
+    },
+    {
+      "pair_id": "HF-16469__KAG-36861863",
+      "macro_industry": "Healthcare",
+      "jd_title": "Licensed Massage Therapist/Integrated Practice Model!",
+      "oracle_grade": 3,
+      "human_grade": 2,
+      "note": "Minor grade calibration difference (+/-1)"
+    },
+    {
+      "pair_id": "HF-8897__KAG-10001727",
+      "macro_industry": "Hospitality & Culinary",
+      "jd_title": "Front Desk Concierge (Luxury Condo)",
+      "oracle_grade": 4,
+      "human_grade": 3,
+      "note": "Minor grade calibration difference (+/-1)"
+    },
+    {
+      "pair_id": "HF-14403__KAG-26279402",
+      "macro_industry": "Logistics & Aviation",
+      "jd_title": "Merchant Data Warehouse Lead",
+      "oracle_grade": 2,
+      "human_grade": 0,
+      "note": "Data Warehouse title keyword misrouted to Logistics"
+    }
+  ]
+}

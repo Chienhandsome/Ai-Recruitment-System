@@ -9,11 +9,19 @@ from fastapi.testclient import TestClient
 import pytest
 
 # pyrefly: ignore [missing-import]
+from app.core.config import settings
+# pyrefly: ignore [missing-import]
 from app.main import app
 # pyrefly: ignore [missing-import]
 from app.schemas.matching import EvaluationRequest
 
 DATA_DIR = Path(r"d:\DATN\Du_lieu_gia_AI_Service_Tuyen_dung")
+
+
+@pytest.fixture(autouse=True)
+def _disable_live_llm_by_default(monkeypatch):
+    """Keep offline unit/regression tests deterministic without live Gemini API calls."""
+    monkeypatch.setattr(settings, "llm_enabled", False)
 
 
 @pytest.fixture(scope="session")
@@ -92,8 +100,14 @@ def mock_semantic_matcher(monkeypatch):
         return max([fake_similarity(target, c) for c in candidates if c])
 
     from app.services.matching.semantic import semantic_matcher
+    monkeypatch.setattr(semantic_matcher, "initialize", lambda: None)
     monkeypatch.setattr(semantic_matcher, "compute_similarity", fake_similarity)
     monkeypatch.setattr(semantic_matcher, "compute_best_similarity", fake_best_similarity)
+    monkeypatch.setattr(
+        semantic_matcher,
+        "embed_batch",
+        lambda texts: __import__("numpy").zeros((len(texts), 1), dtype="float32"),
+    )
     monkeypatch.setattr(semantic_matcher, "prefetch", lambda texts: None)
     monkeypatch.setattr(semantic_matcher, "clear_cache", lambda: None)
     return semantic_matcher

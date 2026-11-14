@@ -36,6 +36,10 @@ class Settings:
 
     # LLM (Gemini)
     gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
+    llm_enabled: bool = field(
+        default_factory=lambda: os.getenv("LLM_ENABLED", "true").strip().lower()
+        not in {"0", "false", "no", "off"}
+    )
     llm_model: str = field(
         default_factory=lambda: os.getenv("LLM_MODEL", "gemini-2.5-flash")
     )

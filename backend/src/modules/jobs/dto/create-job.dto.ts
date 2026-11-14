@@ -51,6 +51,25 @@ export class JobCertificateDto {
   requirementType!: SkillRequirementType;
 }
 
+export class JobLanguageDto {
+  @ApiProperty({ description: 'Required or preferred language' })
+  @IsString()
+  @IsNotEmpty()
+  language!: string;
+
+  @ApiPropertyOptional({ description: 'Minimum proficiency level (e.g. IELTS 6.5, N2)' })
+  @IsOptional()
+  @IsString()
+  proficiency?: string;
+
+  @ApiProperty({
+    enum: SkillRequirementType,
+    default: SkillRequirementType.PREFERRED,
+  })
+  @IsEnum(SkillRequirementType)
+  requirementType!: SkillRequirementType;
+}
+
 export class CreateJobDto {
   @ApiProperty({ description: 'Title of the job' })
   @IsString()
@@ -231,4 +250,14 @@ export class CreateJobDto {
   @ValidateNested({ each: true })
   @Type(() => JobCertificateDto)
   certificates?: JobCertificateDto[];
+
+  @ApiPropertyOptional({
+    type: [JobLanguageDto],
+    description: 'List of required or preferred languages',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => JobLanguageDto)
+  languages?: JobLanguageDto[];
 }

@@ -273,7 +273,7 @@ class ExplainabilityEngine:
         # Career Velocity & Audit Diagnostics (V4)
         vel = metrics.get("career_velocity", {})
         if vel.get("velocity_label") == "FAST_TRACK":
-            msg = f"Ứng viên có tốc độ học hỏi và thăng tiến nghề nghiệp nhanh ({vel.get('promotion_count', 0)} lần thăng tiến) -> Cộng điểm gia tốc phát triển."
+            msg = f"Ứng viên có tốc độ học hỏi và thăng tiến nghề nghiệp nhanh ({vel.get('promotion_count', 0)} lần thăng tiến - chỉ số tham khảo quỹ đạo nghề nghiệp)."
             strengths.append(msg)
             exp_plus.append(msg)
         elif vel.get("velocity_label") == "STEADY_GROWTH":
@@ -476,7 +476,7 @@ class ExplainabilityEngine:
             skills_summary += f" [CẢNH BÁO BẮT BUỘC]: Thiếu hụt hoặc chưa đạt tiêu chuẩn kỹ năng tiên quyết ({', '.join(miss_mand)})."
 
         exp_summary = f"Đạt {e_earned:.1f} / {e_max:.1f} điểm: Đánh giá dựa trên {total_yrs:.1f} năm thâm niên (Yêu cầu: {req_yrs:.1f} năm), cấp bậc vị trí và dự án thực chiến."
-        edu_summary = f"Đạt {ed_earned:.1f} / {ed_max:.1f} điểm: Đánh giá dựa trên cấp bậc văn bằng ({edm.get('best_degree', 'Đại học/Cao đẳng')}) và mức độ phù hợp chuyên ngành ({edm.get('best_major', 'Chuyên ngành')})."
+        edu_summary = f"Đạt {ed_earned:.1f} / {ed_max:.1f} điểm: Đánh giá dựa trên cấp bậc văn bằng ({edm.get('best_degree') or 'Chưa khai báo'}) và mức độ phù hợp chuyên ngành ({edm.get('best_major') or 'Chưa khai báo'})."
 
         if o_earned <= 0.05 or (o_max > 0 and o_earned / o_max < 0.25):
             other_summary = f"Đạt {o_earned:.1f} / {o_max:.1f} điểm: Ứng viên không có chứng chỉ chuyên môn và không đáp ứng trình độ ngoại ngữ theo yêu cầu tuyển dụng (Không đủ đáp ứng)."

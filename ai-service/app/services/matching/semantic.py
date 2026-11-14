@@ -31,6 +31,7 @@ class SemanticMatcher:
                 "semantic_embedding_cache", default=None
             )
             cls._instance._global_cache = OrderedDict()
+            cls._instance._dimension = 768
             if model_name is None:
                 fine_tuned_path = os.path.join(
                     os.path.dirname(
@@ -46,6 +47,11 @@ class SemanticMatcher:
                 )
             cls._instance._model_name = model_name
             cls._instance._initialized = False
+        elif model_name and model_name != cls._instance._model_name:
+            cls._instance._model_name = model_name
+            cls._instance._model = None
+            cls._instance._initialized = False
+            cls._instance._global_cache.clear()
         return cls._instance
 
     def initialize(self) -> None:
@@ -75,9 +81,17 @@ class SemanticMatcher:
 
             logger.info("Loading local SentenceTransformer model: %s", self._model_name)
             self._model = SentenceTransformer(self._model_name)
-            self._model.max_seq_length = 128
+            # PhoBERT max_position_embeddings is 258 (256 usable content tokens)
+            self._model.max_seq_length = 256
+            dim_getter = getattr(self._model, "get_embedding_dimension", None) or getattr(
+                self._model, "get_sentence_embedding_dimension", None
+            )
+            if callable(dim_getter):
+                dim = dim_getter()
+                if isinstance(dim, int) and dim > 0:
+                    self._dimension = dim
             self._initialized = True
-            logger.info("SentenceTransformer model loaded successfully")
+            logger.info("SentenceTransformer model loaded successfully (dim=%s, max_seq=%s)", self._dimension, self._model.max_seq_length)
         except Exception as exc:
             logger.warning(
                 "Could not load SentenceTransformer (%s); "
@@ -193,14 +207,18 @@ class SemanticMatcher:
 
     def embed_batch(self, texts: List[str]) -> np.ndarray:
         """Return raw embedding matrix for a list of texts."""
+        dim = getattr(self, "_dimension", 768)
         if not texts:
-            return np.zeros((0, 384), dtype=float)
+            return np.zeros((0, dim), dtype=float)
         try:
             vectors = self._vectors_for(texts)
-            return np.asarray(vectors, dtype=float)
+            arr = np.asarray(vectors, dtype=float)
+            if arr.ndim == 2 and arr.shape[1] > 0:
+                self._dimension = arr.shape[1]
+            return arr
         except Exception as exc:
             logger.warning("embed_batch failed: %s", exc)
-            return np.zeros((len(texts), 384), dtype=float)
+            return np.zeros((len(texts), dim), dtype=float)
 
     def _vectors_for(self, texts: List[str]) -> List[np.ndarray]:
         self.initialize()

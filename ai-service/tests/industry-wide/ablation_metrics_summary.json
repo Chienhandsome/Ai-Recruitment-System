@@ -1,0 +1,1591 @@
+{
+  "timestamp_utc": "2026-11-13T15:01:41.868808+00:00",
+  "dataset_size": 200,
+  "industries_count": 10,
+  "embedding_model": "D:\\DATN\\Ai-Recruitment-System-Test-Deploy\\ai-service\\app\\models\\fine_tuned_embedder",
+  "llm_enabled": false,
+  "seed": 42,
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu_count": 12
+  },
+  "cold_vector_latency_ms": {
+    "mean": 756.91,
+    "p50": 535.38,
+    "p95": 2451.4,
+    "min": 128.22,
+    "max": 4129.23
+  },
+  "configurations": [
+    {
+      "config_id": "A0_flat_bi_encoder",
+      "label": "A0: Flat 25% Bi-Encoder (No KG, No V4, No Gate)",
+      "total_evaluations": 200,
+      "confusion_matrix": {
+        "tp": 50,
+        "fp": 60,
+        "tn": 90,
+        "fn": 0
+      },
+      "accuracy_pct": 70.0,
+      "precision_pct": 45.45,
+      "recall_pct": 100.0,
+      "f1_pct": 62.5,
+      "fpr_pct": 40.0,
+      "fnr_pct": 0.0,
+      "mean_pass_score": 87.85,
+      "mean_fail_score": 66.18,
+      "separation_gap": 21.67,
+      "pass_min": 79.39,
+      "pass_max": 99.91,
+      "fail_min": 11.94,
+      "fail_max": 92.26,
+      "mae_vs_midpoint": 8.93,
+      "pearson_r_vs_midpoint": 0.8669,
+      "spearman_rho_vs_midpoint": 0.8396,
+      "range_compliance_pct": 65.0,
+      "latency_ms": {
+        "mean": 18.13,
+        "p50": 17.07,
+        "p95": 28.41,
+        "min": 8.21,
+        "max": 43.98
+      },
+      "per_industry": {
+        "it": {
+          "label": "IND01 - Software / IT",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.75,
+          "mean_fail": 69.16
+        },
+        "marketing": {
+          "label": "IND02 - Digital Marketing",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.48,
+          "mean_fail": 65.51
+        },
+        "sales": {
+          "label": "IND03 - Sales / BD",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.28,
+          "mean_fail": 69.79
+        },
+        "accounting": {
+          "label": "IND04 - Accounting / Finance",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.63,
+          "mean_fail": 68.32
+        },
+        "hr": {
+          "label": "IND05 - Human Resources",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.21,
+          "mean_fail": 64.79
+        },
+        "logistics": {
+          "label": "IND06 - Logistics / Supply Chain",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.59,
+          "mean_fail": 63.13
+        },
+        "design": {
+          "label": "IND07 - Design / Creative",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.4,
+          "mean_fail": 67.58
+        },
+        "data": {
+          "label": "IND08 - Data Analytics",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 86.66,
+          "mean_fail": 65.59
+        },
+        "engineering": {
+          "label": "IND09 - Engineering / Mfg.",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.16,
+          "mean_fail": 64.4
+        },
+        "hospitality": {
+          "label": "IND10 - Hospitality / CS",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.32,
+          "mean_fail": 63.52
+        }
+      },
+      "anomalies": [
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 81.95,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV04",
+          "pattern": "Similar Skill Trap",
+          "score": 78.37,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 76.75,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 79.72,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV12",
+          "pattern": "Overlapping Dates",
+          "score": 82.27,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 80.11,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 89.79,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 79.81,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 75.94,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 86.31,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV12",
+          "pattern": "Overlapping Dates",
+          "score": 78.01,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 79.14,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 89.95,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 79.97,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 75.45,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 86.95,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV12",
+          "pattern": "Overlapping Dates",
+          "score": 76.47,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 76.81,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "accounting",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 90.2,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "accounting",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 80.16,
+          "mandatory_status": "FAIL"
+        }
+      ],
+      "anomaly_count": 60
+    },
+    {
+      "config_id": "A_baseline",
+      "label": "A: Weighted Rule + Naive Bi-Encoder (No Gate)",
+      "total_evaluations": 200,
+      "confusion_matrix": {
+        "tp": 50,
+        "fp": 63,
+        "tn": 87,
+        "fn": 0
+      },
+      "accuracy_pct": 68.5,
+      "precision_pct": 44.25,
+      "recall_pct": 100.0,
+      "f1_pct": 61.35,
+      "fpr_pct": 42.0,
+      "fnr_pct": 0.0,
+      "mean_pass_score": 88.4,
+      "mean_fail_score": 64.86,
+      "separation_gap": 23.53,
+      "pass_min": 80.23,
+      "pass_max": 99.89,
+      "fail_min": 16.72,
+      "fail_max": 88.59,
+      "mae_vs_midpoint": 6.44,
+      "pearson_r_vs_midpoint": 0.9358,
+      "spearman_rho_vs_midpoint": 0.8974,
+      "range_compliance_pct": 80.5,
+      "latency_ms": {
+        "mean": 17.71,
+        "p50": 16.89,
+        "p95": 28.95,
+        "min": 7.17,
+        "max": 32.03
+      },
+      "per_industry": {
+        "it": {
+          "label": "IND01 - Software / IT",
+          "tp": 5,
+          "fp": 7,
+          "tn": 8,
+          "fn": 0,
+          "accuracy_pct": 65.0,
+          "mean_pass": 88.61,
+          "mean_fail": 66.25
+        },
+        "marketing": {
+          "label": "IND02 - Digital Marketing",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.77,
+          "mean_fail": 64.57
+        },
+        "sales": {
+          "label": "IND03 - Sales / BD",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 89.31,
+          "mean_fail": 69.19
+        },
+        "accounting": {
+          "label": "IND04 - Accounting / Finance",
+          "tp": 5,
+          "fp": 7,
+          "tn": 8,
+          "fn": 0,
+          "accuracy_pct": 65.0,
+          "mean_pass": 89.18,
+          "mean_fail": 67.79
+        },
+        "hr": {
+          "label": "IND05 - Human Resources",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.7,
+          "mean_fail": 63.93
+        },
+        "logistics": {
+          "label": "IND06 - Logistics / Supply Chain",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.82,
+          "mean_fail": 62.81
+        },
+        "design": {
+          "label": "IND07 - Design / Creative",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.54,
+          "mean_fail": 64.76
+        },
+        "data": {
+          "label": "IND08 - Data Analytics",
+          "tp": 5,
+          "fp": 7,
+          "tn": 8,
+          "fn": 0,
+          "accuracy_pct": 65.0,
+          "mean_pass": 86.99,
+          "mean_fail": 64.08
+        },
+        "engineering": {
+          "label": "IND09 - Engineering / Mfg.",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.25,
+          "mean_fail": 62.28
+        },
+        "hospitality": {
+          "label": "IND10 - Hospitality / CS",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.8,
+          "mean_fail": 62.99
+        }
+      },
+      "anomalies": [
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 79.4,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 76.96,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 81.55,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 78.01,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV12",
+          "pattern": "Overlapping Dates",
+          "score": 81.21,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 83.57,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV16",
+          "pattern": "Wrong Language Trap",
+          "score": 75.46,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 85.7,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 83.74,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 81.32,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 86.83,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV12",
+          "pattern": "Overlapping Dates",
+          "score": 75.21,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 83.1,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 87.44,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 83.85,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 81.86,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 88.59,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 84.5,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV16",
+          "pattern": "Wrong Language Trap",
+          "score": 82.67,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "accounting",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 86.28,
+          "mandatory_status": "FAIL"
+        }
+      ],
+      "anomaly_count": 63
+    },
+    {
+      "config_id": "B_kg_transfer",
+      "label": "B: + Directed Transfer & ESCO KG (No Gate)",
+      "total_evaluations": 200,
+      "confusion_matrix": {
+        "tp": 50,
+        "fp": 61,
+        "tn": 89,
+        "fn": 0
+      },
+      "accuracy_pct": 69.5,
+      "precision_pct": 45.05,
+      "recall_pct": 100.0,
+      "f1_pct": 62.11,
+      "fpr_pct": 40.67,
+      "fnr_pct": 0.0,
+      "mean_pass_score": 88.3,
+      "mean_fail_score": 59.6,
+      "separation_gap": 28.7,
+      "pass_min": 80.23,
+      "pass_max": 99.89,
+      "fail_min": 16.72,
+      "fail_max": 88.59,
+      "mae_vs_midpoint": 6.3,
+      "pearson_r_vs_midpoint": 0.9452,
+      "spearman_rho_vs_midpoint": 0.9093,
+      "range_compliance_pct": 79.5,
+      "latency_ms": {
+        "mean": 22.43,
+        "p50": 16.88,
+        "p95": 50.87,
+        "min": 6.72,
+        "max": 61.44
+      },
+      "per_industry": {
+        "it": {
+          "label": "IND01 - Software / IT",
+          "tp": 5,
+          "fp": 7,
+          "tn": 8,
+          "fn": 0,
+          "accuracy_pct": 65.0,
+          "mean_pass": 88.54,
+          "mean_fail": 65.62
+        },
+        "marketing": {
+          "label": "IND02 - Digital Marketing",
+          "tp": 5,
+          "fp": 5,
+          "tn": 10,
+          "fn": 0,
+          "accuracy_pct": 75.0,
+          "mean_pass": 88.77,
+          "mean_fail": 61.14
+        },
+        "sales": {
+          "label": "IND03 - Sales / BD",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 89.31,
+          "mean_fail": 59.32
+        },
+        "accounting": {
+          "label": "IND04 - Accounting / Finance",
+          "tp": 5,
+          "fp": 7,
+          "tn": 8,
+          "fn": 0,
+          "accuracy_pct": 65.0,
+          "mean_pass": 89.18,
+          "mean_fail": 62.47
+        },
+        "hr": {
+          "label": "IND05 - Human Resources",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.7,
+          "mean_fail": 57.23
+        },
+        "logistics": {
+          "label": "IND06 - Logistics / Supply Chain",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.82,
+          "mean_fail": 58.24
+        },
+        "design": {
+          "label": "IND07 - Design / Creative",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.54,
+          "mean_fail": 60.13
+        },
+        "data": {
+          "label": "IND08 - Data Analytics",
+          "tp": 5,
+          "fp": 7,
+          "tn": 8,
+          "fn": 0,
+          "accuracy_pct": 65.0,
+          "mean_pass": 86.9,
+          "mean_fail": 56.31
+        },
+        "engineering": {
+          "label": "IND09 - Engineering / Mfg.",
+          "tp": 5,
+          "fp": 5,
+          "tn": 10,
+          "fn": 0,
+          "accuracy_pct": 75.0,
+          "mean_pass": 87.43,
+          "mean_fail": 56.95
+        },
+        "hospitality": {
+          "label": "IND10 - Hospitality / CS",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.8,
+          "mean_fail": 58.6
+        }
+      },
+      "anomalies": [
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 81.2,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 76.96,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 81.55,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 78.01,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV12",
+          "pattern": "Overlapping Dates",
+          "score": 81.21,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 83.57,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV16",
+          "pattern": "Wrong Language Trap",
+          "score": 75.46,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 85.04,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 83.74,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 81.32,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 86.83,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 83.1,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 87.44,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 83.85,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 81.86,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 88.59,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 84.5,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV16",
+          "pattern": "Wrong Language Trap",
+          "score": 82.67,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "accounting",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 86.28,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "accounting",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 81.23,
+          "mandatory_status": "FAIL"
+        }
+      ],
+      "anomaly_count": 61
+    },
+    {
+      "config_id": "C_hcame_no_gate",
+      "label": "C1: + H-CAME V4 Temporal/MaxSim/Auditor (No Gate)",
+      "total_evaluations": 200,
+      "confusion_matrix": {
+        "tp": 50,
+        "fp": 60,
+        "tn": 90,
+        "fn": 0
+      },
+      "accuracy_pct": 70.0,
+      "precision_pct": 45.45,
+      "recall_pct": 100.0,
+      "f1_pct": 62.5,
+      "fpr_pct": 40.0,
+      "fnr_pct": 0.0,
+      "mean_pass_score": 88.09,
+      "mean_fail_score": 59.73,
+      "separation_gap": 28.36,
+      "pass_min": 80.0,
+      "pass_max": 99.26,
+      "fail_min": 16.59,
+      "fail_max": 88.12,
+      "mae_vs_midpoint": 6.15,
+      "pearson_r_vs_midpoint": 0.9457,
+      "spearman_rho_vs_midpoint": 0.9105,
+      "range_compliance_pct": 80.5,
+      "latency_ms": {
+        "mean": 24.7,
+        "p50": 17.88,
+        "p95": 52.37,
+        "min": 7.26,
+        "max": 94.73
+      },
+      "per_industry": {
+        "it": {
+          "label": "IND01 - Software / IT",
+          "tp": 5,
+          "fp": 7,
+          "tn": 8,
+          "fn": 0,
+          "accuracy_pct": 65.0,
+          "mean_pass": 88.09,
+          "mean_fail": 65.38
+        },
+        "marketing": {
+          "label": "IND02 - Digital Marketing",
+          "tp": 5,
+          "fp": 5,
+          "tn": 10,
+          "fn": 0,
+          "accuracy_pct": 75.0,
+          "mean_pass": 88.43,
+          "mean_fail": 61.24
+        },
+        "sales": {
+          "label": "IND03 - Sales / BD",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 89.14,
+          "mean_fail": 59.75
+        },
+        "accounting": {
+          "label": "IND04 - Accounting / Finance",
+          "tp": 5,
+          "fp": 7,
+          "tn": 8,
+          "fn": 0,
+          "accuracy_pct": 65.0,
+          "mean_pass": 89.07,
+          "mean_fail": 62.79
+        },
+        "hr": {
+          "label": "IND05 - Human Resources",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.39,
+          "mean_fail": 57.18
+        },
+        "logistics": {
+          "label": "IND06 - Logistics / Supply Chain",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.75,
+          "mean_fail": 58.34
+        },
+        "design": {
+          "label": "IND07 - Design / Creative",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 88.23,
+          "mean_fail": 60.28
+        },
+        "data": {
+          "label": "IND08 - Data Analytics",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 86.83,
+          "mean_fail": 56.51
+        },
+        "engineering": {
+          "label": "IND09 - Engineering / Mfg.",
+          "tp": 5,
+          "fp": 5,
+          "tn": 10,
+          "fn": 0,
+          "accuracy_pct": 75.0,
+          "mean_pass": 87.34,
+          "mean_fail": 57.15
+        },
+        "hospitality": {
+          "label": "IND10 - Hospitality / CS",
+          "tp": 5,
+          "fp": 6,
+          "tn": 9,
+          "fn": 0,
+          "accuracy_pct": 70.0,
+          "mean_pass": 87.67,
+          "mean_fail": 58.7
+        }
+      },
+      "anomalies": [
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 81.28,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 77.04,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 80.89,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 76.8,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV12",
+          "pattern": "Overlapping Dates",
+          "score": 79.8,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 82.96,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "it",
+          "cv_id": "CV16",
+          "pattern": "Wrong Language Trap",
+          "score": 75.53,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 85.11,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 83.35,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 80.96,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 86.35,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "marketing",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 82.8,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 87.32,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 83.51,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV06",
+          "pattern": "Higher Degree Trap",
+          "score": 81.89,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV07",
+          "pattern": "Experience Threshold Trap",
+          "score": 88.09,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV15",
+          "pattern": "Language Threshold Trap",
+          "score": 84.38,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "sales",
+          "cv_id": "CV16",
+          "pattern": "Wrong Language Trap",
+          "score": 82.36,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "accounting",
+          "cv_id": "CV03",
+          "pattern": "Mandatory Threshold Failure",
+          "score": 86.28,
+          "mandatory_status": "FAIL"
+        },
+        {
+          "kind": "FP",
+          "industry": "accounting",
+          "cv_id": "CV05",
+          "pattern": "Education Major Trap",
+          "score": 80.92,
+          "mandatory_status": "FAIL"
+        }
+      ],
+      "anomaly_count": 60
+    },
+    {
+      "config_id": "C_naive_hard_gate",
+      "label": "C2: + H-CAME V4 + Naive Hard Binary Gate",
+      "total_evaluations": 200,
+      "confusion_matrix": {
+        "tp": 40,
+        "fp": 0,
+        "tn": 150,
+        "fn": 10
+      },
+      "accuracy_pct": 95.0,
+      "precision_pct": 100.0,
+      "recall_pct": 80.0,
+      "f1_pct": 88.89,
+      "fpr_pct": 0.0,
+      "fnr_pct": 20.0,
+      "mean_pass_score": 88.09,
+      "mean_fail_score": 59.73,
+      "separation_gap": 28.36,
+      "pass_min": 80.0,
+      "pass_max": 99.26,
+      "fail_min": 16.59,
+      "fail_max": 88.12,
+      "mae_vs_midpoint": 6.15,
+      "pearson_r_vs_midpoint": 0.9457,
+      "spearman_rho_vs_midpoint": 0.9105,
+      "range_compliance_pct": 80.5,
+      "latency_ms": {
+        "mean": 25.04,
+        "p50": 18.5,
+        "p95": 53.85,
+        "min": 7.59,
+        "max": 62.17
+      },
+      "per_industry": {
+        "it": {
+          "label": "IND01 - Software / IT",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 88.09,
+          "mean_fail": 65.38
+        },
+        "marketing": {
+          "label": "IND02 - Digital Marketing",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 88.43,
+          "mean_fail": 61.24
+        },
+        "sales": {
+          "label": "IND03 - Sales / BD",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 89.14,
+          "mean_fail": 59.75
+        },
+        "accounting": {
+          "label": "IND04 - Accounting / Finance",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 89.07,
+          "mean_fail": 62.79
+        },
+        "hr": {
+          "label": "IND05 - Human Resources",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 88.39,
+          "mean_fail": 57.18
+        },
+        "logistics": {
+          "label": "IND06 - Logistics / Supply Chain",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 87.75,
+          "mean_fail": 58.34
+        },
+        "design": {
+          "label": "IND07 - Design / Creative",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 88.23,
+          "mean_fail": 60.28
+        },
+        "data": {
+          "label": "IND08 - Data Analytics",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 86.83,
+          "mean_fail": 56.51
+        },
+        "engineering": {
+          "label": "IND09 - Engineering / Mfg.",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 87.34,
+          "mean_fail": 57.15
+        },
+        "hospitality": {
+          "label": "IND10 - Hospitality / CS",
+          "tp": 4,
+          "fp": 0,
+          "tn": 15,
+          "fn": 1,
+          "accuracy_pct": 95.0,
+          "mean_pass": 87.67,
+          "mean_fail": 58.7
+        }
+      },
+      "anomalies": [
+        {
+          "kind": "FN",
+          "industry": "it",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 80.0,
+          "mandatory_status": "PASS",
+          "failures": []
+        },
+        {
+          "kind": "FN",
+          "industry": "marketing",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 84.59,
+          "mandatory_status": "PASS",
+          "failures": []
+        },
+        {
+          "kind": "FN",
+          "industry": "sales",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 82.44,
+          "mandatory_status": "PASS",
+          "failures": []
+        },
+        {
+          "kind": "FN",
+          "industry": "accounting",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 84.15,
+          "mandatory_status": "PASS",
+          "failures": []
+        },
+        {
+          "kind": "FN",
+          "industry": "hr",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 83.92,
+          "mandatory_status": "PASS",
+          "failures": []
+        },
+        {
+          "kind": "FN",
+          "industry": "logistics",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 84.01,
+          "mandatory_status": "PASS",
+          "failures": []
+        },
+        {
+          "kind": "FN",
+          "industry": "design",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 85.09,
+          "mandatory_status": "PASS",
+          "failures": []
+        },
+        {
+          "kind": "FN",
+          "industry": "data",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 82.61,
+          "mandatory_status": "PASS",
+          "failures": []
+        },
+        {
+          "kind": "FN",
+          "industry": "engineering",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 81.37,
+          "mandatory_status": "PASS",
+          "failures": []
+        },
+        {
+          "kind": "FN",
+          "industry": "hospitality",
+          "cv_id": "CV11",
+          "pattern": "Freelance Trap",
+          "score": 83.9,
+          "mandatory_status": "PASS",
+          "failures": []
+        }
+      ],
+      "anomaly_count": 10
+    },
+    {
+      "config_id": "D_full_smartrecruit",
+      "label": "D: Full SmartRecruit AI (+ Orthogonal Mandatory Gate)",
+      "total_evaluations": 200,
+      "confusion_matrix": {
+        "tp": 50,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0
+      },
+      "accuracy_pct": 100.0,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0,
+      "fpr_pct": 0.0,
+      "fnr_pct": 0.0,
+      "mean_pass_score": 88.09,
+      "mean_fail_score": 59.73,
+      "separation_gap": 28.36,
+      "pass_min": 80.0,
+      "pass_max": 99.26,
+      "fail_min": 16.59,
+      "fail_max": 88.12,
+      "mae_vs_midpoint": 6.15,
+      "pearson_r_vs_midpoint": 0.9457,
+      "spearman_rho_vs_midpoint": 0.9105,
+      "range_compliance_pct": 80.5,
+      "latency_ms": {
+        "mean": 25.08,
+        "p50": 18.68,
+        "p95": 53.05,
+        "min": 7.57,
+        "max": 72.13
+      },
+      "per_industry": {
+        "it": {
+          "label": "IND01 - Software / IT",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 88.09,
+          "mean_fail": 65.38
+        },
+        "marketing": {
+          "label": "IND02 - Digital Marketing",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 88.43,
+          "mean_fail": 61.24
+        },
+        "sales": {
+          "label": "IND03 - Sales / BD",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 89.14,
+          "mean_fail": 59.75
+        },
+        "accounting": {
+          "label": "IND04 - Accounting / Finance",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 89.07,
+          "mean_fail": 62.79
+        },
+        "hr": {
+          "label": "IND05 - Human Resources",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 88.39,
+          "mean_fail": 57.18
+        },
+        "logistics": {
+          "label": "IND06 - Logistics / Supply Chain",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 87.75,
+          "mean_fail": 58.34
+        },
+        "design": {
+          "label": "IND07 - Design / Creative",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 88.23,
+          "mean_fail": 60.28
+        },
+        "data": {
+          "label": "IND08 - Data Analytics",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 86.83,
+          "mean_fail": 56.51
+        },
+        "engineering": {
+          "label": "IND09 - Engineering / Mfg.",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 87.34,
+          "mean_fail": 57.15
+        },
+        "hospitality": {
+          "label": "IND10 - Hospitality / CS",
+          "tp": 5,
+          "fp": 0,
+          "tn": 15,
+          "fn": 0,
+          "accuracy_pct": 100.0,
+          "mean_pass": 87.67,
+          "mean_fail": 58.7
+        }
+      },
+      "anomalies": [],
+      "anomaly_count": 0
+    }
+  ]
+}

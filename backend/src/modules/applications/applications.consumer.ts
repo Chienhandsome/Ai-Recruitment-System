@@ -34,7 +34,7 @@ export class ApplicationsConsumer implements OnModuleInit {
     private readonly rabbitMQService: RabbitMQService,
     private readonly evaluationService: ApplicationEvaluationService,
     private readonly notificationsService?: NotificationsService,
-  ) {}
+  ) { }
 
   onModuleInit(): void {
     this.rabbitMQService
@@ -122,14 +122,19 @@ export class ApplicationsConsumer implements OnModuleInit {
                 other_score: validatedResult.other_score ?? 0,
                 domain_compatibility: validatedResult.domain_compatibility ?? 1,
                 mandatory_ratio: validatedResult.mandatory_ratio ?? 1,
-                mandatory_status: validatedResult.mandatory_status ?? 'PASS',
+                mandatory_status: validatedResult.mandatory_status ?? 'UNKNOWN',
                 mandatory_failures: validatedResult.mandatory_failures ?? [],
                 base_score: validatedResult.base_score ?? 0,
+                raw_competency_score:
+                  validatedResult.raw_competency_score ?? null,
                 mandatory_score_cap:
                   validatedResult.mandatory_score_cap ?? null,
                 mandatory_score_floor:
                   validatedResult.mandatory_score_floor ?? null,
                 score_adjustment: validatedResult.score_adjustment ?? 0,
+                experience_waiver_applied:
+                  validatedResult.experience_waiver_applied ?? null,
+                missing_data_fields: validatedResult.missing_data_fields ?? [],
                 evidence_confidence: validatedResult.evidence_confidence ?? 1,
                 temporal_recency_score:
                   validatedResult.temporal_recency_score ?? 1,
@@ -156,14 +161,14 @@ export class ApplicationsConsumer implements OnModuleInit {
               levelConfidence: experienceAssessment?.level_confidence ?? null,
               levelEvidence: experienceAssessment
                 ? {
-                    evidence: experienceAssessment.evidence,
-                    reasonCodes: experienceAssessment.reason_codes,
-                    recommendation: experienceAssessment.recommendation,
-                    requirementMode:
-                      experienceAssessment.level_requirement_mode,
-                    durationScore: experienceAssessment.duration_score,
-                    relevanceScore: experienceAssessment.relevance_score,
-                  }
+                  evidence: experienceAssessment.evidence,
+                  reasonCodes: experienceAssessment.reason_codes,
+                  recommendation: experienceAssessment.recommendation,
+                  requirementMode:
+                    experienceAssessment.level_requirement_mode,
+                  durationScore: experienceAssessment.duration_score,
+                  relevanceScore: experienceAssessment.relevance_score,
+                }
                 : undefined,
               modelVersion: experienceAssessment
                 ? 'experience-level-v1'

@@ -64,6 +64,9 @@ class MatchingEngine:
 
                     old_overall = float(final_scores["overall_score"])
                     new_overall = max(0.0, min(100.0, round(old_overall + adj, 2)))
+                    cap = final_scores.get("mandatory_score_cap")
+                    if cap is not None:
+                        new_overall = min(new_overall, float(cap))
                     final_scores["overall_score"] = new_overall
                     final_scores["score_adjustment"] = round(
                         new_overall - float(final_scores.get("base_score", new_overall)), 2
@@ -84,11 +87,14 @@ class MatchingEngine:
                                 bd[k]["earned_points"] = e_pt
                                 bd[k]["adjustment_points"] = round(e_pt - b_pt, 2)
 
-                    final_scores["match_level"] = (
-                        "HIGH"
-                        if new_overall >= 75.0
-                        else ("MEDIUM" if new_overall >= 50.0 else "LOW")
-                    )
+                    if final_scores.get("mandatory_status") == "FAIL" and cap is not None:
+                        final_scores["match_level"] = "LOW" if new_overall < 50.0 else "MEDIUM"
+                    else:
+                        final_scores["match_level"] = (
+                            "HIGH"
+                            if new_overall >= 75.0
+                            else ("MEDIUM" if new_overall >= 50.0 else "LOW")
+                        )
                     final_scores["llm_reasoning"] = llm_res.concise_reasoning
                     final_scores["llm_adjudication"] = {
                         "project_impact_score": llm_res.project_impact_score,
@@ -133,7 +139,7 @@ class MatchingEngine:
             experience_score=final_scores["experience_score"],
             education_score=final_scores["education_score"],
             other_score=final_scores["other_score"],
-            mandatory_status=final_scores.get("mandatory_status", "PASS"),
+            mandatory_status=final_scores.get("mandatory_status", "UNKNOWN"),
             mandatory_failures=final_scores.get("mandatory_failures", []),
             score_breakdown=final_scores.get("score_breakdown"),
             pillar_explanations=explanations.get("pillar_explanations"),
@@ -150,9 +156,12 @@ class MatchingEngine:
             domain_compatibility=final_scores["domain_compatibility"],
             mandatory_ratio=final_scores["mandatory_ratio"],
             base_score=final_scores["base_score"],
+            raw_competency_score=final_scores.get("raw_competency_score"),
             mandatory_score_cap=final_scores["mandatory_score_cap"],
             mandatory_score_floor=final_scores.get("mandatory_score_floor"),
             score_adjustment=final_scores["score_adjustment"],
+            experience_waiver_applied=final_scores.get("experience_waiver_applied"),
+            missing_data_fields=final_scores.get("missing_data_fields", []),
             temporal_recency_score=float(match_metrics.get("temporal_recency_score", 1.0)),
             late_interaction_score=match_metrics.get("late_interaction_score"),
             late_interaction_alignments=match_metrics.get("late_interaction_alignments", []),

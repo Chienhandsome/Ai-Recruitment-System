@@ -41,7 +41,10 @@ class Settings:
         not in {"0", "false", "no", "off"}
     )
     llm_model: str = field(
-        default_factory=lambda: os.getenv("LLM_MODEL", "gemini-2.5-flash")
+        default_factory=lambda: os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")
+    )
+    llm_fallback_model: str = field(
+        default_factory=lambda: os.getenv("LLM_FALLBACK_MODEL", "gemma-4-26b-a4b-it")
     )
     prompt_version: str = field(
         default_factory=lambda: os.getenv("RESUME_PROMPT_VERSION", "2.0")

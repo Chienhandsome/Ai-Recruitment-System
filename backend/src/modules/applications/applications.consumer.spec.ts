@@ -429,4 +429,90 @@ describe('ApplicationsConsumer experience-level persistence', () => {
       }),
     );
   });
+
+  it('persists UNKNOWN mandatory_status (never PASS) and Decision A/B/C metadata into inputSnapshot', async () => {
+    const tx = {
+      aiMatchingResult: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        create: jest.fn().mockResolvedValue({ id: 'result-unknown' }),
+      },
+      application: {
+        update: jest
+          .fn()
+          .mockResolvedValue({ id: 'application-2', evaluationAttempts: 1 }),
+        findUnique: jest.fn().mockResolvedValue({
+          candidate: { userId: 'cand-user-2', fullName: 'Tran Thi B' },
+          job: {
+            title: 'Staff Nurse',
+            recruiter: { userId: 'rec-user-2' },
+          },
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      applicationStatusHistory: { create: jest.fn() },
+    };
+    const prisma = {
+      $transaction: jest.fn(
+        async (callback: (client: typeof tx) => Promise<unknown>) =>
+          callback(tx),
+      ),
+    };
+    const consumer = new ApplicationsConsumer(
+      prisma as never,
+      { subscribe: jest.fn() } as never,
+      { markForRetry: jest.fn() } as never,
+    );
+
+    await consumer.handleMessage({
+      applicationId: 'application-2',
+      status: 'COMPLETED',
+      result: {
+        overall_score: 48.2,
+        raw_competency_score: 64.5,
+        mandatory_score_cap: 49.9,
+        experience_waiver_applied: false,
+        missing_data_fields: ['educations', 'work_experiences.start_date'],
+      },
+    });
+
+    await consumer.handleMessage({
+      applicationId: 'application-3',
+      status: 'COMPLETED',
+      result: {
+        overall_score: 52.0,
+        mandatory_status: 'UNKNOWN',
+        raw_competency_score: 68.0,
+        missing_data_fields: ['languages.proficiency'],
+      },
+    });
+
+    expect(tx.aiMatchingResult.create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          applicationId: 'application-2',
+          inputSnapshot: expect.objectContaining({
+            mandatory_status: 'UNKNOWN',
+            raw_competency_score: 64.5,
+            mandatory_score_cap: 49.9,
+            experience_waiver_applied: false,
+            missing_data_fields: ['educations', 'work_experiences.start_date'],
+          }),
+        }),
+      }),
+    );
+    expect(tx.aiMatchingResult.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          applicationId: 'application-3',
+          inputSnapshot: expect.objectContaining({
+            mandatory_status: 'UNKNOWN',
+            raw_competency_score: 68.0,
+            missing_data_fields: ['languages.proficiency'],
+          }),
+        }),
+      }),
+    );
+  });
 });

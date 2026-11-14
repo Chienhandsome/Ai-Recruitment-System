@@ -954,9 +954,23 @@ def test_execute_all_20_cvs():
 
     print("=" * 100)
 
-    # Assertions on key stress test edge cases
-    assert results["CV05"].mandatory_status == "FAIL", "CV05 (Master Accounting vs Marketing JD) must fail mandatory gate"
-    assert any(f.get("type") == "EDUCATION" for f in results["CV05"].mandatory_failures), "CV05 must have EDUCATION failure"
+    # Assertions on key stress test edge cases:
+    # Under Decision A, CV05 (7+ yrs Performance Marketing + 100% skills, non-regulated role) gets CONDITIONAL_PASS via experience waiver by default,
+    # whereas disabling experience waiver (allow_experience_waiver=False) enforces FAIL + EDUCATION gate + P0-4 wrong-major cap (<= 28.0).
+    assert results["CV05"].experience_waiver_applied is True, "CV05 should trigger Decision A waiver on non-regulated Marketing role"
+    assert results["CV05"].mandatory_status == "CONDITIONAL_PASS"
+    strict_cv05 = matching_engine.evaluate(
+        EvaluationRequest(
+            application_id="app-cv05-no-waiver",
+            candidate_profile=candidates["CV05"],
+            job=job.model_copy(update={"allow_experience_waiver": False}),
+            weights=weights,
+        )
+    )
+    assert strict_cv05.experience_waiver_applied is False
+    assert strict_cv05.mandatory_status == "FAIL", "CV05 without waiver must fail mandatory gate"
+    assert any(f.get("type") == "EDUCATION" for f in strict_cv05.mandatory_failures), "CV05 without waiver must have EDUCATION failure"
+    assert strict_cv05.education_score <= 28.0, "CV05 wrong-major Master's must stay capped <= 28.0 without waiver"
 
     assert results["CV11"].mandatory_status == "PASS", "CV11 (Calendar 3-year term over leap year) must pass with epsilon"
     assert len(results["CV11"].mandatory_failures) == 0, "CV11 must have 0 mandatory failures"

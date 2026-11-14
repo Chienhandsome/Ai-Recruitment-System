@@ -886,7 +886,11 @@
         "web developer",
         "lập trình web",
         "kỹ sư phần mềm",
-        "software engineer"
+        "software engineer",
+        "lập trình viên",
+        "thực tập sinh lập trình viên",
+        "thực tập sinh lập trình",
+        "thực tập sinh phần mềm"
       ]
     },
     {
@@ -1595,5 +1599,41 @@
     "vnaccs",
     "vue",
     "wms"
-  ]
+  ],
+  "subsumption_hierarchy": {
+    "sql": ["postgresql", "postgres", "mysql", "mariadb", "sql server", "mssql", "oracle", "sqlite", "t-sql", "pl/sql"],
+    "nosql": ["mongodb", "redis", "dynamodb", "cassandra", "couchdb", "elasticsearch"],
+    "database": ["sql", "nosql", "postgresql", "mysql", "mariadb", "sql server", "oracle", "sqlite", "mongodb", "redis", "elasticsearch"],
+    "cloud": ["aws", "amazon web services", "azure", "microsoft azure", "gcp", "google cloud", "google cloud platform"],
+    "ci/cd": ["github actions", "gitlab ci", "jenkins", "circleci", "azure devops", "argo cd"],
+    "containerization": ["docker", "podman", "containerd", "kubernetes", "k8s"],
+    "container orchestration": ["kubernetes", "k8s", "helm", "docker swarm"],
+    "javascript": ["typescript", "react", "next.js", "vue", "nuxt.js", "angular", "svelte", "node.js", "express.js", "nestjs"],
+    "python": ["fastapi", "django", "flask", "pytorch", "tensorflow", "pandas", "scikit-learn"],
+    "java": ["spring", "spring boot"],
+    "c#": [".net", ".net core", "asp.net", "asp.net core"],
+    "deep learning": ["pytorch", "tensorflow", "keras"],
+    "machine learning": ["deep learning", "pytorch", "tensorflow", "scikit-learn", "xgboost"],
+    "performance marketing": ["facebook ads", "meta ads", "google ads", "tiktok ads", "google pmax"],
+    "paid media": ["facebook ads", "meta ads", "google ads", "tiktok ads"],
+    "digital marketing": ["performance marketing", "seo", "content marketing", "social media marketing", "google analytics"],
+    "accounting software": ["misa", "fast", "bravo", "sap fico", "oracle erp", "quickbooks", "xero"],
+    "phần mềm kế toán": ["misa", "fast", "bravo", "sap fico", "oracle erp"],
+    "erp": ["sap", "sap fico", "oracle erp", "odoo", "microsoft dynamics"],
+    "data visualization": ["power bi", "tableau", "looker"],
+    "bi": ["power bi", "tableau", "looker"],
+    "crm": ["salesforce", "hubspot", "zoho crm", "microsoft dynamics"],
+    "sales": ["b2b sales", "b2c sales", "key account management", "telesales"],
+    "customs clearance": ["vnaccs", "vcis", "ecus5"],
+    "khai báo hải quan": ["vnaccs", "vcis", "ecus5"],
+    "warehouse management": ["wms", "sap wm"],
+    "supply chain management": ["wms", "tms", "incoterms", "procurement"],
+    "pms": ["opera", "opera pms", "smile", "smile pms", "fidelio"],
+    "hotel management system": ["opera", "opera pms", "smile", "smile pms", "fidelio"],
+    "ui design": ["figma", "sketch", "adobe xd"],
+    "graphic design": ["photoshop", "adobe photoshop", "illustrator", "adobe illustrator", "canva"],
+    "cad": ["autocad", "solidworks", "revit bim", "catia"],
+    "bim": ["revit", "revit bim", "navisworks"],
+    "industrial automation": ["plc programming", "scada"]
+  }
 }

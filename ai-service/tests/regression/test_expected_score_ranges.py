@@ -24,8 +24,9 @@ REGRESSION_CASES = load_regression_cases()
 
 
 ORTHOGONAL_POLICY_EXPECTATIONS = {
-    "da4ca174-8272-5dc0-baa3-609a5c367c19": ("HIGH", 70.0, 82.0, "FAIL"),
-    "1549fe2d-c2cc-59d5-abc3-3764b56b753f": ("HIGH", 72.0, 85.0, "CONDITIONAL_PASS"),
+    "da4ca174-8272-5dc0-baa3-609a5c367c19": ("LOW", 35.0, 49.9, "FAIL"),
+    "1549fe2d-c2cc-59d5-abc3-3764b56b753f": ("LOW", 35.0, 49.9, "FAIL"),
+    "e0147b83-20a8-5434-b003-06a927541192": ("LOW", 35.0, 49.9, "FAIL"),
     "1ae78cc9-46dd-51c4-b052-570db142e703": ("HIGH", 78.0, 90.0, "PASS"),
 }
 

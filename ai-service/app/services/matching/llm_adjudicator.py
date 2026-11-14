@@ -6,7 +6,9 @@ Does NOT generate interview questions (as requested).
 """
 from collections import OrderedDict
 import hashlib
+import json
 import logging
+import os
 from typing import Any, Dict, Optional, Tuple
 from google import genai
 from google.genai import errors, types
@@ -64,14 +66,20 @@ NGUYÊN TẮC THẨM ĐỊNH ĐA NGÀNH:
    - Ví dụ: 'Lễ tân khách sạn' vs 'Quản trị mạng hệ thống' (Khách sạn vs IT).
    - Ví dụ: 'Quản lý kho nội địa' vs 'Kê khai hải quan quốc tế VNACCS'.
    -> is_transferable = False, transfer_credit = 0.0, reason_vi nêu rõ hai kỹ năng thuộc hai lĩnh vực nghiệp vụ hoàn toàn khác biệt.
-2. CÙNG NGÀNH HOẶC CÙNG PHÂN KHÚC NGHIỆP VỤ TƯƠNG ĐỒNG:
+2. CÙNG NGÀNH HOẶC CÙNG PHÂN KHÚC NGHIỆP VỤ TƯƠNG ĐỒNG (Lateral Transfer):
    - Ví dụ: 'Vue.js' vs 'React' (Frontend Web Frameworks) -> is_transferable = True, credit = 0.82.
    - Ví dụ: 'Google Ads' vs 'Facebook Ads' (Performance Marketing) -> is_transferable = True, credit = 0.80.
    - Ví dụ: 'Smile PMS' vs 'Opera PMS' (Hotel Front Desk Systems) -> is_transferable = True, credit = 0.80.
    - Ví dụ: 'MISA' vs 'Bravo/Fast' (Phần mềm kế toán Việt Nam) -> is_transferable = True, credit = 0.85.
    -> is_transferable = True, transfer_credit từ 0.70 đến 0.85, reason_vi giải thích sự tương đồng nghiệp vụ.
-3. THÂM NIÊN KỸ NĂNG NGUỒN QUÁ NGẮN (< 1.0 NĂM):
-   - Nếu ứng viên làm chưa đủ 1 năm ở công cụ nguồn mà chuyển sang công cụ khác -> Cần xem xét khắt khe, nếu không đủ chiều sâu thì is_transferable = False hoặc credit rất thấp.
+3. QUAN HỆ BAO HÀM CHA - CON ĐA NGÀNH (Is-A / Subsumption: Công cụ cụ thể -> Khái niệm cha):
+   - Nếu ứng viên có công cụ/chuyên môn cụ thể (Source Skill) là trường hợp con của yêu cầu tổng quát hơn (Target Skill), ví dụ: 'PostgreSQL'/'MySQL' -> 'SQL', 'MISA'/'SAP FICO' -> 'Phần mềm kế toán', 'Salesforce'/'HubSpot' -> 'CRM', 'Meta Ads' -> 'Performance Marketing', 'Opera PMS' -> 'Hệ thống quản lý khách sạn (PMS)', 'VNACCS' -> 'Khai báo hải quan':
+   -> is_transferable = True, transfer_credit = 0.95 (KHÔNG phụ thuộc thâm niên nguồn < 1.0 năm).
+   - Chiều ngược lại (chỉ có khái niệm chung -> đòi công cụ chuyên sâu đặc thù): chỉ chuyển giao một phần thấp (credit <= 0.60) hoặc is_transferable = False nếu là công cụ chuyên sâu riêng.
+4. KHÔNG CHUYỂN GIAO KỸ NĂNG KHÔNG THAY THẾ ĐƯỢC:
+   - Không đánh đồng 'Docker' -> 'Kubernetes', 'HTML/CSS' -> 'JavaScript', 'SEO' -> 'Performance Marketing', 'Kế toán tài chính' -> 'Kế toán thuế', 'UI Design' -> 'UX Research', 'Sales' -> 'Business Development'.
+5. THÂM NIÊN KỸ NĂNG NGUỒN QUÁ NGẮN (< 1.0 NĂM) VỚI CHUYỂN GIAO NGANG HÀNG:
+   - Nếu không phải quan hệ bao hàm (mục 3) mà ứng viên làm chưa đủ 1 năm ở công cụ nguồn -> Cần xem xét khắt khe, nếu không đủ chiều sâu thì is_transferable = False hoặc credit rất thấp.
 TUYỆT ĐỐI KHÔNG sinh câu hỏi phỏng vấn. Chỉ trả lời JSON theo đúng schema."""
 
 
@@ -89,18 +97,58 @@ LƯU Ý QUAN TRỌNG: Tuyệt đối KHÔNG sinh câu hỏi phỏng vấn. Chỉ
 
 
 class LLMAdjudicator:
-    def __init__(self, api_key: str = "", model_name: str = ""):
+    def __init__(
+        self,
+        api_key: str = "",
+        model_name: str = "",
+        fallback_model: str = "",
+    ):
         self._api_key = api_key or settings.gemini_api_key
         self._model_name = model_name or settings.llm_model
+        self._fallback_model = fallback_model or getattr(
+            settings, "llm_fallback_model", "gemma-4-26b-a4b-it"
+        )
         self._client = None
         self._quota_exhausted = False
         self._transfer_cache: OrderedDict[Tuple[str, str, str], SkillTransferJudgement] = OrderedDict()
         self._adjudicate_cache: OrderedDict[str, LLMAdjudicationResult] = OrderedDict()
+        self._transfer_cache_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+            "data",
+            "llm_skill_transfer_cache.json",
+        )
+        self._load_persistent_transfer_cache()
         if self._api_key:
             try:
                 self._client = genai.Client(api_key=self._api_key)
             except Exception as e:
                 logger.warning("Failed to initialize GenAI client: %s", e)
+
+    def _load_persistent_transfer_cache(self) -> None:
+        if not os.path.exists(self._transfer_cache_path):
+            return
+        try:
+            with open(self._transfer_cache_path, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                for k_str, val in list(raw.items())[-MAX_LLM_CACHE_SIZE:]:
+                    parts = k_str.split("||")
+                    if len(parts) == 3:
+                        self._transfer_cache[(parts[0], parts[1], parts[2])] = SkillTransferJudgement(**val)
+        except Exception as exc:
+            logger.debug("Could not load persistent skill transfer cache: %s", exc)
+
+    def _save_persistent_transfer_cache(self) -> None:
+        try:
+            os.makedirs(os.path.dirname(self._transfer_cache_path), exist_ok=True)
+            serializable = {
+                f"{k[0]}||{k[1]}||{k[2]}": v.model_dump()
+                for k, v in self._transfer_cache.items()
+            }
+            with open(self._transfer_cache_path, "w", encoding="utf-8") as f:
+                json.dump(serializable, f, ensure_ascii=False, indent=2)
+        except Exception as exc:
+            logger.debug("Could not persist skill transfer cache: %s", exc)
 
     @property
     def is_available(self) -> bool:
@@ -110,6 +158,57 @@ class LLMAdjudicator:
             and self._client is not None
             and not self._quota_exhausted
         )
+
+    def _generate_with_fallback(
+        self,
+        prompt: str,
+        system_instruction: str,
+        response_schema: Any,
+    ) -> Optional[str]:
+        models_to_try = [self._model_name]
+        if self._fallback_model and self._fallback_model != self._model_name:
+            models_to_try.append(self._fallback_model)
+
+        exhausted_models = 0
+        for idx, model in enumerate(models_to_try):
+            try:
+                response = self._client.models.generate_content(
+                    model=model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        response_mime_type="application/json",
+                        response_schema=response_schema,
+                        temperature=0.0,
+                    ),
+                )
+                if response and response.text:
+                    if idx > 0:
+                        logger.info("[LLMAdjudicator] Fallback model '%s' succeeded", model)
+                    return response.text
+                logger.warning("[LLMAdjudicator] Model '%s' returned empty response", model)
+            except errors.APIError as exc:
+                err_str = str(exc)
+                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                    exhausted_models += 1
+                logger.warning("[LLMAdjudicator] Model '%s' API error: %s", model, exc)
+                if idx < len(models_to_try) - 1:
+                    logger.info("Attempting fallback model '%s'...", models_to_try[idx + 1])
+                    continue
+            except Exception as exc:
+                err_str = str(exc)
+                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                    exhausted_models += 1
+                logger.warning("[LLMAdjudicator] Model '%s' unexpected error: %s", model, exc)
+                if idx < len(models_to_try) - 1:
+                    logger.info("Attempting fallback model '%s'...", models_to_try[idx + 1])
+                    continue
+
+        if exhausted_models >= len(models_to_try):
+            self._quota_exhausted = True
+            logger.warning("[LLMAdjudicator] All models exhausted quota. Adjudicator disabled.")
+
+        return None
 
     def adjudicate(
         self,
@@ -143,21 +242,14 @@ class LLMAdjudicator:
             self._adjudicate_cache.move_to_end(cache_key)
             return self._adjudicate_cache[cache_key]
 
-        try:
-            response = self._client.models.generate_content(
-                model=self._model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=ADJUDICATION_SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    response_schema=LLMAdjudicationResult,
-                    temperature=0.0,
-                ),
-            )
-            if not response.text:
-                return None
+        raw_json = self._generate_with_fallback(
+            prompt, ADJUDICATION_SYSTEM_PROMPT, LLMAdjudicationResult
+        )
+        if not raw_json:
+            return None
 
-            result = LLMAdjudicationResult.model_validate_json(response.text)
+        try:
+            result = LLMAdjudicationResult.model_validate_json(raw_json)
             if not has_borderline_skills:
                 result.borderline_skill_confirmed = True
 
@@ -173,18 +265,8 @@ class LLMAdjudicator:
                 result.concise_reasoning,
             )
             return result
-        except errors.APIError as exc:
-            if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
-                self._quota_exhausted = True
-            logger.warning("[LLMAdjudicator] Gemini API error: %s", exc)
-            return None
         except ValidationError as exc:
             logger.warning("[LLMAdjudicator] Schema validation error: %s", exc)
-            return None
-        except Exception as exc:
-            if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
-                self._quota_exhausted = True
-            logger.warning("[LLMAdjudicator] Unexpected error during adjudication: %s", exc)
             return None
 
     def judge_skill_transfer(
@@ -218,23 +300,18 @@ class LLMAdjudicator:
 
 Hãy thẩm định xem trong thực tế tuyển dụng của ngành nghề này, năng lực từ kỹ năng nguồn có thể chuyển giao sang kỹ năng yêu cầu hay không."""
 
+        raw_json = self._generate_with_fallback(
+            prompt, SKILL_TRANSFER_SYSTEM_PROMPT, SkillTransferJudgement
+        )
+        if not raw_json:
+            return None
+
         try:
-            response = self._client.models.generate_content(
-                model=self._model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=SKILL_TRANSFER_SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    response_schema=SkillTransferJudgement,
-                    temperature=0.0,
-                ),
-            )
-            if not response.text:
-                return None
-            result = SkillTransferJudgement.model_validate_json(response.text)
+            result = SkillTransferJudgement.model_validate_json(raw_json)
             self._transfer_cache[cache_key] = result
             if len(self._transfer_cache) > MAX_LLM_CACHE_SIZE:
                 self._transfer_cache.popitem(last=False)
+            self._save_persistent_transfer_cache()
             logger.info(
                 "[LLMAdjudicator] Skill Transfer '%s' -> '%s' (Domain: %s): Transferable=%s, Credit=%.2f, Reason: %s",
                 candidate_skill,
@@ -245,10 +322,8 @@ Hãy thẩm định xem trong thực tế tuyển dụng của ngành nghề nà
                 result.reason_vi,
             )
             return result
-        except Exception as exc:
-            if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
-                self._quota_exhausted = True
-            logger.warning("[LLMAdjudicator] Error judging skill transfer: %s", exc)
+        except ValidationError as exc:
+            logger.warning("[LLMAdjudicator] Skill transfer validation error: %s", exc)
             return None
 
     def _build_prompt(

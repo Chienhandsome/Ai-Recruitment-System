@@ -168,7 +168,7 @@ class GenericMatchingEngine:
                 eval_dt=eval_dt,
             )
             edu_res = self._match_education(cand_profile, job, job_subdomain)
-            cert_res = self._match_certificates(cand_profile, job)
+            cert_res = self._match_certificates(cand_profile, job, eval_dt=eval_dt)
             lang_res = language_matcher.match(cand_profile, job)
 
             # Combine Pillar 4: Certification & Language
@@ -276,7 +276,28 @@ class GenericMatchingEngine:
         return skill_kg.classify_domain(text)
 
     def _calc_domain_compatibility(self, job_dom: str, cand_dom: str) -> float:
-        return skill_kg.compute_domain_compatibility(job_dom, cand_dom)
+        sc = float(skill_kg.compute_domain_compatibility(job_dom, cand_dom))
+        if (
+            job_dom
+            and cand_dom
+            and "GENERAL" not in job_dom
+            and "GENERAL" not in cand_dom
+        ):
+            jd_disc = self.SUBDOMAIN_TO_ACADEMIC_DISCIPLINE.get(job_dom)
+            cd_disc = self.SUBDOMAIN_TO_ACADEMIC_DISCIPLINE.get(cand_dom)
+            if jd_disc and cd_disc and jd_disc != cd_disc:
+                compat = self.DISCIPLINE_COMPATIBILITY.get(jd_disc, set())
+                if cd_disc not in compat:
+                    sc = min(sc, 0.25)
+        return sc
+
+    @staticmethod
+    def _raw_semantic_sim(text1: str, text2: str) -> float:
+        """Short-phrase semantic similarity without document-level PCA debiasing shrinkage."""
+        try:
+            return float(semantic_matcher.compute_similarity(text1, text2, debias=False))
+        except TypeError:
+            return float(semantic_matcher.compute_similarity(text1, text2))
 
     def _collect_semantic_texts(
         self, cand_profile: CandidateProfilePayload, job: JobPayload
@@ -363,11 +384,82 @@ class GenericMatchingEngine:
             f"{job.title} {job.description or ''} {job.requirements or ''}"
         )
 
-        # Negation Filter: Exclude candidate skills where candidate explicitly states lack of experience
+        # Negation & currently-learning filter: exclude skills candidate lacks or is only studying
         negation_pattern = re.compile(
-            r"(?:không\s+có\s+(?:kinh\s+nghiệm|kỹ\s+năng|kiến\s+thức)|chưa\s+(?:từng|bao\s+giờ|có)|chưa\s+thành\s+thạo|no\s+experience\s+in|not\s+experienced\s+with|never\s+used|haven't\s+used|lack\s+of)\b",
+            r"(?:không\s+có\s+(?:kinh\s+nghiệm|kỹ\s+năng|kiến\s+thức)|chưa\s+(?:từng|bao\s+giờ|có)|chưa\s+thành\s+thạo|no\s+experience\s+in|not\s+experienced\s+with|never\s+used|haven't\s+used|lack\s+of|đang\s*học|tự\s*học|muốn\s*học|sắp\s*học|tìm\s*hiểu|mới\s*bắt\s*đầu|chưa\s*biết|learning|studying|self[- ]?taught|want\s+to\s+learn|currently\s+taking)\b",
             re.IGNORECASE,
         )
+        learning_neg_pat = re.compile(
+            r"(?:đang\s*học|tự\s*học|muốn\s*học|sắp\s*học|tìm\s*hiểu|mới\s*bắt\s*đầu|chưa\s*biết|chưa\s*từng|không\s*biết|chưa\s*có\s*kinh\s*nghiệm|learning|studying|self[- ]?taught|beginner\s+course|want\s+to\s+learn|currently\s+taking)",
+            re.IGNORECASE,
+        )
+        passive_mention_pat = re.compile(
+            r"(?:biết\s*sơ\s*qua|nghe\s*nói|từng\s*đọc\s*qua|basic\s*awareness|familiar\s+with|exposure\s+only|high[\s-]level\s+overview)",
+            re.IGNORECASE,
+        )
+        non_sub_pairs = {
+            ("html", "javascript"),
+            ("css", "javascript"),
+            ("html/css", "javascript"),
+            ("seo", "performance marketing"),
+            ("financial accounting", "tax accounting"),
+            ("ui design", "ux research"),
+            ("sales", "business development"),
+            ("retail sales", "business development"),
+        }
+
+        prof_hdr = getattr(cand_profile, "profile", None)
+        exps_list = cand_profile.work_experiences or []
+        projs_list = getattr(cand_profile, "projects", None) or []
+        work_proj_corpus = " ; ".join(
+            [
+                f"{getattr(e, 'position_title', '') or ''} {getattr(e, 'description', '') or ''} {getattr(e, 'achievements', '') or ''}"
+                for e in exps_list
+            ]
+            + [
+                f"{getattr(p, 'project_name', '') or ''} {getattr(p, 'description', '') or ''} {' '.join(getattr(p, 'technologies', []) or [])}"
+                for p in projs_list
+            ]
+        ).lower()
+        evidence_corpus = (
+            f"{getattr(prof_hdr, 'desired_title', '') or ''} ; "
+            f"{getattr(prof_hdr, 'professional_summary', '') or ''} ; "
+            f"{work_proj_corpus}"
+        ).lower()
+
+        def _skill_aliases(req_skill_name: str, norm_name: str) -> List[str]:
+            aliases = [a.lower().strip() for a in [norm_name, req_skill_name] if a]
+            for a in list(aliases):
+                if "(" in a:
+                    for p in a.split("("):
+                        p_c = p.strip().rstrip(")")
+                        if len(p_c) > 2 and p_c not in aliases:
+                            aliases.append(p_c)
+                if "/" in a or "&" in a:
+                    for sub in re.split(r"&|/|,", a):
+                        sub_c = sub.strip()
+                        if len(sub_c) > 2 and sub_c not in aliases:
+                            aliases.append(sub_c)
+            return aliases
+
+        def _clauses_matching_aliases(corpus: str, aliases: List[str]) -> List[str]:
+            if not corpus or not aliases:
+                return []
+            clauses = []
+            for cl in re.split(r"[\n.;,()]+", corpus):
+                cl_s = cl.strip()
+                if not cl_s:
+                    continue
+                if any(
+                    re.search(
+                        rf"(?<![a-zA-Z0-9À-ỹ]){re.escape(al)}(?![a-zA-Z0-9À-ỹ])",
+                        cl_s,
+                    )
+                    for al in aliases
+                ):
+                    clauses.append(cl_s)
+            return clauses
+
         valid_cand_skills = [
             cs
             for cs in cand_profile.skills
@@ -422,6 +514,9 @@ class GenericMatchingEngine:
                 proj_txt = f"{proj_item.project_name or ''}.\n{proj_item.description or ''}"
                 if _is_explicitly_disclaimed(proj_txt, aliases):
                     return True
+            cls = _clauses_matching_aliases(evidence_corpus, aliases)
+            if cls and all(learning_neg_pat.search(c) for c in cls):
+                return True
             return False
 
         # PASS 1: Identify all exact skill matches first so requirements with exact matches claim their skills
@@ -508,6 +603,16 @@ class GenericMatchingEngine:
                             "bonus_msg": f"Kỹ năng '{req.skill_name}': Thâm niên thực tế ({cand_skill_years:.1f} năm) đáp ứng đủ yêu cầu ({req_min_years:.1f} năm).",
                         }
 
+                aliases_here = _skill_aliases(req.skill_name, norm_req_name)
+                cls_ev = _clauses_matching_aliases(evidence_corpus, aliases_here)
+                is_passive = bool(cls_ev and all(passive_mention_pat.search(c) for c in cls_ev))
+                in_work_or_proj = bool(_clauses_matching_aliases(work_proj_corpus, aliases_here))
+                needs_verify = bool(is_passive or (bool(exps_list) and not in_work_or_proj))
+                if is_passive:
+                    score *= 0.35
+                elif bool(exps_list) and not in_work_or_proj:
+                    score *= 0.62
+
                 matched.append(
                     {
                         "name": req.skill_name,
@@ -517,11 +622,27 @@ class GenericMatchingEngine:
                         "req_years": req_min_years,
                         "recency_factor": w_rec,
                         "years_gap": years_gap_info,
+                        **({"requires_interview_verification": True} if needs_verify else {}),
+                        **({"is_conditional_pass": True} if is_passive else {}),
                     }
                 )
+                if is_passive or (bool(exps_list) and not in_work_or_proj):
+                    evidence_list.append(
+                        {
+                            "skillName": req.skill_name,
+                            "evidenceText": (
+                                f"[Cần phỏng vấn xác minh] Kỹ năng '{req.skill_name}' chỉ được đề cập thụ động hoặc chưa có minh chứng thực thi trong kinh nghiệm/dự án."
+                            ),
+                            "source": "skills_list",
+                            "requires_interview_verification": True,
+                        }
+                    )
                 if is_man:
                     mandatory_scores.append(score)
-                    if req_min_years > 0 and cand_skill_years < req_min_years * 0.3:
+                    if is_passive:
+                        mandatory_credits.append(0.35)
+                        missing_mandatory.append(req.skill_name)
+                    elif req_min_years > 0 and cand_skill_years < req_min_years * 0.3:
                         mand_credit = max(0.2, (cand_skill_years / req_min_years))
                         mandatory_credits.append(mand_credit)
                         missing_mandatory.append(req.skill_name)
@@ -539,6 +660,13 @@ class GenericMatchingEngine:
             sem_threshold_here = max(mandatory_threshold, 0.85 if req_is_discrete else mandatory_threshold)
             for cs in valid_cand_skills:
                 if self._skill_match_key(cs) in used_cand_skills:
+                    continue
+                cs_key_l = self._skill_match_key(cs).lower().strip()
+                req_key_l = norm_req_name.lower().strip()
+                if (
+                    (cs.skill_name.lower().strip(), req.skill_name.lower().strip()) in non_sub_pairs
+                    or (cs_key_l, req_key_l) in non_sub_pairs
+                ):
                     continue
                 # Kiểm tra tương đương trực tiếp qua semantic embedding
                 raw_sem = semantic_matcher.compute_similarity(
@@ -744,7 +872,11 @@ class GenericMatchingEngine:
                 job_subdom,
             )
             if ctx_score >= mandatory_threshold:
-                is_unverified = "(Cần phỏng vấn xác minh)" in ctx_source
+                aliases_ctx = _skill_aliases(req.skill_name, norm_req_name)
+                cls_ctx = _clauses_matching_aliases(evidence_corpus, aliases_ctx)
+                is_passive_ctx = bool(cls_ctx and all(passive_mention_pat.search(c) for c in cls_ctx))
+                is_unverified = is_passive_ctx or ("(Cần phỏng vấn xác minh)" in ctx_source)
+                eff_ctx_score = ctx_score * 0.35 if is_passive_ctx else ctx_score
                 matched.append(
                     {
                         "name": req.skill_name,
@@ -753,6 +885,7 @@ class GenericMatchingEngine:
                         "actual_years": cand_skill_years,
                         "req_years": req_min_years,
                         "requires_interview_verification": is_unverified,
+                        **({"is_conditional_pass": True} if is_passive_ctx else {}),
                     }
                 )
                 evidence_list.append(
@@ -768,14 +901,20 @@ class GenericMatchingEngine:
                     }
                 )
                 if is_man:
-                    mandatory_scores.append(ctx_score)
-                    mandatory_credits.append(0.75 if is_unverified else 0.95)
+                    mandatory_scores.append(eff_ctx_score)
+                    mandatory_credits.append(
+                        0.35 if is_passive_ctx else (0.75 if is_unverified else 0.95)
+                    )
                     if is_unverified or (req_min_years > 0 and cand_skill_years < req_min_years * 0.3):
                         missing_mandatory.append(req.skill_name)
                 else:
-                    optional_scores.append(ctx_score)
+                    optional_scores.append(eff_ctx_score)
             elif ctx_score >= transferable_threshold:
-                is_unverified = "(Cần phỏng vấn xác minh)" in ctx_source
+                aliases_ctx = _skill_aliases(req.skill_name, norm_req_name)
+                cls_ctx = _clauses_matching_aliases(evidence_corpus, aliases_ctx)
+                is_passive_ctx = bool(cls_ctx and all(passive_mention_pat.search(c) for c in cls_ctx))
+                is_unverified = is_passive_ctx or ("(Cần phỏng vấn xác minh)" in ctx_source)
+                eff_ctx_score = (ctx_score * 0.35) if is_passive_ctx else (ctx_score * 0.85)
                 matched.append(
                     {
                         "name": req.skill_name,
@@ -784,6 +923,7 @@ class GenericMatchingEngine:
                         "actual_years": cand_skill_years,
                         "req_years": req_min_years,
                         "requires_interview_verification": is_unverified,
+                        **({"is_conditional_pass": True} if is_passive_ctx else {}),
                     }
                 )
                 evidence_list.append(
@@ -799,16 +939,18 @@ class GenericMatchingEngine:
                     }
                 )
                 if is_man:
-                    mandatory_scores.append(ctx_score * 0.85)
-                    mandatory_credits.append(0.50 * ctx_score)
+                    mandatory_scores.append(eff_ctx_score)
+                    mandatory_credits.append(0.35 if is_passive_ctx else 0.50 * ctx_score)
                     missing_mandatory.append(req.skill_name)
                 else:
-                    optional_scores.append(ctx_score * 0.85)
+                    optional_scores.append(eff_ctx_score)
             else:
                 avail_kg_skills = [
                     cs.skill_name
                     for cs in valid_cand_skills
                     if self._skill_match_key(cs) not in used_cand_skills
+                    and (cs.skill_name.lower().strip(), req.skill_name.lower().strip()) not in non_sub_pairs
+                    and (self._skill_match_key(cs).lower().strip(), norm_req_name.lower().strip()) not in non_sub_pairs
                 ]
                 kg_credit, kg_src, kg_expl = skill_kg.get_transferability(
                     req.skill_name, avail_kg_skills, domain_compat=domain_compat
@@ -1057,10 +1199,10 @@ class GenericMatchingEngine:
         return round(total_months / 12.0, 1)
 
     def _skill_match_key(self, skill) -> str:
-        """Return a stable key while preserving V3 matching semantics."""
+        """Return a stable key, normalizing alias slugs while preserving DB normalized_name parity."""
         canonical_name = getattr(skill, "normalized_name", None)
         if canonical_name and canonical_name.strip():
-            return canonical_name.strip().casefold()
+            return normalize_skill_name(canonical_name).strip().casefold()
         return normalize_skill_name(skill.skill_name).strip().casefold()
 
     def _is_discrete_entity(self, skill_name: str) -> bool:
@@ -1226,6 +1368,12 @@ class GenericMatchingEngine:
             )
 
         total_years = self._calculate_total_years(experiences, eval_dt=eval_dt)
+        has_any_start_date = any(bool(getattr(e, "start_date", None)) for e in experiences)
+        experience_data_status = (
+            "UNKNOWN"
+            if (experiences and not has_any_start_date)
+            else ("KNOWN" if experiences else "NONE")
+        )
 
         # Detect all-intern or all-freelance profiles
         all_intern = bool(experiences) and all(
@@ -1258,10 +1406,17 @@ class GenericMatchingEngine:
             or (len(experiences) == 1 and "freelance" in prof_text_lower)
         )
 
-        # 1. Calculate Relevant Experience Years (Weighted Tenure)
+        # 1. Calculate Relevant Experience Years (Overlap-Merged Weighted Tenure)
         relevant_years = 0.0
         candidate_titles = []
         best_rel = 0.0
+        weighted_intervals: List[Tuple[datetime, datetime, float]] = []
+        latest_end_dt: Optional[datetime] = None
+        req_skill_tokens = [
+            normalize_skill_name(r.skill_name).lower()
+            for r in (job.required_skills or [])
+            if getattr(r, "skill_name", None)
+        ]
 
         seniority_pattern = re.compile(
             r"(?:^|\s)(?:intern|internship|thực tập sinh|thực tập|fresher|junior|jr\.?|middle|mid|senior|sr\.?|lead|principal|staff|nhân viên|chuyên viên|trưởng nhóm|quản lý)(?=\s|$)",
@@ -1276,42 +1431,116 @@ class GenericMatchingEngine:
             candidate_titles.append(p_title)
             p_title_lower = p_title.lower()
 
-            # Base title relevance (compare stripped core role to prevent shared seniority tokens inflating unrelated roles)
+            role_text = f"{p_title} {getattr(exp, 'description', '') or ''} {getattr(exp, 'achievements', '') or ''}"
+            role_text_low = role_text.lower()
+            role_subdom = self._detect_subdomain(role_text)
+            role_dom_compat = (
+                self._calc_domain_compatibility(
+                    job_subdomain or "GENERAL_PROFESSIONAL", role_subdom
+                )
+                if (job_subdomain and role_subdom != "GENERAL_PROFESSIONAL")
+                else domain_compat
+            )
+            eff_dom_compat = min(domain_compat, role_dom_compat) if role_subdom != "GENERAL_PROFESSIONAL" else domain_compat
+
+            if req_skill_tokens:
+                skill_hits = sum(
+                    1
+                    for sk in req_skill_tokens
+                    if sk and sk in role_text_low
+                )
+                role_skill_ratio = skill_hits / float(len(req_skill_tokens))
+            else:
+                role_skill_ratio = 0.0
+
+            # Base title relevance without document-level PCA shrinkage on short job titles
             if p_title_lower in j_title_lower or j_title_lower in p_title_lower:
                 rel = 1.0
             else:
-                full_rel = semantic_matcher.compute_similarity(job.title, p_title)
+                full_rel = self._raw_semantic_sim(job.title, p_title)
                 p_core = re.sub(r"\s+", " ", seniority_pattern.sub(" ", p_title_lower)).strip()
                 if j_core and p_core and (j_core != j_title_lower or p_core != p_title_lower):
                     core_rel = (
                         1.0
                         if (p_core in j_core or j_core in p_core)
-                        else semantic_matcher.compute_similarity(j_core, p_core)
+                        else self._raw_semantic_sim(j_core, p_core)
                     )
                     rel = 0.65 * core_rel + 0.35 * full_rel
                 else:
                     rel = full_rel
 
+                # Suppress pure anisotropy noise on ungrounded cross-domain role titles when debiasing is active
+                if (
+                    role_subdom != job_subdomain
+                    and role_skill_ratio < 0.15
+                    and rel < 0.78
+                ):
+                    try:
+                        has_deb = bool(getattr(semantic_matcher, "_has_active_debias", lambda: False)())
+                        if has_deb:
+                            deb_t = float(semantic_matcher.compute_similarity(job.title, p_title))
+                            if deb_t < 0.08:
+                                rel = min(rel * 0.25, 0.18)
+                    except Exception:
+                        pass
+
+                # Ground role relevance in verified per-role subdomain & skill overlap
+                if eff_dom_compat >= 0.70 and role_skill_ratio >= 0.25:
+                    rel = max(rel, min(0.92, 0.58 + 0.34 * role_skill_ratio))
+                elif (
+                    job_subdomain
+                    and job_subdomain != "GENERAL_PROFESSIONAL"
+                    and role_subdom == job_subdomain
+                    and role_dom_compat >= 0.85
+                ):
+                    rel = max(rel, 0.75)
+
             # Intern penalty if applying to non-intern job
             if ("intern" in p_title_lower or "thực tập" in p_title_lower) and not is_job_intern:
                 rel *= 0.35
 
-            # Weight tenure & effective role relevance by domain compatibility
-            tenure = self._calc_single_tenure(exp, eval_dt=eval_dt)
-            if domain_compat < 0.40:
-                # Cross-domain completely unrelated work
-                rel *= 0.40 + 0.60 * domain_compat
+            # Weight tenure & effective role relevance by per-role domain compatibility
+            if eff_dom_compat < 0.40 or (role_subdom != job_subdomain and role_skill_ratio < 0.15 and rel < 0.30):
+                if eff_dom_compat < 0.40:
+                    rel *= 0.40 + 0.60 * eff_dom_compat
                 factor = min(0.15, rel * 0.20)
-            elif domain_compat < 0.65:
-                # Adjacent / partially overlapping track within broad industry
-                rel *= 0.50 + 0.50 * domain_compat
+            elif eff_dom_compat < 0.65:
+                rel *= 0.50 + 0.50 * eff_dom_compat
                 factor = min(1.0, rel * 0.85)
             else:
-                # Compatible domain
-                factor = min(1.0, rel)
+                factor = 1.0 if rel >= 0.60 else min(1.0, rel)
 
-            relevant_years += tenure * factor
+            if getattr(exp, "start_date", None):
+                try:
+                    s_dt = self._to_utc(datetime.strptime(str(exp.start_date).split("T")[0], "%Y-%m-%d"))
+                    if getattr(exp, "end_date", None) and not getattr(exp, "is_current", False):
+                        e_dt = self._to_utc(datetime.strptime(str(exp.end_date).split("T")[0], "%Y-%m-%d"))
+                    else:
+                        e_dt = eval_dt
+                    if s_dt > e_dt:
+                        s_dt, e_dt = e_dt, s_dt
+                    if e_dt > s_dt:
+                        weighted_intervals.append((s_dt, e_dt, factor))
+                        if latest_end_dt is None or e_dt > latest_end_dt:
+                            latest_end_dt = e_dt
+                except Exception:
+                    tenure = self._calc_single_tenure(exp, eval_dt=eval_dt)
+                    relevant_years += tenure * factor
             best_rel = max(best_rel, rel)
+
+        if weighted_intervals:
+            pts = sorted({s for s, _, _ in weighted_intervals} | {e for _, e, _ in weighted_intervals})
+            union_rel_days = 0.0
+            for idx_p in range(len(pts) - 1):
+                a_dt, b_dt = pts[idx_p], pts[idx_p + 1]
+                if b_dt <= a_dt:
+                    continue
+                active_max = max(
+                    (f for s, e, f in weighted_intervals if s <= a_dt and e >= b_dt),
+                    default=0.0,
+                )
+                union_rel_days += (b_dt - a_dt).days * active_max
+            relevant_years = union_rel_days / 365.25
 
         relevant_years = min(total_years, relevant_years)
 
@@ -1332,7 +1561,9 @@ class GenericMatchingEngine:
             duration_score = max(0.1, min(1.0, duration_score))
         else:
             EPSILON_YEARS = 0.05
-            if req_years == 0.0:
+            if experience_data_status == "UNKNOWN":
+                duration_score = 0.38
+            elif req_years == 0.0:
                 if experiences:
                     duration_score = min(1.0, max(0.15, best_rel * (0.40 + 0.60 * domain_compat)))
                 else:
@@ -1394,6 +1625,15 @@ class GenericMatchingEngine:
         if all_freelance and not is_job_intern:
             final_score *= 0.76
 
+        # Career gap / outdated tenure decay when candidate has no current role
+        if (
+            latest_end_dt is not None
+            and not any(getattr(e, "is_current", False) for e in experiences)
+        ):
+            gap_years = max(0.0, (eval_dt - latest_end_dt).days / 365.25)
+            if gap_years > 2.5:
+                final_score *= max(0.65, 1.0 - 0.04 * (gap_years - 2.5))
+
         # Cross-Domain Seniority Protection:
         # If candidate has years of experience, but domain compatibility is low (< 0.40)
         # and applying to a Senior/Lead position (e.g. 5.58 years in Marketing applying to Senior Software Engineer)
@@ -1422,6 +1662,7 @@ class GenericMatchingEngine:
             "score": round(max(0.0, min(1.0, final_score)), 4),
             "total_years": round(total_years, 2),
             "relevant_years": round(relevant_years, 2),
+            "experience_data_status": experience_data_status,
             "req_years": req_years,
             "duration_score": round(duration_score, 4),
             "title_sim": round(best_rel, 3),
@@ -2048,13 +2289,13 @@ class GenericMatchingEngine:
     def _extract_job_field(self, job: JobPayload) -> str:
         reqs = f"{job.requirements or ''}"
         m_sec = re.search(
-            r"(?:education|học\s*vấn|bằng\s*cấp|trình\s*độ|degree)[\s:]*([^\n\r]+(?:\n[^\n\r]+)?)",
+            r"(?:^|[\n\r\-•])\s*(?:education|học\s*vấn|bằng\s*cấp|trình\s*độ|degree\s+required|degree)\s*:\s*([^\n\r]+(?:\n[^\n\r]+)?)",
             reqs,
             re.IGNORECASE,
         )
         edu_text = m_sec.group(1) if m_sec else f"{job.requirements or ''} {job.description or ''}"
         match = re.search(
-            r"(?:chuyên\s*ngành|ngành|major\s*(?:in|of)?|degree\s+in|bachelor(?:'s)?\s+(?:degree\s+)?in|master(?:'s)?\s+(?:degree\s+)?in|tốt\s*nghiệp\s*(?:đại\s*học|cao\s*đẳng|thạc\s*sĩ)?\s*(?:ngành|chuyên\s*ngành)?\s*|cử\s*nhân|kỹ\s*sư|thạc\s*sĩ)\s*([A-Za-zÀ-ỹ\s,&/]{3,45})",
+            r"(?:chuyên\s*ngành|ngành|major\s*(?:in|of)?|degree\s+in|bachelor(?:'s)?\s+(?:degree\s+)?in|master(?:'s)?\s+(?:degree\s+)?in|tốt\s*nghiệp\s*(?:đại\s*học|cao\s*đẳng|thạc\s*sĩ)?\s*(?:ngành|chuyên\s*ngành)?\s*|cử\s*nhân|kỹ\s*sư|thạc\s*sĩ)\s*([A-Za-zÀ-ỹ\s,&/]{3,100})",
             edu_text,
             re.IGNORECASE,
         )
@@ -2082,7 +2323,7 @@ class GenericMatchingEngine:
         """
         reqs = f"{job.requirements or ''}"
         m_sec = re.search(
-            r"(?:education|học\s*vấn|bằng\s*cấp|trình\s*độ|degree)[\s:]*([^\n\r]+(?:\n[^\n\r]+)?)",
+            r"(?:^|[\n\r\-•])\s*(?:education|học\s*vấn|bằng\s*cấp|trình\s*độ|degree\s+required|degree)\s*:\s*([^\n\r]+(?:\n[^\n\r]+)?)",
             reqs,
             re.IGNORECASE,
         )
@@ -2143,7 +2384,7 @@ class GenericMatchingEngine:
         # 1. Isolate the education section from requirements or full text
         edu_section = ""
         m_sec = re.search(
-            r"(?:education|học\s*vấn|bằng\s*cấp|trình\s*độ|degree)[\s:]*([^\n\r]+(?:\n[^\n\r]+)?)",
+            r"(?:^|[\n\r\-•])\s*(?:education|học\s*vấn|bằng\s*cấp|trình\s*độ|degree\s+required|degree)\s*:\s*([^\n\r]+(?:\n[^\n\r]+)?)",
             reqs,
             re.IGNORECASE,
         )
@@ -2165,15 +2406,15 @@ class GenericMatchingEngine:
 
         # Level 4: Master's Degree (academic noun, ignore lone verb 'master' or 'scrum master')
         if (
-            re.search(r"\b(?:thạc\s*sĩ|thạc\s*sỹ|cao\s*học|mba)\b", text_to_check)
+            re.search(r"\b(?:thạc\s*sĩ|thạc\s*sỹ|cao\s*học|mba|msc)\b", text_to_check)
             or re.search(r"\bmaster(?:'s)?\s+(?:degree|bằng|in\b)\b", text_to_check)
             or re.search(r"\b(?:degree|bằng|qualification)[\s:]+\bmaster\b", text_to_check)
         ):
             return 4
 
-        # Level 3: Bachelor's Degree / Đại học / Cử nhân / Kỹ sư
+        # Level 3: Bachelor's Degree / Đại học / Cử nhân / Kỹ sư / University degree
         if re.search(
-            r"\b(?:bachelor(?:'s)?(?:\s+degree)?|cử\s*nhân|đại\s*học|kỹ\s*sư|engineer)\b",
+            r"\b(?:bachelor(?:'s)?(?:\s+degree)?|cử\s*nhân|đại\s*học|kỹ\s*sư|engineer|university\s+degree)\b",
             text_to_check,
         ):
             return 3
@@ -2363,30 +2604,19 @@ class GenericMatchingEngine:
 
         if not educations:
             if job_has_edu_req:
+                # Decision C: Missing CV education data when JD requires education -> UNKNOWN (conservative prior 0.40)
                 return {
-                    "score": 0.0,
+                    "score": 0.40,
                     "has_degree": False,
                     "degree_level": 0,
                     "req_degree_level": req_degree_level,
-                    "degree_passed": False,
-                    "major_passed": False,
+                    "degree_passed": None,
+                    "major_passed": None,
+                    "education_status": "UNKNOWN",
+                    "missing_data": True,
                     "best_major": None,
                     "best_sim": 0.0,
-                    "failures": [
-                        {
-                            "type": "EDUCATION",
-                            "requirement": (
-                                f"Học vấn tối thiểu: bậc {req_degree_level}"
-                                if req_degree_level > 0
-                                else "Yêu cầu bằng cấp / Học vấn"
-                            ),
-                            "candidateValue": "Chưa có thông tin học vấn",
-                            "status": "FAIL",
-                            "reason": "Ứng viên chưa cung cấp thông tin học vấn.",
-                        }
-                    ]
-                    if req_degree_level > 0
-                    else [],
+                    "failures": [],
                 }
             return {
                 "score": 1.0,
@@ -2395,6 +2625,7 @@ class GenericMatchingEngine:
                 "req_degree_level": 0,
                 "degree_passed": True,
                 "major_passed": True,
+                "education_status": "NOT_APPLICABLE",
                 "best_major": None,
                 "best_sim": 0.0,
                 "failures": [],
@@ -2445,9 +2676,9 @@ class GenericMatchingEngine:
             if len(jf_lower) >= 4 and (m_lower in jf_lower or jf_lower in m_lower):
                 sim = 1.00
                 tier = "EXACT"
-            # Academic discipline match
-            elif primary_job_disc and m_discs:
-                if primary_job_disc in m_discs:
+            # Academic discipline match across all matched job disciplines
+            elif matched_job_disciplines and m_discs:
+                if any(jd in m_discs for jd in matched_job_disciplines):
                     sim = 1.00
                     tier = "EXACT"
                 elif any(md in compat_job_discs for md in m_discs):
@@ -2456,9 +2687,13 @@ class GenericMatchingEngine:
                 else:
                     sim = 0.20
                     tier = "INCOMPATIBLE"
-            elif primary_job_disc and not m_discs:
-                disc_names = self.ACADEMIC_DISCIPLINES.get(primary_job_disc, {}).get("name", job_field)
-                raw_sim = semantic_matcher.compute_similarity(disc_names, m)
+            elif matched_job_disciplines and not m_discs:
+                raw_sim = max(
+                    self._raw_semantic_sim(
+                        self.ACADEMIC_DISCIPLINES.get(jd, {}).get("name", job_field), m
+                    )
+                    for jd in matched_job_disciplines
+                )
                 if raw_sim >= 0.78:
                     sim = 0.80
                     tier = "ADJACENT"
@@ -2466,7 +2701,7 @@ class GenericMatchingEngine:
                     sim = 0.20
                     tier = "INCOMPATIBLE"
             else:
-                raw_sim = semantic_matcher.compute_similarity(job_field, m)
+                raw_sim = self._raw_semantic_sim(job_field, m)
                 sim = raw_sim if raw_sim >= 0.60 else 0.25
                 tier = "ADJACENT" if sim >= 0.70 else "INCOMPATIBLE"
 
@@ -2484,12 +2719,11 @@ class GenericMatchingEngine:
         )
 
         # 4. Multi-Pillar Education Score Synthesis
+        missing_edu_major = bool(job_has_edu_req and not best_major)
         if best_major:
             if best_major_tier == "INCOMPATIBLE":
-                if best_cand_degree >= 4:
-                    edu_score = 0.55 * degree_score
-                else:
-                    edu_score = 0.40 * degree_score
+                # Wrong-major penalty applied uniformly regardless of Master's/PhD vs Bachelor's
+                edu_score = min(0.28, 0.25 * degree_score)
             elif gpa_info["has_gpa"]:
                 # Degree (35%) + Major Relevance (45%) + GPA / Academic Achievement (20%)
                 edu_score = (
@@ -2503,13 +2737,18 @@ class GenericMatchingEngine:
                 # Neutral without GPA: Degree (40%) + Major Relevance (60%)
                 edu_score = 0.40 * degree_score + 0.60 * best_sim
         else:
-            edu_score = 0.50 * degree_score
+            # Missing major info when JD asks for education -> conservative UNKNOWN prior
+            edu_score = min(0.42, 0.42 * degree_score) if job_has_edu_req else (0.50 * degree_score)
 
         if not degree_passed and req_degree_level > 0:
             edu_score = min(edu_score, 0.65)
 
-        # Major is considered passed if sim >= 0.55
-        major_passed = best_sim >= 0.55 if (job_has_edu_req and best_major) else True
+        # Missing major cannot pass an explicit education requirement
+        major_passed = (
+            False
+            if missing_edu_major
+            else (best_sim >= 0.55 if (job_has_edu_req and best_major) else True)
+        )
 
         failures = []
         if req_degree_level > 0 and not degree_passed:
@@ -2534,6 +2773,16 @@ class GenericMatchingEngine:
                 }
             )
 
+        education_status = (
+            "FAIL"
+            if failures
+            else (
+                "UNKNOWN"
+                if missing_edu_major
+                else ("PASS" if job_has_edu_req else "NOT_APPLICABLE")
+            )
+        )
+
         return {
             "score": round(max(0.0, min(1.0, edu_score)), 2),
             "has_degree": best_cand_degree > 0,
@@ -2541,6 +2790,8 @@ class GenericMatchingEngine:
             "req_degree_level": req_degree_level,
             "degree_passed": degree_passed,
             "major_passed": major_passed,
+            "education_status": education_status,
+            "missing_data": missing_edu_major,
             "best_major": best_major,
             "best_major_tier": best_major_tier,
             "best_sim": round(best_sim, 3),
@@ -2640,22 +2891,26 @@ class GenericMatchingEngine:
             "psm",
             "google project management",
         ],
-        "CLOUD_DEVOPS": [
+        "CLOUD_PLATFORM": [
             "aws",
             "azure",
             "gcp",
             "google cloud",
+            "oracle certified",
+            "google it support",
+        ],
+        "DEVOPS_CONTAINER": [
             "kubernetes",
             "cka",
             "ckad",
             "terraform",
             "docker certified",
+        ],
+        "SECURITY_NETWORK": [
             "cissp",
             "ceh",
             "comptia",
             "ccna",
-            "oracle certified",
-            "google it support",
         ],
         "MARKETING_ADVERTISING": [
             "digital marketing",
@@ -2735,23 +2990,59 @@ class GenericMatchingEngine:
         return None
 
     def _match_certificates(
-        self, cand_profile: CandidateProfilePayload, job: JobPayload
+        self,
+        cand_profile: CandidateProfilePayload,
+        job: JobPayload,
+        eval_dt: Optional[datetime] = None,
     ) -> Dict[str, Any]:
+        eval_dt = self._parse_eval_date(eval_dt or getattr(job, "evaluation_date", None))
+        eval_d = eval_dt.date()
         req_certs = job.required_certificates
         cand_certs = cand_profile.certificates
 
         if not req_certs:
-            return {"score": 1.0, "matched": [], "missing": [], "failures": []}
+            return {
+                "score": 1.0,
+                "matched": [],
+                "missing": [],
+                "expired_certificates": [],
+                "failures": [],
+            }
 
-        if not cand_certs:
+        active_cert_names: List[str] = []
+        expired_certs: List[str] = []
+        for c in cand_certs or []:
+            if not c.certificate_name:
+                continue
+            c_name = c.certificate_name.strip()
+            exp_raw = getattr(c, "expiry_date", None)
+            is_expired = False
+            if exp_raw:
+                try:
+                    exp_d = datetime.strptime(str(exp_raw).strip().split("T")[0], "%Y-%m-%d").date()
+                    if exp_d < eval_d:
+                        is_expired = True
+                except Exception:
+                    pass
+            if is_expired:
+                expired_certs.append(c_name)
+            else:
+                active_cert_names.append(c_name)
+
+        if not active_cert_names:
             missing_names = [req.certificate_name for req in req_certs]
+            exp_note = (
+                f" (Chứng chỉ đã hết hạn: {', '.join(expired_certs)})"
+                if expired_certs
+                else ""
+            )
             failures = [
                 {
                     "type": "CERTIFICATE",
                     "requirement": req.certificate_name,
-                    "candidateValue": "Không có chứng chỉ",
+                    "candidateValue": f"Đã hết hạn ({', '.join(expired_certs)})" if expired_certs else "Không có chứng chỉ",
                     "status": "FAIL",
-                    "reason": f"Ứng viên thiếu chứng chỉ bắt buộc: {req.certificate_name}.",
+                    "reason": f"Ứng viên thiếu chứng chỉ bắt buộc còn hiệu lực: {req.certificate_name}.{exp_note}",
                 }
                 for req in req_certs
                 if getattr(req, "is_mandatory", True)
@@ -2760,15 +3051,14 @@ class GenericMatchingEngine:
                 "score": 0.0,
                 "matched": [],
                 "missing": missing_names,
+                "expired_certificates": expired_certs,
                 "failures": failures,
             }
 
         matched = []
         missing = []
         failures = []
-        cand_cert_names = [
-            c.certificate_name.strip() for c in cand_certs if c.certificate_name
-        ]
+        cand_cert_names = active_cert_names
 
         EQUIVALENCES: Dict[str, List[str]] = {
             "cpa": ["cpa", "acca", "certified public accountant", "chief accountant"],
@@ -2776,15 +3066,14 @@ class GenericMatchingEngine:
             "aws certified solutions architect": [
                 "aws certified solutions architect",
                 "aws solutions architect",
-                "azure solutions architect",
-                "google professional cloud architect",
-                "docker certified associate",
+                "aws certified solutions architect - associate",
+                "aws certified solutions architect - professional",
             ],
             "shrm": ["shrm-cp", "shrm-scp", "phr", "sphr", "hrci"],
             "cscp": ["cscp", "cpim", "apics", "fiata"],
-            "six sigma": ["six sigma green belt", "six sigma black belt", "lean six sigma", "pmp"],
+            "six sigma": ["six sigma green belt", "six sigma black belt", "lean six sigma"],
             "google ux": ["google ux design", "nielsen norman", "nn/g"],
-            "google data analytics": ["google data analytics", "power bi data analyst", "tableau desktop certified"],
+            "google data analytics": ["google data analytics", "google data analytics professional certificate"],
             "google ads": ["google ads", "meta certified media buying", "facebook blueprint"],
             "chs": ["certified hospitality supervisor", "chs", "vtos"],
             "csp": ["certified sales professional", "csp", "salesforce certified"],
@@ -2922,6 +3211,7 @@ class GenericMatchingEngine:
             "score": round(final_score, 2),
             "matched": matched,
             "missing": missing,
+            "expired_certificates": expired_certs,
             "failures": failures,
         }
 

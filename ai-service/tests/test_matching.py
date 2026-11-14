@@ -31,10 +31,13 @@ TEST_CASES = load_test_data()
 
 
 ORTHOGONAL_POLICY_EXPECTATIONS = {
-    # Under orthogonal gating (Decision 1), merit score is uncapped while Mandatory Gate stays FAIL:
-    "da4ca174-8272-5dc0-baa3-609a5c367c19": ("HIGH", 70.0, 82.0, "FAIL"),
-    # Under orthogonal gating + downward/peer transferable credit (Vue.js -> React, JS -> TS):
-    "1549fe2d-c2cc-59d5-abc3-3764b56b753f": ("HIGH", 72.0, 85.0, "CONDITIONAL_PASS"),
+    # Under Decision B (Mandatory FAIL cap + Dual-Channel raw_competency_score):
+    # Missing mandatory 'NestJS' -> capped <= 49.9 (LOW) while raw_competency_score stays high (~70-82):
+    "da4ca174-8272-5dc0-baa3-609a5c367c19": ("LOW", 35.0, 49.9, "FAIL"),
+    # JavaScript -> TypeScript (UPWARD 70%) cannot satisfy mandatory TypeScript -> FAIL + capped <= 49.9:
+    "1549fe2d-c2cc-59d5-abc3-3764b56b753f": ("LOW", 35.0, 49.9, "FAIL"),
+    # Missing mandatory Python & Pandas -> FAIL + capped <= 49.9 (LOW):
+    "e0147b83-20a8-5434-b003-06a927541192": ("LOW", 35.0, 49.9, "FAIL"),
     # DevOps Intern (0 yrs req) + Cloud Intern + Docker ADVANCED + Linux INTERMEDIATE passes 100% mandatory:
     "1ae78cc9-46dd-51c4-b052-570db142e703": ("HIGH", 78.0, 90.0, "PASS"),
 }

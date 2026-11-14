@@ -71,3 +71,33 @@ def test_gemini_classifies_transport_failure_as_transient():
 
     with pytest.raises(TransientError, match="transport temporarily failed"):
         adapter.extract("A" * 80)
+
+
+def test_gemini_falls_back_to_secondary_model_on_primary_failure():
+    calls = []
+
+    class MultiModelHandler:
+        def generate_content(self, **kwargs):
+            model = kwargs.get("model")
+            calls.append(model)
+            if model == "primary-model":
+                raise httpx.ConnectError(
+                    "primary overloaded",
+                    request=httpx.Request("POST", "https://generativelanguage.googleapis.com"),
+                )
+            return SimpleNamespace(
+                text='{"overall_confidence":0.95,"skills":[],"work_experiences":[],'
+                     '"educations":[],"projects":[],"certificates":[],"languages":[]}'
+            )
+
+    adapter = GeminiLLMAdapter(
+        api_key="",
+        model_name="primary-model",
+        fallback_model="fallback-model",
+        client=SimpleNamespace(models=MultiModelHandler()),
+    )
+
+    result = adapter.extract("Candidate resume text")
+    assert result.overall_confidence == 0.95
+    assert calls == ["primary-model", "fallback-model"]
+    assert adapter.model_name == "fallback-model"

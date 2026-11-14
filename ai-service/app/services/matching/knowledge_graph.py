@@ -51,6 +51,8 @@ class DynamicSkillKnowledgeGraph:
         self.discrete_entities: Set[str] = set()
         self.subdomain_rules: List[Dict[str, Any]] = []
         self.domain_compatibility: Dict[str, Any] = {}
+        self.parent_to_children: Dict[str, Set[str]] = {}
+        self.child_to_parents: Dict[str, Set[str]] = {}
         self._similarity_cache: Dict[Tuple[str, str], float] = {}
         self._macro_prototypes: Dict[str, str] = {}
         self._load_open_taxonomy()
@@ -75,6 +77,18 @@ class DynamicSkillKnowledgeGraph:
             self.discrete_entities = {
                 str(x).lower().strip() for x in data.get("discrete_entities", []) if x
             }
+            raw_hier = data.get("subsumption_hierarchy", {})
+            for parent, children in raw_hier.items():
+                p_clean = str(parent).lower().strip()
+                p_norm = normalize_skill_name(parent).lower().strip()
+                for c in children or []:
+                    c_clean = str(c).lower().strip()
+                    c_norm = normalize_skill_name(c).lower().strip()
+                    for pk in {p_clean, p_norm}:
+                        for ck in {c_clean, c_norm}:
+                            if pk and ck and pk != ck:
+                                self.parent_to_children.setdefault(pk, set()).add(ck)
+                                self.child_to_parents.setdefault(ck, set()).add(pk)
 
             for dom, info in self.domains.items():
                 skills = [str(s).lower().strip() for s in info.get("canonical_skills", []) if s]
@@ -253,6 +267,39 @@ class DynamicSkillKnowledgeGraph:
 
         return False
 
+    def get_subsumption_match(
+        self,
+        required_skill: str,
+        candidate_skill: str,
+    ) -> Tuple[bool, float, str]:
+        """
+        Checks ESCO Is-A / Parent-Child subsumption (Candidate Child -> Required Parent).
+        Returns (matched, credit, explanation). Up to 2 hierarchy hops (0.95 direct, 0.88 2-hop).
+        """
+        if not required_skill or not candidate_skill or not self.child_to_parents:
+            return (False, 0.0, "")
+        req_keys = {required_skill.lower().strip(), normalize_skill_name(required_skill).lower().strip()}
+        cand_keys = {candidate_skill.lower().strip(), normalize_skill_name(candidate_skill).lower().strip()}
+
+        # Direct 1-hop parent check
+        for ck in cand_keys:
+            parents = self.child_to_parents.get(ck, set())
+            if parents & req_keys:
+                return (
+                    True,
+                    0.95,
+                    f"Kỹ năng '{candidate_skill}' là công nghệ/công cụ chuyên biệt bao hàm '{required_skill}' (Kế thừa phân cấp ESCO)",
+                )
+            # 2-hop ancestor check (e.g. PyTorch -> Deep Learning -> Machine Learning)
+            for p1 in parents:
+                if self.child_to_parents.get(p1, set()) & req_keys:
+                    return (
+                        True,
+                        0.88,
+                        f"Kỹ năng '{candidate_skill}' thuộc nhánh chuyên sâu của '{required_skill}' (Kế thừa phân cấp ESCO bậc 2)",
+                    )
+        return (False, 0.0, "")
+
     def get_transferability(
         self,
         required_skill: str,
@@ -261,7 +308,7 @@ class DynamicSkillKnowledgeGraph:
     ) -> Tuple[float, Optional[str], str]:
         """
         Computes skill match or semantic transferability with strict token-boundary matching,
-        discrete-entity protection, and cross-domain gating.
+        ESCO subsumption, discrete-entity protection, and cross-domain gating.
         """
         if not required_skill or not candidate_skills:
             return (0.0, None, f"Chưa có kỹ năng '{required_skill}' trong hồ sơ.")
@@ -269,7 +316,7 @@ class DynamicSkillKnowledgeGraph:
         req_clean = required_skill.lower().strip()
         req_norm = normalize_skill_name(required_skill).lower().strip()
 
-        # 1. Exact Canonical / Normalized Match (Token-Boundary Protected)
+        # 1. Exact Canonical / Normalized Match & ESCO Is-A Subsumption
         for cand_s in candidate_skills:
             c_clean = cand_s.lower().strip()
             c_norm = normalize_skill_name(cand_s).lower().strip()
@@ -279,6 +326,9 @@ class DynamicSkillKnowledgeGraph:
                 len(c_clean) > 3 and self._token_boundary_contains(c_clean, req_clean)
             ):
                 return (0.95, cand_s, f"Khớp chuỗi định danh tương đương: '{cand_s}'.")
+            sub_ok, sub_credit, sub_expl = self.get_subsumption_match(required_skill, cand_s)
+            if sub_ok:
+                return (sub_credit, cand_s, sub_expl)
 
         # 2. Cross-Domain Gate: disallow blind embedding transfer across incompatible industries
         if domain_compat < 0.70:

@@ -63,11 +63,21 @@ class LateInteractionScorer:
             aggregate_score = float(np.mean(max_sims)) if max_sims else None
             return (round(max(0.0, min(1.0, aggregate_score)), 3) if aggregate_score is not None else None, alignments)
 
+        debias_fn = getattr(semantic_matcher, "debias_matrix", None)
+        cal_fn = getattr(semantic_matcher, "calibrate_similarity_matrix", None)
+        if callable(debias_fn):
+            jd_embeddings = debias_fn(jd_embeddings)
+            cand_embeddings = debias_fn(cand_embeddings)
+            jd_norms = np.linalg.norm(jd_embeddings, axis=1, keepdims=True)
+            cand_norms = np.linalg.norm(cand_embeddings, axis=1, keepdims=True)
+
         jd_norm = jd_embeddings / (jd_norms + 1e-9)
         cand_norm = cand_embeddings / (cand_norms + 1e-9)
 
         # Compute cosine similarity matrix: Shape (|JD|, |CV|)
         sim_matrix = np.dot(jd_norm, cand_norm.T)
+        if callable(cal_fn):
+            sim_matrix = cal_fn(sim_matrix)
 
         alignments = []
         max_sims = []

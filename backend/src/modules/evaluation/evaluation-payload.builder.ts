@@ -284,14 +284,14 @@ export class EvaluationPayloadBuilder {
         })),
         languages: Array.isArray(resume.parsedData?.languageData)
           ? (
-              resume.parsedData.languageData as Array<{
-                language?: string;
-                proficiency?: string;
-              }>
-            ).map((l) => ({
-              language: l.language ?? '',
-              proficiency: l.proficiency ?? null,
-            }))
+            resume.parsedData.languageData as Array<{
+              language?: string;
+              proficiency?: string;
+            }>
+          ).map((l) => ({
+            language: l.language ?? '',
+            proficiency: l.proficiency ?? null,
+          }))
           : [],
       },
       job: {
@@ -305,6 +305,7 @@ export class EvaluationPayloadBuilder {
         required_experience_years: job.requiredExperienceYears ?? 0,
         experience_level: job.experienceLevel,
         level_requirement_mode: job.levelRequirementMode,
+        reject_on_missing_mandatory: job.rejectOnMissingMandatory ?? true,
         evaluation_date: capturedAt.toISOString(),
         description: job.description,
         requirements: job.requirements,

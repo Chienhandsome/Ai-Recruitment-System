@@ -49,8 +49,8 @@ def test_education_unrelated_major_penalized(mock_semantic_matcher):
 
 
 @pytest.mark.unit
-def test_education_missing_when_required_produces_failure(mock_semantic_matcher):
-    """Empty educations when job states degree requirement yields score=0 and EDUCATION failure."""
+def test_education_missing_when_required_produces_unknown(mock_semantic_matcher):
+    """Decision C: Empty educations when job states degree requirement yields UNKNOWN status and conservative prior."""
     matcher = GenericMatchingEngine()
     cand = CandidateProfilePayload(educations=[])
     job = JobPayload(
@@ -58,7 +58,8 @@ def test_education_missing_when_required_produces_failure(mock_semantic_matcher)
         requirements="Tốt nghiệp Đại học chuyên ngành Kế toán.",
     )
     res = matcher._match_education(cand, job)
-    assert res["score"] == 0.0
-    assert res["degree_passed"] is False
-    assert len(res["failures"]) > 0
-    assert res["failures"][0]["type"] == "EDUCATION"
+    assert res["score"] == 0.40
+    assert res["degree_passed"] is None
+    assert res["education_status"] == "UNKNOWN"
+    assert res["missing_data"] is True
+    assert res["failures"] == []

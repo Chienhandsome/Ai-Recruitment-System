@@ -181,8 +181,10 @@ class ExplainabilityEngine:
                 strengths.append(msg)
                 skills_plus.append(msg)
 
+        missing_names_seen = set()
         for m in missing_skills:
             name = m.get("name", "")
+            missing_names_seen.add(name)
             if m.get("isMandatory"):
                 # Check if this missing mandatory skill was evaluated via transferable skill in matched
                 matched_trans = next(
@@ -215,6 +217,34 @@ class ExplainabilityEngine:
                 skills_minus.append(msg)
             else:
                 msg = f"Chưa ghi nhận bằng chứng về kỹ năng bổ trợ: '{name}' trong hồ sơ khai báo."
+                gaps.append(msg)
+                skills_minus.append(msg)
+
+        # Ensure any mandatory skill that failed gate while partially in matched_skills is also explained in skills_minus
+        for mand_name in sm.get("missing_mandatory", []):
+            if mand_name in missing_names_seen:
+                continue
+            matched_item = next((item for item in matched_skills if item.get("name") == mand_name), None)
+            if not matched_item:
+                msg = f"Chưa tìm thấy thông tin hoặc bằng chứng xác thực về kỹ năng bắt buộc: '{mand_name}' trong hồ sơ khai báo (Đã trừ điểm tiêu chí tiên quyết)."
+                gaps.append(msg)
+                skills_minus.append(msg)
+                continue
+            src = matched_item.get("source", "")
+            if "Kỹ năng chuyển giao" in src:
+                src_sk = matched_item.get("source_skill") or src.replace("Kỹ năng chuyển giao:", "").strip()
+                dir_c = matched_item.get("transfer_direction", "UNKNOWN")
+                cr = float(matched_item.get("transfer_credit", 0.0) or 0.0)
+                pct_cr = int(cr * 100)
+                if dir_c == "UPWARD":
+                    msg = f"Chưa đạt yêu cầu kỹ năng bắt buộc '{mand_name}': Nền tảng '{src_sk}' (UPWARD {pct_cr}%) không đủ thay thế độc lập cho tiêu chuẩn bắt buộc."
+                else:
+                    msg = f"Chưa đạt yêu cầu kỹ năng bắt buộc '{mand_name}': Kỹ năng chuyển giao từ '{src_sk}' (tương thích {pct_cr}%) chưa đạt ngưỡng tối thiểu bắt buộc."
+                gaps.append(msg)
+                skills_minus.append(msg)
+            elif "(Chuyển giao)" in src:
+                ctx_src = src.replace("(Chuyển giao)", "").strip()
+                msg = f"Chưa đạt chuẩn kỹ năng bắt buộc '{mand_name}': Mới chỉ ghi nhận gián tiếp qua {ctx_src}, chưa đủ bằng chứng thực chiến trực tiếp đạt ngưỡng bắt buộc."
                 gaps.append(msg)
                 skills_minus.append(msg)
 
@@ -421,8 +451,15 @@ class ExplainabilityEngine:
         cand_lang_cnt = om.get("cand_lang_count", 0)
         has_no_cert_or_lang = (cand_cert_cnt == 0 and not cert_matched) and (cand_lang_cnt == 0 and not any(ev.get("status") == "PASS" for ev in lang_evals))
 
+        # Pre-cap competency ratio for 'other' so Mandatory Gate score scaling doesn't invert explanations
+        o_base_ratio = (
+            float(other_bd["normalized_score"]) / 100.0
+            if "normalized_score" in other_bd
+            else (o_earned / o_max if o_max > 0 else 0.0)
+        )
+
         if has_no_cert_or_lang:
-            if has_cert_req or has_lang_req or o_earned <= 0.05:
+            if has_cert_req or has_lang_req or o_base_ratio <= 0.01:
                 missing_items = []
                 if cert_missing:
                     missing_items.append(f"chứng chỉ ({', '.join(cert_missing)})")
@@ -454,7 +491,7 @@ class ExplainabilityEngine:
 
         # Fallback an toàn nếu cả 2 danh sách vẫn rỗng
         if not other_plus and not other_minus:
-            if o_earned >= o_max * 0.7:
+            if o_base_ratio >= 0.7:
                 other_plus.append("Đáp ứng tiêu chuẩn chung về chứng chỉ và kỹ năng bổ sung.")
                 other_minus.append("Không có điểm trừ về chứng chỉ hay ngoại ngữ.")
             else:
@@ -462,14 +499,24 @@ class ExplainabilityEngine:
                 other_minus.append("Hồ sơ chưa đáp ứng đầy đủ tiêu chuẩn chứng chỉ hoặc ngoại ngữ theo yêu cầu.")
 
         # Generate custom explanatory summaries per pillar
-        skills_summary = f"Đạt {s_earned:.1f} / {s_max:.1f} điểm: Đã đáp ứng {len(matched_skills)}/{len(matched_skills)+len(missing_skills)} kỹ năng chuyên môn"
+        cond_mand = sm.get("conditional_mandatory", [])
+        miss_mand = sm.get("missing_mandatory", [])
+        miss_mand_set = set(miss_mand)
+        total_req_skills = len(matched_skills) + len(missing_skills)
+        fully_met_count = sum(1 for m in matched_skills if m.get("name") not in miss_mand_set)
+        if fully_met_count < len(matched_skills):
+            partial_cnt = len(matched_skills) - fully_met_count
+            skills_summary = (
+                f"Đạt {s_earned:.1f} / {s_max:.1f} điểm: Đáp ứng đạt chuẩn {fully_met_count}/{total_req_skills} kỹ năng chuyên môn "
+                f"(có {partial_cnt} kỹ năng mới ở mức chuyển giao/gián tiếp chưa đạt ngưỡng bắt buộc)"
+            )
+        else:
+            skills_summary = f"Đạt {s_earned:.1f} / {s_max:.1f} điểm: Đã đáp ứng {len(matched_skills)}/{total_req_skills} kỹ năng chuyên môn"
         if skill_shortage_count > 0:
             skills_summary += f" (có {skill_shortage_count} kỹ năng bị trừ điểm do chưa đủ số năm kinh nghiệm theo JD)."
         else:
             skills_summary += "."
 
-        cond_mand = sm.get("conditional_mandatory", [])
-        miss_mand = sm.get("missing_mandatory", [])
         if cond_mand:
             skills_summary += f" [THÔNG QUA CÓ ĐIỀU KIỆN]: Kỹ năng bắt buộc ({', '.join(cond_mand)}) được chấp thuận nhờ năng lực chuyển giao tương thích cấp cao."
         elif miss_mand:
@@ -478,9 +525,9 @@ class ExplainabilityEngine:
         exp_summary = f"Đạt {e_earned:.1f} / {e_max:.1f} điểm: Đánh giá dựa trên {total_yrs:.1f} năm thâm niên (Yêu cầu: {req_yrs:.1f} năm), cấp bậc vị trí và dự án thực chiến."
         edu_summary = f"Đạt {ed_earned:.1f} / {ed_max:.1f} điểm: Đánh giá dựa trên cấp bậc văn bằng ({edm.get('best_degree') or 'Chưa khai báo'}) và mức độ phù hợp chuyên ngành ({edm.get('best_major') or 'Chưa khai báo'})."
 
-        if o_earned <= 0.05 or (o_max > 0 and o_earned / o_max < 0.25):
+        if o_base_ratio <= 0.01 or o_base_ratio < 0.25:
             other_summary = f"Đạt {o_earned:.1f} / {o_max:.1f} điểm: Ứng viên không có chứng chỉ chuyên môn và không đáp ứng trình độ ngoại ngữ theo yêu cầu tuyển dụng (Không đủ đáp ứng)."
-        elif o_earned >= o_max * 0.8:
+        elif o_base_ratio >= 0.8:
             if cert_matched or any(ev.get("status") == "PASS" for ev in lang_evals):
                 other_summary = f"Đạt {o_earned:.1f} / {o_max:.1f} điểm: Đáp ứng tốt các tiêu chí chứng chỉ chuyên môn và năng lực ngoại ngữ của vị trí tuyển dụng."
             else:

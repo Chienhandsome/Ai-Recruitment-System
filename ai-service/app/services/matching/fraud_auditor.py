@@ -14,9 +14,20 @@ from app.services.matching.semantic import semantic_matcher
 logger = logging.getLogger(__name__)
 
 _EXEC_TITLES = [
-    "director", "head of", "chief", "giám đốc", "trưởng phòng",
-    "chỉ huy trưởng", "cfo", "cto", "ceo", "cmo", "chro",
+    "director", "head of", "chief", "giám đốc", "trưởng phòng", "phó giám đốc",
+    "chỉ huy trưởng", "vice president", "vp", "evp", "svp", "cfo", "cto", "ceo", "cmo", "chro",
 ]
+_LEADERSHIP_EVIDENCE_KWS = (
+    "lead", "led", "leading", "manage", "managed", "managing", "manages", "direct", "directed",
+    "oversee", "oversaw", "supervis", "strateg", "budget", "p&l", "roadmap", "architecture",
+    "enterprise", "department", "organization", "division", "team", "stakeholder", "executive",
+    "program", "portfolio", "operation", "company", "firm", "client",
+    "quản lý", "điều hành", "lãnh đạo", "chiến lược", "ngân sách", "đội ngũ", "bộ phận", "hệ thống",
+)
+_TRIVIAL_SCOPE_MARKERS = (
+    "personal", "hobby", "occasionally", "small website", "wordpress blog", "wordpress website",
+    "reception desk", "typed daily customer invoices", "data entry", "homework", "cá nhân", "sở thích",
+)
 _EXEC_SCOPE_PROTOTYPE = (
     "led organization team budget P&L strategic roadmap department management "
     "quản lý đội ngũ điều hành ngân sách chiến lược trưởng bộ phận"
@@ -105,16 +116,24 @@ class DataDrivenAntiInflationAuditor:
             )
             if is_exec_title:
                 low_scope = len(full_exp_text) < 30
+                has_leadership_kw = any(kw in full_exp_text for kw in _LEADERSHIP_EVIDENCE_KWS)
+                has_trivial_marker = any(mk in full_exp_text for mk in _TRIVIAL_SCOPE_MARKERS)
                 semantic_low = False
-                if not low_scope:
+                if not low_scope and not has_leadership_kw:
                     exec_sim = float(semantic_matcher.compute_similarity(full_exp_text, _EXEC_SCOPE_PROTOTYPE))
                     if exec_sim < 0.35:
                         semantic_low = True
-                if low_scope or semantic_low:
+                if low_scope or (has_trivial_marker and not has_leadership_kw) or semantic_low:
+                    is_severe_inflation = (has_trivial_marker and not has_leadership_kw) or (low_scope and len(full_exp_text) < 20)
                     msg = f"Cần lưu ý: Chức danh quản lý cấp cao '{title}' nhưng phần mô tả chưa thể hiện rõ quy mô đội ngũ, ngân sách hoặc trách nhiệm điều hành."
                     flags.append(msg)
-                    flag_details.append({"type": "executive_scope", "severity": "WARNING", "title": title, "message": msg})
-                    conf_penalty += 0.08
+                    flag_details.append({
+                        "type": "executive_scope",
+                        "severity": "HIGH" if is_severe_inflation else "WARNING",
+                        "title": title,
+                        "message": msg,
+                    })
+                    conf_penalty += 0.25 if is_severe_inflation else 0.08
 
         # 3. Concurrent Active Roles Check (With Freelance / Part-time Whitelisting)
         freelance_keywords = ["freelance", "part-time", "tự do", "tư vấn", "advisor", "cộng tác viên", "contractor"]

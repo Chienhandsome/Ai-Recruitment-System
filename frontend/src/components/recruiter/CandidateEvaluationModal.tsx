@@ -206,11 +206,10 @@ function SkillsPillarDetail({ aiResult, job }: { aiResult: any; job: JobPostingD
                 const rawCredit = sk?.transfer_credit ?? sk?.creditRatio;
                 const credit = isTransfer && typeof rawCredit === "number" && rawCredit > 0 ? Math.round(rawCredit * 100) : null;
                 return (
-                  <span key={i} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 ${
-                    isTransfer ? "bg-amber-50 text-amber-900 border-amber-300" :
-                    isMan ? "bg-emerald-50 text-emerald-900 border-emerald-300" :
-                    "bg-white text-slate-800 border-slate-200"
-                  }`}>
+                  <span key={i} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 ${isTransfer ? "bg-amber-50 text-amber-900 border-amber-300" :
+                      isMan ? "bg-emerald-50 text-emerald-900 border-emerald-300" :
+                        "bg-white text-slate-800 border-slate-200"
+                    }`}>
                     {name}
                     {isTransfer && (
                       <span className="text-[9px] px-1 rounded bg-amber-200 text-amber-900 font-black">
@@ -780,7 +779,7 @@ export function CandidateEvaluationModal({
 
   const scoringDetails = (aiResult?.inputSnapshot as any) || {};
   const scoreBreakdown = scoringDetails.score_breakdown || (aiResult?.scoreBreakdown as any);
-  const mandatoryStatus = scoringDetails.mandatory_status || (aiResult?.mandatoryStatus as any) || "PASS";
+  const mandatoryStatus = scoringDetails.mandatory_status || (aiResult?.mandatoryStatus as any) || "UNKNOWN";
   const mandatoryFailures: Array<{
     type?: string;
     requirement?: string;
@@ -788,8 +787,8 @@ export function CandidateEvaluationModal({
     status?: string;
     reason?: string;
   }> = Array.isArray(scoringDetails.mandatory_failures)
-    ? scoringDetails.mandatory_failures
-    : (Array.isArray(aiResult?.mandatoryFailures) ? (aiResult.mandatoryFailures as any) : []);
+      ? scoringDetails.mandatory_failures
+      : (Array.isArray(aiResult?.mandatoryFailures) ? (aiResult.mandatoryFailures as any) : []);
 
   const sPts = scoreBreakdown?.skills?.earned_points != null
     ? Number(Number(scoreBreakdown.skills.earned_points).toFixed(1))
@@ -828,12 +827,11 @@ export function CandidateEvaluationModal({
         <div className="flex items-center justify-between bg-gradient-to-r from-slate-900 to-slate-800 px-5 py-3.5 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             {/* Rank Badge */}
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shrink-0 ${
-              rankIndex === 0 ? "bg-amber-400 text-amber-900" :
-              rankIndex === 1 ? "bg-slate-300 text-slate-800" :
-              rankIndex === 2 ? "bg-orange-400 text-orange-900" :
-              "bg-slate-600 text-slate-200"
-            }`}>
+            <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shrink-0 ${rankIndex === 0 ? "bg-amber-400 text-amber-900" :
+                rankIndex === 1 ? "bg-slate-300 text-slate-800" :
+                  rankIndex === 2 ? "bg-orange-400 text-orange-900" :
+                    "bg-slate-600 text-slate-200"
+              }`}>
               #{rankIndex + 1}
             </div>
             {/* Avatar */}
@@ -1051,6 +1049,11 @@ export function CandidateEvaluationModal({
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                         MANDATORY: ĐẠT
                       </span>
+                    ) : mandatoryStatus === "UNKNOWN" ? (
+                      <span className="text-xs font-black px-2.5 py-1 rounded-full border bg-[#EFF6FF] text-[#2563EB] border-[#3B82F6]/40 flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 text-[#2563EB]" />
+                        MANDATORY: CHƯA RÕ (CẦN XÁC MINH)
+                      </span>
                     ) : null}
                   </div>
                   {aiResult.confidenceScore !== undefined && (
@@ -1091,7 +1094,7 @@ export function CandidateEvaluationModal({
                   Thông Qua Có Điều Kiện — Kỹ Năng Chuyển Giao Năng Lực (Transferable Skills)
                 </div>
                 <p className="text-xs text-amber-900 leading-relaxed pl-6">
-                  Ứng viên được chấp thuận qua cơ chế Kỹ năng Chuyển giao Năng lực cấp cao. 
+                  Ứng viên được chấp thuận qua cơ chế Kỹ năng Chuyển giao Năng lực cấp cao.
                   <strong className="block mt-1 text-amber-950 font-bold">
                     Khuyến nghị HR: Mời ứng viên vào vòng phỏng vấn để đánh giá tốc độ thích ứng công nghệ mới (Ramp-up period) thay vì loại hồ sơ.
                   </strong>
@@ -1137,11 +1140,10 @@ export function CandidateEvaluationModal({
                             setActivePillar(p.id);
                             rightPanelRef.current?.scrollTo({ top: rightPanelRef.current.scrollHeight, behavior: "smooth" });
                           }}
-                          className={`p-3 rounded-xl border-2 transition-all flex flex-col gap-1.5 text-left ${
-                            isActive
+                          className={`p-3 rounded-xl border-2 transition-all flex flex-col gap-1.5 text-left ${isActive
                               ? `${p.activeBg} ${p.activeBorder} ring-2 ${p.activeRing} shadow-md`
                               : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] text-slate-500 font-bold truncate">{p.shortLabel}</span>
@@ -1154,9 +1156,8 @@ export function CandidateEvaluationModal({
                           {/* Progress bar */}
                           <div className="w-full bg-slate-100 rounded-full h-1.5">
                             <div
-                              className={`h-1.5 rounded-full ${
-                                p.score >= 80 ? "bg-emerald-500" : p.score >= 50 ? "bg-amber-500" : "bg-rose-500"
-                              }`}
+                              className={`h-1.5 rounded-full ${p.score >= 80 ? "bg-emerald-500" : p.score >= 50 ? "bg-amber-500" : "bg-rose-500"
+                                }`}
                               style={{ width: `${Math.min(100, Math.round(p.score))}%` }}
                             />
                           </div>
@@ -1171,12 +1172,11 @@ export function CandidateEvaluationModal({
                 </div>
 
                 {/* Pillar Detail Card */}
-                <div className={`rounded-xl border-2 p-5 transition-all ${
-                  activePillar === "skills" ? "border-blue-200 bg-blue-50/30" :
-                  activePillar === "experience" ? "border-emerald-200 bg-emerald-50/30" :
-                  activePillar === "education" ? "border-purple-200 bg-purple-50/30" :
-                  "border-amber-200 bg-amber-50/30"
-                }`}>
+                <div className={`rounded-xl border-2 p-5 transition-all ${activePillar === "skills" ? "border-blue-200 bg-blue-50/30" :
+                    activePillar === "experience" ? "border-emerald-200 bg-emerald-50/30" :
+                      activePillar === "education" ? "border-purple-200 bg-purple-50/30" :
+                        "border-amber-200 bg-amber-50/30"
+                  }`}>
                   <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-200">
                     {(() => {
                       const Icon = activePillarConfig.icon;

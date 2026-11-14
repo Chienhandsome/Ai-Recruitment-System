@@ -43,11 +43,13 @@ def test_mandatory_gap_caps_score_and_breakdown():
     )
 
     assert result["base_score"] == 80.0
-    assert result["mandatory_score_cap"] is None
+    assert result["raw_competency_score"] == 80.0
+    assert result["mandatory_score_cap"] == 49.9
     assert result["mandatory_score_floor"] is None
     assert result["mandatory_status"] == "FAIL"
     assert len(result["mandatory_failures"]) >= 1
-    assert result["overall_score"] == 80.0
+    assert result["overall_score"] == 49.9
+    assert result["match_level"] == "LOW"
     assert sum(
         pillar["earned_points"] for pillar in result["score_breakdown"].values()
     ) == pytest.approx(result["overall_score"])

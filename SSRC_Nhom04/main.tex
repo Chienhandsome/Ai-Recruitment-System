@@ -34,17 +34,13 @@
 }
 
 \author{
-\IEEEauthorblockN{Thành viên 1\IEEEauthorrefmark{1}, Thành viên 2\IEEEauthorrefmark{1}, Thành viên 3\IEEEauthorrefmark{1} và Giảng viên hướng dẫn\IEEEauthorrefmark{2}}
-\IEEEauthorblockA{\IEEEauthorrefmark{1}Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp Thành phố Hồ Chí Minh (IUH), TP. Hồ Chí Minh, Việt Nam\\
-Email: \{thanhvien1, thanhvien2, thanhvien3\}@student.iuh.edu.vn}
-\IEEEauthorblockA{\IEEEauthorrefmark{2}Bộ môn Kỹ thuật Phần mềm, Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp TP.HCM (IUH)\\
-Email: giangvien@iuh.edu.vn}
+\IEEEauthorblockN{Đinh Trần Công Chiến, Nguyễn Đinh Xuân Trường và Tôn Long Phước}
 }
 
 \maketitle
 
 \begin{abstract}
-Sự bùng nổ số lượng hồ sơ ứng tuyển trực tuyến đặt ra thách thức lớn cho các Hệ thống Theo dõi Ứng viên (Applicant Tracking Systems - ATS) truyền thống, vốn phụ thuộc vào đối sánh từ khóa tĩnh nên dễ mắc phải sai lệch từ vựng, không nhận diện được kỹ năng chuyển giao liên ngành, dễ bị đánh lừa bởi hành vi nhồi nhét từ khóa (keyword stuffing) và thiếu minh bạch giải trình. Bài báo này trình bày quá trình nghiên cứu, thiết kế và hiện thực hóa \textbf{SmartRecruit AI}---nền tảng tuyển dụng thông minh toàn trình kết hợp kiến trúc vi dịch vụ hướng sự kiện với động cơ đối sánh nhận thức hợp nhất \textbf{H-CAME V4} (Unified Cognitive Matching Architecture). Những đóng góp cốt lõi của nghiên cứu bao gồm: (1) Thiết kế luồng phân tích hồ sơ (CV) bất đồng bộ qua RabbitMQ kèm cơ chế hàng đợi thư chết (DLQ) và trích xuất có cấu trúc bằng Mô hình Ngôn ngữ Lớn (Gemini 2.5 Flash) kết hợp OCR dự phòng; (2) Tinh chỉnh mô hình nhúng ngữ cảnh tiếng Việt trên nền tảng PhoBERT (\texttt{vietnamese-sbert}) bằng hàm mất mát \texttt{CoSENTLoss} trên 9.062 cặp ngữ liệu đa ngành gắn thẻ \texttt{[CONTEXT]/[CONTENT]}; (3) Đề xuất bộ đánh giá H-CAME V4 tích hợp bốn trụ cột: Đồ thị tri thức ESCO chuyển giao năng lực có hướng, Mô hình suy giảm thời gian $e^{-\lambda \Delta t}$ và vận tốc thăng tiến, Cơ chế tương tác muộn cấp mệnh đề ColBERT MaxSim, và Bộ kiểm toán chống thổi phồng hồ sơ dựa trên dòng thời gian Wikidata kết hợp thẩm định LLM có giới hạn và cổng tiên quyết độc lập; (4) Tích hợp dịch vụ phỏng vấn giọng nói AI thích ứng theo thời gian thực với Google Cloud STT/TTS và xác thực callback HMAC-SHA256. Thực nghiệm kiểm thử chịu tải trên bộ dữ liệu 200 hồ sơ thuộc 10 ngành nghề ghi nhận độ chính xác tuyệt đối 100\% tại cổng tiên quyết (0 dương tính giả, 0 âm tính giả), đồng thời chứng minh độ tương quan ngữ nghĩa đạt $0{,}9357$ (Pearson) trên tập kiểm định nội miền và $0{,}7256$ (Spearman) trên tập chuẩn hóa tổng quát.
+Sự bùng nổ số lượng hồ sơ ứng tuyển trực tuyến đặt ra thách thức lớn cho các Hệ thống Theo dõi Ứng viên (Applicant Tracking Systems - ATS) truyền thống, vốn phụ thuộc vào đối sánh từ khóa tĩnh nên dễ mắc phải sai lệch từ vựng, không nhận diện được kỹ năng chuyển giao liên ngành, dễ bị đánh lừa bởi hành vi nhồi nhét từ khóa (keyword stuffing) và thiếu minh bạch giải trình. Bài báo này trình bày quá trình nghiên cứu, thiết kế và hiện thực hóa \textbf{SmartRecruit AI}---nền tảng tuyển dụng thông minh toàn trình kết hợp kiến trúc vi dịch vụ hướng sự kiện với động cơ đối sánh nhận thức hợp nhất \textbf{H-CAME V4} (Unified Cognitive Matching Architecture). Những đóng góp cốt lõi của nghiên cứu bao gồm: (1) Thiết kế luồng phân tích hồ sơ (CV) bất đồng bộ qua RabbitMQ kèm cơ chế hàng đợi thư chết (DLQ) và trích xuất có cấu trúc bằng Mô hình Ngôn ngữ Lớn (Gemini 2.5 Flash) kết hợp OCR dự phòng; (2) Tinh chỉnh mô hình nhúng ngữ cảnh tiếng Việt trên nền tảng PhoBERT (\texttt{vietnamese-sbert}) bằng hàm mất mát \texttt{CoSENTLoss} trên 9.062 cặp ngữ liệu đa ngành gắn thẻ \texttt{[CONTEXT]/[CONTENT]}; (3) Đề xuất bộ đánh giá H-CAME V4 tích hợp bốn trụ cột: Đồ thị tri thức ESCO chuyển giao năng lực có hướng, Mô hình suy giảm thời gian $e^{-\lambda \Delta t}$ và vận tốc thăng tiến, Cơ chế tương tác muộn cấp mệnh đề ColBERT MaxSim, và Bộ kiểm toán chống thổi phồng hồ sơ dựa trên dòng thời gian Wikidata kết hợp thẩm định LLM có giới hạn và cổng tiên quyết độc lập; (4) Tích hợp dịch vụ phỏng vấn giọng nói AI thích ứng theo thời gian thực với Google Cloud STT/TTS và xác thực callback HMAC-SHA256. Trên 5.364 cặp CV--JD thuộc 12 nhóm ngành, H-CAME V4 ngoại tuyến đạt Spearman $0{,}6045$, so với $0{,}6694$ của phương pháp chỉ dùng luật và $0{,}7170$ của TF-IDF. Trong bộ 200 hồ sơ tổng hợp, 161 ca ($80{,}5\%$) có điểm nằm trong khoảng kỳ vọng.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -268,56 +264,32 @@ General Eval & 4,0 & 652 & \textbf{0,7211} & \textbf{0,7256} \\
 \end{tabular}
 \end{table}
 
-\subsection{Kiểm thử Chịu tải Đa ngành trên 200 Hồ sơ Ứng viên}
-Để kiểm chứng tính tổng quát hóa phi phụ thuộc ngành (zero domain hardcoding) và độ chính xác của Cổng Tiên quyết, chúng tôi xây dựng bộ kiểm thử chịu tải gồm 10 bản mô tả công việc thực tế thuộc 10 lĩnh vực kinh tế khác nhau (CNTT, Marketing, Kinh doanh, Kế toán, Nhân sự, Logistics, Thiết kế, Dữ liệu, Kỹ thuật sản xuất và Khách sạn), mỗi vị trí đi kèm 20 hồ sơ ứng viên chứa đầy đủ các ca biên đối kháng (tổng cộng 200 lượt đánh giá, gồm 50 ca đạt chuẩn \texttt{PASS} và 150 ca không đạt \texttt{FAIL}).
+\subsection{Đánh giá đối sánh CV--JD đa ngành}
 
-Kết quả tổng hợp tại Bảng~\ref{tab:industry_200cv} cho thấy động cơ H-CAME V4 đạt độ chính xác phân loại cổng tiên quyết \textbf{100\%} trên toàn bộ 200 hồ sơ: ghi nhận \textbf{0 trường hợp dương tính giả} (lọt cổng sai), \textbf{0 trường hợp âm tính giả} (loại oan ứng viên đạt chuẩn) và \textbf{0 sai lệch thang điểm} (P0 = 0, P1 = 0, P2 = 0). Điểm trung bình của nhóm \texttt{PASS} ổn định ở mức $88{,}13$ (biên độ $80{,}42\text{--}99{,}69$), tách biệt rõ rệt với nhóm \texttt{FAIL} có điểm trung bình $62{,}35$ (biên độ $33{,}00\text{--}83{,}50$).
+Track~1A gồm 5.364 cặp CV--JD có dữ liệu cấu trúc, tương ứng 298 bản mô tả công việc thuộc 12 nhóm ngành. Bảng~\ref{tab:hcame_benchmark} trình bày tương quan thứ hạng Spearman giữa điểm hệ thống và điểm tham chiếu, cùng sai số tuyệt đối trung bình (MAE) trên thang điểm 100. Cấu hình H-CAME V4 được đánh giá ngoại tuyến, với bước thẩm định LLM tắt.
 
 \begin{table}[htbp]
 \centering
-\caption{Kết quả Kiểm thử Chịu tải 200 CV trên 10 Ngành nghề (0 FP / 0 FN)}
-\label{tab:industry_200cv}
-\begin{tabular}{@{}lcccc@{}}
+\caption{Kết quả đối sánh trên 5.364 cặp CV--JD}
+\label{tab:hcame_benchmark}
+\begin{tabular}{@{}lcc@{}}
 \toprule
-\textbf{Ngành nghề (20 CV/ngành)} & \textbf{PASS} & \textbf{TB PASS} & \textbf{FAIL} & \textbf{TB FAIL} \\
+\textbf{Phương pháp} & \textbf{Spearman} & \textbf{MAE} \\
 \midrule
-IND01 -- Software / IT & 5 & 88,57 & 15 & 64,66 \\
-IND02 -- Digital Marketing & 5 & 88,61 & 15 & 62,78 \\
-IND03 -- Sales / BD & 5 & 89,21 & 15 & 61,50 \\
-IND04 -- Accounting / Finance & 5 & 89,13 & 15 & 60,99 \\
-IND05 -- Human Resources & 5 & 87,95 & 15 & 61,88 \\
-IND06 -- Logistics / Supply Chain & 5 & 87,48 & 15 & 62,82 \\
-IND07 -- Design / Creative & 5 & 88,13 & 15 & 62,80 \\
-IND08 -- Data Analytics & 5 & 86,83 & 15 & 61,65 \\
-IND09 -- Engineering / Mfg. & 5 & 87,89 & 15 & 62,72 \\
-IND10 -- Hospitality / CS & 5 & 87,50 & 15 & 61,70 \\
-\midrule
-\textbf{Tổng hợp (200 CV)} & \textbf{50} & \textbf{88,13} & \textbf{150} & \textbf{62,35} \\
+TF-IDF & 0,7170 & 34,89 \\
+Chỉ dùng luật & 0,6694 & 10,92 \\
+H-CAME V4 ngoại tuyến & 0,6045 & 12,11 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Bảng~\ref{tab:case_audit} minh họa chi tiết cách H-CAME V4 xử lý một số tình huống đối kháng điển hình trong ngành CNTT (vị trí Senior Backend Engineer yêu cầu Java, Spring Boot, PostgreSQL, Docker, Microservices, tối thiểu 4 năm kinh nghiệm, bằng cấp đúng chuyên ngành và IELTS 6.5). Các bẫy kinh điển như bằng Thạc sĩ trái ngành (CV06), thâm niên chồng chéo (CV12), chứng chỉ ngoại ngữ khác ngôn ngữ (CV16) hay nhồi nhét từ khóa thiếu bằng chứng (CV17) đều bị bóc tách chính xác kèm lý do giải trình rõ ràng.
+TF-IDF đạt tương quan thứ hạng cao nhất trong ba cấu hình, còn phương pháp chỉ dùng luật đạt MAE thấp nhất. H-CAME V4 ngoại tuyến xếp hạng kém hơn cả hai phương pháp đối chứng trên bộ dữ liệu này.
 
-\begin{table}[htbp]
-\centering
-\caption{Phân tích Một số Ca biên Đối kháng Điển hình (IND01 -- Senior Backend)}
-\label{tab:case_audit}
-\begin{tabular}{@{}lp{2.4cm}ccp{2.6cm}@{}}
-\toprule
-\textbf{Mã} & \textbf{Đặc điểm Ca biên} & \textbf{Cổng} & \textbf{Điểm} & \textbf{Cơ chế Xử lý} \\
-\midrule
-CV01 & Đáp ứng toàn diện + AWS & PASS & 99,0 & Khớp toàn phần 4 trụ cột \\
-CV03 & Thiếu duy nhất Docker & FAIL & 78,0 & Cổng kỹ năng bắt buộc \\
-CV04 & C\#/.NET thay Java Spring & FAIL & 64,0 & Phân biệt tương đương \\
-CV06 & Thạc sĩ Triết học & FAIL & 81,5 & Tách bậc bằng \& ngành \\
-CV11 & Đủ năm qua Freelance & PASS & 80,4 & Chấp nhận hợp đồng tự do \\
-CV12 & Trùng lặp còn 2,5/4 năm & FAIL & 73,5 & Gộp khoảng thời gian \\
-CV16 & JLPT N1 thay IELTS 6.5 & FAIL & 76,3 & Định danh đúng ngôn ngữ \\
-CV17 & Nhồi từ khóa không mã & FAIL & 50,0 & Yêu cầu bằng chứng thực \\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{Kiểm tra khoảng điểm và phân tích ca biên}
+
+Trên bộ 200 hồ sơ tổng hợp (Track~2), nhãn cổng tiên quyết \texttt{PASS}/\texttt{FAIL} khớp kỳ vọng ở 200/200 ca. Khi kiểm tra riêng khoảng điểm kỳ vọng, 161/200 ca ($80{,}5\%$) đạt và 39 ca nằm ngoài khoảng. Trong 39 ca này, 19 ca có trạng thái \texttt{FAIL} nhưng điểm tổng vẫn thuộc mức \texttt{HIGH} (từ 75 điểm). Hai phép đo phản ánh hai khía cạnh riêng của kết quả đánh giá.
+
+Trên bộ kiểm thử ca biên (Track~3), hệ thống đáp ứng kỳ vọng ở 38/58 ca ($65{,}5\%$). Các lỗi ghi nhận gồm điểm tổng vẫn cao khi thiếu điều kiện bắt buộc, kinh nghiệm ngoài chuyên môn được tính vào thâm niên liên quan và chứng chỉ không tương đương được chấp nhận.
 
 \subsection{Kiểm thử Mô-đun Tự động và Phân tích Độ trễ Suy luận}
 Ở cấp độ kỹ thuật phần mềm, bộ kiểm thử tự động ghi nhận kết quả đạt chuẩn 100\% trên các phân hệ cốt lõi được thực thi trực tiếp: 15/15 ca kiểm thử đường ống phân tích CV (\texttt{tests/unit/domain/resume}, thời gian chạy $0{,}40$~s), 16/16 ca kiểm thử ma trận chuyển giao kỹ năng đa ngành (\texttt{tests/test\_transferable\_skills.py}, $42{,}31$~s), cùng hệ thống 55 tệp kiểm thử đơn vị Jest tại tầng Backend NestJS.
@@ -326,7 +298,7 @@ Phân tích nhật ký định thời từng bước (\texttt{StepTimer}) trong 
 
 \section{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
 
-Bài báo đã trình bày toàn diện kiến trúc, cơ sở giải thuật và kết quả thực nghiệm của hệ thống tuyển dụng thông minh \textbf{SmartRecruit AI}. Bằng việc kết hợp hạ tầng vi dịch vụ hướng sự kiện chịu lỗi qua RabbitMQ với động cơ đối sánh nhận thức H-CAME V4---nơi mô hình nhúng ngữ cảnh tiếng Việt tinh chỉnh \texttt{CoSENTLoss} cộng hưởng cùng đồ thị kỹ năng ESCO có hướng, suy giảm thời gian $e^{-\lambda \Delta t}$, tương tác muộn ColBERT MaxSim, kiểm toán niên đại Wikidata và cổng tiên quyết giải thích được---hệ thống đã khắc phục đồng thời bài toán bất đồng từ vựng, gian lận hồ sơ và thiên kiến hộp đen. Kết quả đạt 100\% độ chính xác cổng tiên quyết trên 200 hồ sơ đa ngành (0 dương tính giả, 0 âm tính giả) cùng hệ số tương quan ngữ nghĩa $0{,}9357$ trên tập nội miền chứng minh tính khả thi và giá trị ứng dụng thực tiễn cao của hệ thống.
+Bài báo trình bày kiến trúc SmartRecruit AI và đánh giá bộ đối sánh CV--JD H-CAME V4. Trên Track~1A, cấu hình ngoại tuyến đạt Spearman $0{,}6045$ và MAE $12{,}11$, trong khi phương pháp chỉ dùng luật đạt lần lượt $0{,}6694$ và $10{,}92$. Kết quả trên 200 hồ sơ tổng hợp và 58 ca biên cho thấy cần hiệu chỉnh điểm ngữ nghĩa và kiểm tra sự nhất quán giữa điểm tổng hợp với cổng tiên quyết trước khi áp dụng rộng hơn.
 
 Trong giai đoạn tiếp theo, nhóm nghiên cứu định hướng mở rộng ba trọng tâm: (1) Tinh chỉnh thêm mô hình Cross-Encoder tái xếp hạng (reranker) song ngữ cho các câu mệnh đề phức tạp nhằm giảm chi phí gọi LLM thẩm định; (2) Nghiên cứu tích hợp phân tích tín hiệu đa phương thức (biểu cảm khuôn mặt và ngữ điệu giọng nói) vào dịch vụ phỏng vấn trực tuyến có kiểm soát công bằng; và (3) Mở rộng kiểm thử người dùng thực tế với chuyên viên nhân sự doanh nghiệp để đánh giá chỉ số tin cậy và thời gian tiết kiệm khi sàng lọc hồ sơ.
 

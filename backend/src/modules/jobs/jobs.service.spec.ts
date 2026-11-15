@@ -327,7 +327,12 @@ describe('JobsService moderation', () => {
     await expect(service.update('owner', 'job-1', { status: 'PUBLISHED' })).rejects.toThrow();
     expect(update).not.toHaveBeenCalled();
     await expect(service.update('owner', 'job-1', { status: 'PENDING_REVIEW' }))
-      .resolves.toMatchObject({ status: 'PENDING_REVIEW' });
+      .resolves.toMatchObject({
+        status: 'PENDING_REVIEW',
+        moderationSubmittedAt: expect.any(Date),
+        moderationSubmittedById: 'owner',
+      });
+    expect(update.mock.calls[0][0].data).not.toHaveProperty('moderationReason');
   });
 
   it('invalidates the approval when HR edits a published job', async () => {

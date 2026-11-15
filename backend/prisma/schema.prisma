@@ -448,6 +448,8 @@ model User {
   warrantyClaims   WarrantyClaim[]
 
   @@index([email])
+  submittedJobsForReview JobPosting[] @relation("JobModerationSubmitter")
+
   @@map("users")
 }
 
@@ -511,6 +513,9 @@ model JobPosting {
   status                  JobStatus            @default(DRAFT)
   moderationApprovedAt    DateTime?            @map("moderation_approved_at")
   moderationLockedAt      DateTime?            @map("moderation_locked_at")
+  moderationSubmittedAt   DateTime?            @map("moderation_submitted_at")
+  moderationSubmittedById String?              @map("moderation_submitted_by_id") @db.Uuid
+  moderationSubmittedBy   User?                @relation("JobModerationSubmitter", fields: [moderationSubmittedById], references: [id], onDelete: SetNull)
   moderationReason        String?              @map("moderation_reason")
   minSalary               Decimal?             @map("min_salary") @db.Decimal(12, 2)
   maxSalary               Decimal?             @map("max_salary") @db.Decimal(12, 2)

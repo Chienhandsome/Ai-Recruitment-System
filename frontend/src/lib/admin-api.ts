@@ -66,10 +66,15 @@ export interface AdminJobData {
   id: string;
   jobCode: string;
   title: string;
-  company: string;
+  company: string | null;
   department: string;
   employmentType: string;
   experienceLevel: string;
+  workingModel?: string;
+  requiredExperienceYears?: number | null;
+  expiryDate?: string | null;
+  submittedAt?: string | null;
+  submittedBy?: { fullName: string; email: string } | null;
   moderationReason?: string | null;
   moderationLockedAt?: string | null;
   description: string;
@@ -79,7 +84,7 @@ export interface AdminJobData {
   minSalary?: number | null;
   maxSalary?: number | null;
   currency: string;
-  location: string;
+  location: string | null;
   postedDate: string;
   skills: string[];
 }
@@ -114,17 +119,18 @@ export async function fetchAdminDashboardStats(token: string): Promise<AdminDash
 export async function fetchAdminJobs(
   token: string,
   status?: string,
-  search?: string
+  search?: string,
+  signal?: AbortSignal
 ): Promise<AdminJobData[]> {
   const params = new URLSearchParams();
   if (status && status !== "ALL") params.append("status", status);
   if (search) params.append("search", search);
 
   const url = `${API_URL}/admin/jobs?${params.toString()}`;
-  console.log("[admin-api] Fetching Admin jobs from:", url);
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store"
+    cache: "no-store",
+    signal
   });
   if (!res.ok) {
     const text = await res.text();

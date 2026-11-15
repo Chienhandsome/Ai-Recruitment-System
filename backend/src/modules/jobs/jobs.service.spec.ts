@@ -308,3 +308,46 @@ describe('JobsService candidate browsing', () => {
     expect(result.data.length).toBe(1);
   });
 });
+
+describe('JobsService moderation', () => {
+  function harness(status: string, approval: Date | null = null, locked = false) {
+    const update = jest.fn().mockImplementation(async ({ data }) => data);
+    const assertCanPublishJob = jest.fn().mockResolvedValue({});
+    const service = new JobsService({ jobPosting: { update } } as never, {} as never, { assertCanPublishJob } as never);
+    jest.spyOn(service, 'findOne').mockResolvedValue({
+      id: 'job-1', status, moderationApprovedAt: approval, moderationLockedAt: locked ? new Date() : null,
+      recruiter: { userId: 'owner' }, hiredCount: 0, targetHires: 2,
+      updatedAt: new Date(), closeReason: 'EXPIRED',
+    } as never);
+    return { service, update, assertCanPublishJob };
+  }
+
+  it('lets HR submit a draft but prevents direct publishing', async () => {
+    const { service, update } = harness('DRAFT');
+    await expect(service.update('owner', 'job-1', { status: 'PUBLISHED' })).rejects.toThrow();
+    expect(update).not.toHaveBeenCalled();
+    await expect(service.update('owner', 'job-1', { status: 'PENDING_REVIEW' }))
+      .resolves.toMatchObject({ status: 'PENDING_REVIEW' });
+  });
+
+  it('invalidates the approval when HR edits a published job', async () => {
+    const { service } = harness('PUBLISHED', new Date());
+    await expect(service.update('owner', 'job-1', { title: 'Updated job' }))
+      .resolves.toMatchObject({ status: 'DRAFT', moderationApprovedAt: null });
+  });
+
+  it('keeps a locked job closed when HR extends the deadline', async () => {
+    const { service, assertCanPublishJob } = harness('CLOSED', new Date(), true);
+    const expiryDate = new Date(Date.now() + 86_400_000).toISOString();
+    await expect(service.extendExpiry('owner', 'job-1', { expiryDate }))
+      .resolves.toMatchObject({ status: 'CLOSED', reopened: false });
+    expect(assertCanPublishJob).not.toHaveBeenCalled();
+  });
+
+  it('checks the owner plan before reopening an approved job', async () => {
+    const { service, assertCanPublishJob } = harness('PAUSED', new Date());
+    await expect(service.update('colleague', 'job-1', { status: 'PUBLISHED' }))
+      .resolves.toMatchObject({ status: 'PUBLISHED' });
+    expect(assertCanPublishJob).toHaveBeenCalledWith('owner', 'job-1');
+  });
+});

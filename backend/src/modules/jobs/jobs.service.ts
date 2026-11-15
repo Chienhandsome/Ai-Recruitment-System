@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
   Logger,
   Optional,
 } from '@nestjs/common';
@@ -187,7 +188,7 @@ export class JobsService {
           otherWeight: dto.otherWeight,
           targetHires: dto.targetHires ?? 1,
           autoCloseOnQuota: dto.autoCloseOnQuota ?? true,
-          closeReason: dto.closeReason ?? null,
+          closeReason: null,
           status: JobStatus.DRAFT,
           jobSkills: {
             create: skillsData,
@@ -794,6 +795,7 @@ export class JobsService {
     const job = await this.prisma.jobPosting.findUnique({
       where: { id },
       include: {
+        recruiter: { select: { userId: true } },
         department: true,
         category: true,
         jobSkills: {
@@ -844,6 +846,35 @@ export class JobsService {
     };
   }
 
+  private async updateModeratedJob(args: Prisma.JobPostingUpdateArgs) {
+    try {
+      return await this.prisma.jobPosting.update(args);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new ConflictException('Tin vừa thay đổi. Hãy tải lại rồi thử lại.');
+      }
+      throw error;
+    }
+  }
+
+  private canRecruiterTransition(from: JobStatus, to: JobStatus) {
+    switch (from) {
+      case JobStatus.DRAFT:
+      case JobStatus.CHANGES_REQUESTED:
+        return to === JobStatus.PENDING_REVIEW;
+      case JobStatus.PENDING_REVIEW:
+        return to === JobStatus.DRAFT;
+      case JobStatus.PUBLISHED:
+        return to === JobStatus.PAUSED || to === JobStatus.CLOSED;
+      case JobStatus.PAUSED:
+        return to === JobStatus.PUBLISHED || to === JobStatus.CLOSED;
+      case JobStatus.CLOSED:
+        return to === JobStatus.PUBLISHED || to === JobStatus.PENDING_REVIEW;
+      default:
+        return false;
+    }
+  }
+
   async update(userId: string, id: string, dto: UpdateJobDto) {
     const job = await this.findOne(userId, id);
 
@@ -881,27 +912,62 @@ export class JobsService {
     if (dto.autoCloseOnQuota !== undefined) {
       updateData.autoCloseOnQuota = dto.autoCloseOnQuota;
     }
-    if (dto.closeReason !== undefined) {
-      updateData.closeReason = dto.closeReason;
-    }
 
-    if (dto.status) {
-      updateData.status = dto.status;
-      if (
-        dto.status === JobStatus.PUBLISHED &&
-        job.status !== JobStatus.PUBLISHED
-      ) {
-        await this.entitlements.assertCanPublishJob(userId, id);
-        updateData.publishedAt = job.publishedAt ?? new Date();
-        if (job.status === JobStatus.CLOSED) {
-          updateData.closedAt = null;
-          updateData.closeReason = null;
+
+    const publicFields = [
+      'title', 'departmentId', 'description', 'requirements', 'benefits', 'employmentType',
+      'experienceLevel', 'minSalary', 'maxSalary', 'currency', 'location', 'workingModel',
+      'requiresProofOfWork', 'proofOfWorkType', 'categoryId', 'requiredExperienceYears',
+      'levelRequirementMode',
+    ] as const;
+    const scalarChange = publicFields.some((field) =>
+      dto[field] !== undefined && String(dto[field] ?? '') !== String(job[field] ?? ''),
+    );
+    const listChanged = <T>(submitted: readonly T[] | undefined, previous: string[], key: (value: T) => string) =>
+      submitted !== undefined && JSON.stringify(submitted.map(key).sort()) !== JSON.stringify(previous.sort());
+    const skillKey = (row: { skillId: string; requirementType: string }) => JSON.stringify([row.skillId, row.requirementType]);
+    const certificateKey = (row: { certificateName: string; requirementType: string }) => JSON.stringify([row.certificateName, row.requirementType]);
+    const languageKey = (row: { language: string; requirementType: string; proficiency?: string | null }) =>
+      JSON.stringify([row.language, row.requirementType, row.proficiency ?? null]);
+    const revisesContent = scalarChange
+      || (dto.skills !== undefined && listChanged(dto.skills, job.jobSkills.map(skillKey), skillKey))
+      || (dto.certificates !== undefined && listChanged(dto.certificates, job.jobCertificates.map(certificateKey), certificateKey))
+      || (dto.languages !== undefined && listChanged(dto.languages, job.jobLanguages.map(languageKey), languageKey));
+    if (job.status === JobStatus.PENDING_REVIEW && revisesContent) {
+      throw new ConflictException('Hãy rút tin khỏi hàng đợi trước khi chỉnh sửa.');
+    }
+    if (dto.status && dto.status !== job.status) {
+      if (job.moderationLockedAt) throw new ConflictException('Tin đang bị admin khóa.');
+      const allowed = this.canRecruiterTransition(job.status, dto.status);
+      if (!allowed) throw new ConflictException('Không thể thực hiện thao tác với trạng thái tin hiện tại.');
+      if (dto.status === JobStatus.PUBLISHED) {
+        if (revisesContent || !job.moderationApprovedAt || job.moderationLockedAt) {
+          throw new ConflictException('Tin cần được admin duyệt trước khi công khai.');
         }
+        if ((job.expiryDate && job.expiryDate <= new Date()) || job.hiredCount >= job.targetHires) {
+          throw new ConflictException('Hãy kiểm tra hạn đăng và chỉ tiêu trước khi mở lại tin.');
+        }
+        await this.entitlements.assertCanPublishJob(job.recruiter.userId, id);
+        updateData.publishedAt = job.publishedAt ?? new Date();
+        updateData.closedAt = null;
+        updateData.closeReason = null;
+      } else if (dto.status === JobStatus.PENDING_REVIEW) {
+        const skills = dto.skills ?? job.jobSkills;
+        if (Number(dto.skillWeight ?? job.skillWeight) > 0 && !skills?.length) {
+          throw new BadRequestException('Hãy thêm kỹ năng yêu cầu hoặc đặt trọng số kỹ năng về 0% trước khi gửi duyệt.');
+        }
+        updateData.moderationReason = null;
+        updateData.moderationApprovedAt = null;
       } else if (dto.status === JobStatus.CLOSED) {
         updateData.closedAt = new Date();
-        if (!dto.closeReason) {
-          updateData.closeReason = JobCloseReason.MANUAL_HR;
-        }
+        updateData.closeReason = JobCloseReason.MANUAL_HR;
+      }
+      updateData.status = dto.status;
+    }
+    if (revisesContent && job.moderationApprovedAt) {
+      updateData.moderationApprovedAt = null;
+      if (!job.moderationLockedAt && (job.status === JobStatus.PUBLISHED || job.status === JobStatus.PAUSED || job.status === JobStatus.CLOSED)) {
+        updateData.status = JobStatus.DRAFT;
       }
     }
 
@@ -939,8 +1005,8 @@ export class JobsService {
       };
     }
 
-    const updated = await this.prisma.jobPosting.update({
-      where: { id },
+    const updated = await this.updateModeratedJob({
+      where: { id, updatedAt: job.updatedAt },
       data: updateData,
       include: {
         department: true,
@@ -953,6 +1019,7 @@ export class JobsService {
       },
     });
 
+    await this.jobCache?.invalidate();
     return {
       ...updated,
       hiredCount: job.hiredCount,
@@ -970,7 +1037,7 @@ export class JobsService {
 
     // If job was closed due to quota reached, and new target > current hired count:
     if (
-      reopenIfClosed &&
+      reopenIfClosed && job.moderationApprovedAt && !job.moderationLockedAt &&
       job.status === JobStatus.CLOSED &&
       job.closeReason === JobCloseReason.QUOTA_REACHED &&
       dto.targetHires > hiredCount
@@ -978,14 +1045,15 @@ export class JobsService {
       // Reopen only if job is not expired
       const isExpired = job.expiryDate && new Date(job.expiryDate) <= new Date();
       if (!isExpired) {
+        await this.entitlements.assertCanPublishJob(job.recruiter.userId, id);
         newStatus = JobStatus.PUBLISHED;
         newClosedAt = null;
         newCloseReason = null;
       }
     }
 
-    const updated = await this.prisma.jobPosting.update({
-      where: { id },
+    const updated = await this.updateModeratedJob({
+      where: { id, updatedAt: job.updatedAt },
       data: {
         targetHires: dto.targetHires,
         status: newStatus,
@@ -1003,6 +1071,7 @@ export class JobsService {
       },
     });
 
+    await this.jobCache?.invalidate();
     return {
       ...updated,
       hiredCount,
@@ -1029,18 +1098,19 @@ export class JobsService {
 
     // If job was closed due to expiration, and hired quota not reached:
     if (
-      reopenIfClosed &&
+      reopenIfClosed && job.moderationApprovedAt && !job.moderationLockedAt &&
       job.status === JobStatus.CLOSED &&
       job.closeReason === JobCloseReason.EXPIRED &&
       hiredCount < job.targetHires
     ) {
+      await this.entitlements.assertCanPublishJob(job.recruiter.userId, id);
       newStatus = JobStatus.PUBLISHED;
       newClosedAt = null;
       newCloseReason = null;
     }
 
-    const updated = await this.prisma.jobPosting.update({
-      where: { id },
+    const updated = await this.updateModeratedJob({
+      where: { id, updatedAt: job.updatedAt },
       data: {
         expiryDate: newExpiryDate,
         status: newStatus,
@@ -1058,6 +1128,7 @@ export class JobsService {
       },
     });
 
+    await this.jobCache?.invalidate();
     return {
       ...updated,
       hiredCount,
@@ -1113,12 +1184,12 @@ export class JobsService {
 
   async remove(userId: string, id: string) {
     const job = await this.findOne(userId, id);
-    if (job.status !== JobStatus.DRAFT) {
-      throw new BadRequestException('Only DRAFT jobs can be deleted');
+    if (job.status !== JobStatus.DRAFT || job.moderationLockedAt || job.publishedAt || job.applications.length) {
+      throw new BadRequestException('Chỉ xóa được bản nháp chưa từng đăng và chưa có hồ sơ ứng tuyển.');
     }
 
     await this.prisma.jobPosting.delete({
-      where: { id },
+      where: { id, updatedAt: job.updatedAt },
     });
 
     return { message: 'Job posting deleted successfully' };

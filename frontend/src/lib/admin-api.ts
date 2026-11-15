@@ -70,6 +70,11 @@ export interface AdminJobData {
   department: string;
   employmentType: string;
   experienceLevel: string;
+  moderationReason?: string | null;
+  moderationLockedAt?: string | null;
+  description: string;
+  requirements?: string | null;
+  benefits?: string | null;
   status: string;
   minSalary?: number | null;
   maxSalary?: number | null;
@@ -132,7 +137,8 @@ export async function fetchAdminJobs(
 export async function updateAdminJobStatus(
   token: string,
   jobId: string,
-  status: string
+  status: string,
+  reason?: string
 ): Promise<AdminJobData> {
   const res = await fetch(`${API_URL}/admin/jobs/${jobId}/status`, {
     method: "PATCH",
@@ -140,11 +146,10 @@ export async function updateAdminJobStatus(
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`
     },
-    body: JSON.stringify({ status })
+    body: JSON.stringify({ status, reason })
   });
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Không thể cập nhật trạng thái tin tuyển dụng (${res.status}): ${text}`);
+    const body = await res.json().catch(() => null); throw new Error(body?.message || 'Không thể cập nhật trạng thái tin tuyển dụng.');
   }
   return res.json();
 }

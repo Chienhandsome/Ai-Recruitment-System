@@ -70,7 +70,7 @@ export class AdminController {
     @Param('id') id: string,
     @Body() body: UpdateAdminJobStatusDto,
   ) {
-    return this.adminService.updateJobStatus(id, body.status);
+    return this.adminService.updateJobStatus(id, body.status, body.reason);
   }
 
   @Delete('jobs/:id')

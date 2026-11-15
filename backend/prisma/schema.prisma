@@ -28,6 +28,8 @@ enum DepartmentStatus {
 
 enum JobStatus {
   DRAFT
+  PENDING_REVIEW
+  CHANGES_REQUESTED
   PUBLISHED
   PAUSED
   CLOSED
@@ -507,6 +509,9 @@ model JobPosting {
   employmentType          EmploymentType       @default(FULL_TIME) @map("employment_type")
   experienceLevel         ExperienceLevel      @default(JUNIOR) @map("experience_level")
   status                  JobStatus            @default(DRAFT)
+  moderationApprovedAt    DateTime?            @map("moderation_approved_at")
+  moderationLockedAt      DateTime?            @map("moderation_locked_at")
+  moderationReason        String?              @map("moderation_reason")
   minSalary               Decimal?             @map("min_salary") @db.Decimal(12, 2)
   maxSalary               Decimal?             @map("max_salary") @db.Decimal(12, 2)
   currency                String               @default("VND")

@@ -1,5 +1,6 @@
 'use client';
 
+import { jobModerationStatusLabels, recruiterJobStatusActions } from './jobs/recruiter-jobs-state';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Plus, Search, Eye, Pencil, ChevronLeft, ChevronRight, TrendingUp, Calendar, Clock, AlertTriangle, Users, MoreHorizontal } from 'lucide-react';
 import type { JobsResponse, JobPostingData } from '@/lib/recruiter-api';
@@ -77,6 +78,8 @@ export function JobsWorkspace({
   const tabs = [
     { id: 'ALL', label: 'Tất cả' },
     { id: 'DRAFT', label: 'Bản nháp' },
+    { id: 'PENDING_REVIEW', label: 'Chờ duyệt' },
+    { id: 'CHANGES_REQUESTED', label: 'Cần chỉnh sửa' },
     { id: 'PUBLISHED', label: 'Đang mở' },
     { id: 'PAUSED', label: 'Tạm dừng' },
     { id: 'CLOSED', label: 'Đã đóng' },
@@ -147,7 +150,7 @@ export function JobsWorkspace({
       loadJobs(activeTab, search, page);
     } catch (err) {
       console.error('Failed to change status', err);
-      alert('Cập nhật trạng thái thất bại');
+      alert(err instanceof Error ? err.message : 'Cập nhật trạng thái thất bại');
     }
   };
 
@@ -409,21 +412,10 @@ export function JobsWorkspace({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex flex-col gap-1">
-                          <select
-                            aria-label={`Trạng thái của ${job.title}`}
-                            value={job.status}
-                            onChange={(e) => handleStatusChange(job.id, e.target.value)}
-                            className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${job.status === 'PUBLISHED'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                : 'bg-slate-50 text-slate-700 border-slate-300'
-                              }`}
-                          >
-                            <option value="DRAFT">Bản nháp</option>
-                            <option value="PUBLISHED">Đang mở</option>
-                            <option value="PAUSED">Tạm dừng</option>
-                            <option value="CLOSED">Đã đóng</option>
-                            {job.status === 'ARCHIVED' && <option value="ARCHIVED">Đã lưu trữ</option>}
-                          </select>
+                          <span className="w-fit rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-700">
+                            {job.moderationLockedAt ? 'Admin đã khóa' : jobModerationStatusLabels[job.status] ?? job.status}
+                          </span>
+                          {job.moderationReason && <p className="max-w-56 whitespace-normal text-xs text-slate-600">{job.moderationReason}</p>}
                           {job.status === "PAUSED" &&
                             job.closeReason === "APPLICANT_CAP_REACHED" && (
                               <div className="mt-1 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold leading-snug text-amber-900">
@@ -454,7 +446,7 @@ export function JobsWorkspace({
                             <DropdownMenuItem onSelect={() => openJob('info')}>
                               <Eye aria-hidden="true" /> Xem chi tiết
                             </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => {
+                            <DropdownMenuItem disabled={job.status === "PENDING_REVIEW"} onSelect={() => {
                               setEditingJob(job);
                               setIsWizardOpen(true);
                             }}>
@@ -466,6 +458,11 @@ export function JobsWorkspace({
                             <DropdownMenuItem onSelect={() => setExtendExpiryJob(job)}>
                               <Clock aria-hidden="true" /> Gia hạn tin
                             </DropdownMenuItem>
+                            {recruiterJobStatusActions(job).map((action) => (
+                              <DropdownMenuItem key={action.status} onSelect={() => void handleStatusChange(job.id, action.status)}>
+                                {action.label}
+                              </DropdownMenuItem>
+                            ))}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </td>

@@ -32,7 +32,6 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
-    status: "DRAFT",
     departmentId: "",
     employmentType: "FULL_TIME",
     experienceLevel: "JUNIOR",
@@ -88,7 +87,6 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
     if (initialJobData) {
       setFormData({
         title: initialJobData.title || "",
-        status: initialJobData.status || "DRAFT",
         departmentId: initialJobData.departmentId || "",
         categoryId: initialJobData.categoryId || "",
         employmentType: initialJobData.employmentType || "FULL_TIME",
@@ -201,19 +199,6 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
       (suggestedMaxYears !== null && requiredYears > suggestedMaxYears));
 
   const handleSubmit = async () => {
-    // Block publish when skillWeight > 0 and no skills configured
-    if (
-      formData.status === "PUBLISHED" &&
-      Number(formData.skillWeight) > 0 &&
-      formData.selectedSkills.length === 0
-    ) {
-      alert(
-        "Vui lòng chọn ít nhất 1 kỹ năng yêu cầu trước khi đăng tuyển.\n\n" +
-        "AI cần kỹ năng cấu trúc để đánh giá chính xác ứng viên. " +
-        "Nếu không muốn đánh giá kỹ năng, hãy đặt trọng số Kỹ năng về 0% ở bước 3."
-      );
-      return;
-    }
     setLoading(true);
     try {
       const payload = {
@@ -283,14 +268,10 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
                 <input type="text" name="title" value={formData.title} onChange={handleChange} placeholder="VD: Senior Frontend Engineer" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937]" />
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-bold text-[#1F2937] mb-1">Trạng thái bài tuyển dụng</label>
-                  <select name="status" value={formData.status} onChange={handleChange} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937] font-semibold">
-                    <option value="DRAFT">Bản nháp (Draft)</option>
-                    <option value="PUBLISHED">Đang mở tuyển dụng (Published)</option>
-                    <option value="PAUSED">Tạm dừng (Paused)</option>
-                    <option value="CLOSED">Đóng tuyển dụng (Closed)</option>
-                  </select>
+                <div className="text-sm text-slate-600">
+                  {initialJobData?.moderationApprovedAt
+                    ? 'Lưu nội dung đã chỉnh sửa sẽ đưa tin về bản nháp để gửi duyệt lại.'
+                    : 'Sau khi lưu, hãy chọn Gửi duyệt trong danh sách tin.'}
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-[#1F2937] mb-1">Ngành nghề tuyển dụng (Job Category)</label>

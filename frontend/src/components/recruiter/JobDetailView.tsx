@@ -1,5 +1,6 @@
 "use client";
 
+import { jobModerationStatusLabels, recruiterJobStatusActions } from './jobs/recruiter-jobs-state';
 import React, { useState, useEffect } from "react";
 import {
   ArrowLeft, Edit, Trash2, CheckCircle2, Bot, MapPin, Briefcase,
@@ -36,13 +37,6 @@ import { toast } from "sonner";
 import { employmentTypeLabels, experienceLevelLabels, formatSalary, jobCloseReasonLabels } from "@/lib/job-display";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-const jobStatusLabels: Record<string, string> = {
-  PUBLISHED: "Đang mở",
-  DRAFT: "Bản nháp",
-  PAUSED: "Tạm dừng",
-  CLOSED: "Đã đóng",
-  ARCHIVED: "Đã lưu trữ",
-};
 
 interface JobDetailViewProps {
   jobId: string;
@@ -389,11 +383,12 @@ export function JobDetailView({
   const expiry = job.expiryDate ? new Date(job.expiryDate) : null;
   const closedForQuota = job.status === "CLOSED" && job.closeReason === "QUOTA_REACHED";
   const closedForExpiry = job.status === "CLOSED" && job.closeReason === "EXPIRED";
-  const canReopenByQuota = closedForQuota && (!expiry || !isPast(expiry));
-  const prioritizeExpiry = closedForExpiry || (closedForQuota && !canReopenByQuota);
+  const canReopen = !job.moderationLockedAt && !!job.moderationApprovedAt;
+  const canReopenByQuota = canReopen && closedForQuota && (!expiry || !isPast(expiry));
+  const prioritizeExpiry = canReopen && (closedForExpiry || (closedForQuota && !canReopenByQuota));
   const closeReason = job.status === "CLOSED" && job.closeReason ? jobCloseReasonLabels[job.closeReason] : null;
   const closeReasonText = closeReason && (closedForQuota ? `${closeReason} (${hired}/${quota})` : closeReason);
-  const statusLabel = jobStatusLabels[job.status] ?? "Chưa rõ trạng thái";
+  const statusLabel = jobModerationStatusLabels[job.status] ?? "Chưa rõ trạng thái";
   const experienceLabel = job.experienceLevel
     ? experienceLevelLabels[job.experienceLevel] ?? job.experienceLevel
     : "Chưa quy định";
@@ -416,16 +411,17 @@ export function JobDetailView({
               job.status === "DRAFT" ? "bg-amber-50 text-amber-700 border-amber-200" :
                 "bg-slate-100 text-slate-700 border-slate-300"
               }`}>
-              {statusLabel}{closeReasonText && ` · ${closeReasonText}`}
+              {job.moderationLockedAt ? 'Admin đã khóa' : statusLabel}{closeReasonText && ` · ${closeReasonText}`}
             </span>
           </div>
           <p className="text-xs text-slate-500 font-medium">
             Ngày tạo {format(new Date(job.createdAt), "dd/MM/yyyy")}
           </p>
-          {closedForQuota && !canReopenByQuota && (
+          {job.moderationReason && <p className="text-xs text-slate-600">{job.moderationReason}</p>}
+          {canReopen && closedForQuota && !canReopenByQuota && (
             <p className="text-xs text-slate-600">Hãy gia hạn trước khi điều chỉnh chỉ tiêu để mở lại.</p>
           )}
-          {closedForExpiry && hired >= quota && (
+          {canReopen && closedForExpiry && hired >= quota && (
             <p className="text-xs text-slate-600">Cần tăng chỉ tiêu để tin có thể mở lại sau khi gia hạn.</p>
           )}
         </div>
@@ -441,11 +437,6 @@ export function JobDetailView({
               className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700">
               <Calendar aria-hidden="true" className="size-4" /> Gia hạn tin
             </button>
-          ) : job.status === "DRAFT" ? (
-            <button type="button" onClick={() => handleStatusChange("PUBLISHED")}
-              className="inline-flex min-h-10 items-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700">
-              Xuất bản tin
-            </button>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -455,7 +446,7 @@ export function JobDetailView({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => onEdit(job)}>
+              <DropdownMenuItem disabled={job.status === "PENDING_REVIEW"} onSelect={() => onEdit(job)}>
                 <Edit aria-hidden="true" /> Chỉnh sửa tin
               </DropdownMenuItem>
               {!canReopenByQuota && (
@@ -468,12 +459,12 @@ export function JobDetailView({
                   <Calendar aria-hidden="true" /> Gia hạn tin
                 </DropdownMenuItem>
               )}
-              {job.status === "PUBLISHED" && (
-                <DropdownMenuItem onSelect={() => handleStatusChange("CLOSED")}>
-                  Đóng tin tuyển dụng
+              {recruiterJobStatusActions(job).map((action) => (
+                <DropdownMenuItem key={action.status} onSelect={() => void handleStatusChange(action.status)}>
+                  {action.label}
                 </DropdownMenuItem>
-              )}
-              {job.status === "DRAFT" && (
+              ))}
+              {job.status === "DRAFT" && !job.publishedAt && !job.moderationLockedAt && !(job._count?.applications) && (
                 <DropdownMenuItem onSelect={handleDelete} className="text-rose-700 focus:text-rose-700">
                   <Trash2 aria-hidden="true" /> Xóa tin nháp
                 </DropdownMenuItem>

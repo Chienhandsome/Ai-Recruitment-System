@@ -21,6 +21,10 @@ export interface JobPostingData {
   employmentType: string;
   experienceLevel?: string;
   levelRequirementMode?: 'ADVISORY' | 'REQUIRED';
+  publishedAt?: string | null;
+  moderationApprovedAt?: string | null;
+  moderationLockedAt?: string | null;
+  moderationReason?: string | null;
   status: string;
   requiredExperienceYears?: number;
   autoShortlistThreshold?: number;
@@ -361,8 +365,7 @@ export async function updateRecruiterJob(
   });
 
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Failed to update job: ${text}`);
+    throw new RecruiterApiError(await readRecruiterApiError(res, 'Không thể cập nhật tin tuyển dụng.'), res.status);
   }
 
   return res.json();

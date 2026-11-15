@@ -124,3 +124,12 @@ test('createJobsRequestTracker aborts stale requests and discards out-of-order r
   assert.match(stateHelpers.formatJobsLoadError(new TypeError('Failed to fetch')), /kết nối/i);
 });
 
+
+test('job actions follow the moderation state and hide admin-owned transitions', () => {
+  const { recruiterJobStatusActions } = loadTsModule('../src/components/recruiter/jobs/recruiter-jobs-state.ts');
+  const statuses = (job) => Array.from(recruiterJobStatusActions(job), (action) => action.status);
+  assert.deepEqual(statuses({ status: 'DRAFT' }), ['PENDING_REVIEW']);
+  assert.deepEqual(statuses({ status: 'PENDING_REVIEW' }), ['DRAFT']);
+  assert.deepEqual(statuses({ status: 'PAUSED', moderationApprovedAt: '2026-01-01' }), ['PUBLISHED', 'CLOSED']);
+  assert.deepEqual(statuses({ status: 'PAUSED', moderationLockedAt: '2026-01-01' }), []);
+});

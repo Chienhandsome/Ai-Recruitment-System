@@ -67,3 +67,44 @@ export function formatJobsLoadError(error: unknown): string {
   }
   return 'Không thể tải danh sách tin tuyển dụng. Vui lòng thử lại sau.';
 }
+export const jobModerationStatusLabels: Record<string, string> = {
+  DRAFT: 'Bản nháp',
+  PENDING_REVIEW: 'Chờ duyệt',
+  CHANGES_REQUESTED: 'Cần chỉnh sửa',
+  PUBLISHED: 'Đang mở',
+  PAUSED: 'Tạm dừng',
+  CLOSED: 'Đã đóng',
+  ARCHIVED: 'Đã lưu trữ',
+};
+
+export function recruiterJobStatusActions(job: {
+  status: string;
+  moderationApprovedAt?: string | null;
+  moderationLockedAt?: string | null;
+  expiryDate?: string | null;
+  hiredCount?: number;
+  targetHires?: number;
+}): { status: string; label: string }[] {
+  if (job.moderationLockedAt) return [];
+  const submit = { status: 'PENDING_REVIEW', label: 'Gửi duyệt' };
+  const close = { status: 'CLOSED', label: 'Đóng tin' };
+  const canReopen = job.moderationApprovedAt
+    && (!job.expiryDate || new Date(job.expiryDate).getTime() > Date.now())
+    && (job.hiredCount ?? 0) < (job.targetHires ?? 1);
+  const reopen = { status: 'PUBLISHED', label: 'Mở lại tin' };
+  switch (job.status) {
+    case 'DRAFT':
+    case 'CHANGES_REQUESTED':
+      return [submit];
+    case 'PENDING_REVIEW':
+      return [{ status: 'DRAFT', label: 'Rút khỏi hàng đợi' }];
+    case 'PUBLISHED':
+      return [{ status: 'PAUSED', label: 'Tạm dừng nhận hồ sơ' }, close];
+    case 'PAUSED':
+      return canReopen ? [reopen, close] : [close];
+    case 'CLOSED':
+      return canReopen ? [reopen] : job.moderationApprovedAt ? [] : [submit];
+    default:
+      return [];
+  }
+}

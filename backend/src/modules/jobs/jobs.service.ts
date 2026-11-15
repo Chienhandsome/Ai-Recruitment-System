@@ -956,7 +956,8 @@ export class JobsService {
         if (Number(dto.skillWeight ?? job.skillWeight) > 0 && !skills?.length) {
           throw new BadRequestException('Hãy thêm kỹ năng yêu cầu hoặc đặt trọng số kỹ năng về 0% trước khi gửi duyệt.');
         }
-        updateData.moderationReason = null;
+        updateData.moderationSubmittedAt = new Date();
+        updateData.moderationSubmittedById = userId;
         updateData.moderationApprovedAt = null;
       } else if (dto.status === JobStatus.CLOSED) {
         updateData.closedAt = new Date();

@@ -130,20 +130,15 @@ export class AdminService {
       where: whereClause,
       include: {
         department: true,
-        category: true,
-        recruiter: {
-          include: {
-            company: true,
-            user: true,
-          },
-        },
+        recruiter: { select: { company: { select: { name: true } } } },
+        moderationSubmittedBy: { select: { fullName: true, email: true } },
         jobSkills: {
           include: {
             skill: true,
           },
         },
       },
-      orderBy: status === JobStatus.PENDING_REVIEW ? { updatedAt: 'asc' } : { createdAt: 'desc' },
+      orderBy: status === JobStatus.PENDING_REVIEW ? [{ moderationSubmittedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }] : { createdAt: 'desc' },
       take: 100,
     });
 
@@ -151,13 +146,18 @@ export class AdminService {
       id: j.id,
       jobCode: j.jobCode,
       title: j.title,
-      company: j.recruiter?.company?.name ?? 'Công ty Tuyển dụng',
+      company: j.recruiter.company?.name ?? null,
       department: j.department?.name ?? 'Chưa phân phòng',
       employmentType: j.employmentType,
       experienceLevel: j.experienceLevel,
+      workingModel: j.workingModel,
+      requiredExperienceYears: j.requiredExperienceYears,
+      expiryDate: j.expiryDate,
+      submittedAt: j.moderationSubmittedAt,
+      submittedBy: j.moderationSubmittedBy,
       status: j.status,
-      minSalary: j.minSalary ? Number(j.minSalary) : null,
-      maxSalary: j.maxSalary ? Number(j.maxSalary) : null,
+      minSalary: j.minSalary !== null ? Number(j.minSalary) : null,
+      maxSalary: j.maxSalary !== null ? Number(j.maxSalary) : null,
       currency: j.currency,
       location: j.location,
       postedDate: j.createdAt,

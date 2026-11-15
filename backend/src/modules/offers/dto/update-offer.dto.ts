@@ -91,4 +91,11 @@ export class UpdateOfferDto {
   @IsOptional()
   @IsString()
   contactPhone?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional URL to custom offer letter PDF or document',
+  })
+  @IsOptional()
+  @IsString()
+  offerLetterUrl?: string;
 }

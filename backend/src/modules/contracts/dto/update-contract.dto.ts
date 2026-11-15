@@ -89,4 +89,9 @@ export class UpdateContractDto {
   @IsString()
   @IsOptional()
   customTerms?: string;
+
+  @ApiPropertyOptional({ description: 'Custom HR contract PDF URL' })
+  @IsOptional()
+  @IsString()
+  contractPdfUrl?: string;
 }

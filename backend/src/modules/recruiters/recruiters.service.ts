@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { UpdateRecruiterProfileDto } from './dto/update-recruiter-profile.dto';
 import { Prisma } from '@prisma/client';
@@ -55,9 +60,12 @@ export class RecruitersService {
   }
 
   async updateProfile(userId: string, dto: UpdateRecruiterProfileDto) {
-    let profile = await this.prisma.recruiterProfile.findUnique({
+    const profile = await this.prisma.recruiterProfile.findUnique({
       where: { userId },
     });
+
+    let resolvedCompanyId = profile?.companyId ?? null;
+    let resolvedDepartmentId = profile?.departmentId ?? null;
 
     // Verify company if provided
     if (dto.companyId) {
@@ -67,6 +75,66 @@ export class RecruitersService {
       if (!company) {
         throw new NotFoundException('Company not found');
       }
+
+      if (dto.companyId !== profile?.companyId) {
+        const existingRecruiter = await this.prisma.recruiterProfile.findFirst({
+          where: {
+            companyId: dto.companyId,
+            userId: { not: userId },
+          },
+        });
+        if (existingRecruiter) {
+          throw new ForbiddenException(
+            'Không thể tự ý liên kết vào doanh nghiệp đã có quản trị viên tuyển dụng.',
+          );
+        }
+      }
+      resolvedCompanyId = dto.companyId;
+    }
+
+    const trimmedCompanyName = dto.companyName?.trim();
+    if (trimmedCompanyName) {
+      if (!resolvedCompanyId) {
+        const createdCompany = await this.prisma.company.create({
+          data: {
+            name: trimmedCompanyName,
+            ...(dto.companyWebsite !== undefined && { website: dto.companyWebsite }),
+            ...(dto.companyAddress !== undefined && { address: dto.companyAddress }),
+            ...(dto.companyDescription !== undefined && {
+              description: dto.companyDescription,
+            }),
+          },
+        });
+        resolvedCompanyId = createdCompany.id;
+      } else {
+        await this.prisma.company.update({
+          where: { id: resolvedCompanyId },
+          data: {
+            name: trimmedCompanyName,
+            ...(dto.companyWebsite !== undefined && { website: dto.companyWebsite }),
+            ...(dto.companyAddress !== undefined && { address: dto.companyAddress }),
+            ...(dto.companyDescription !== undefined && {
+              description: dto.companyDescription,
+            }),
+          },
+        });
+      }
+    } else if (
+      resolvedCompanyId &&
+      (dto.companyWebsite !== undefined ||
+        dto.companyAddress !== undefined ||
+        dto.companyDescription !== undefined)
+    ) {
+      await this.prisma.company.update({
+        where: { id: resolvedCompanyId },
+        data: {
+          ...(dto.companyWebsite !== undefined && { website: dto.companyWebsite }),
+          ...(dto.companyAddress !== undefined && { address: dto.companyAddress }),
+          ...(dto.companyDescription !== undefined && {
+            description: dto.companyDescription,
+          }),
+        },
+      });
     }
 
     // Verify department if provided
@@ -77,6 +145,46 @@ export class RecruitersService {
       if (!department) {
         throw new NotFoundException('Department not found');
       }
+      if (!resolvedCompanyId || department.companyId !== resolvedCompanyId) {
+        throw new BadRequestException(
+          'Phòng ban không thuộc doanh nghiệp của nhà tuyển dụng.',
+        );
+      }
+      resolvedDepartmentId = department.id;
+    }
+
+    const trimmedDepartmentName = dto.departmentName?.trim();
+    if (trimmedDepartmentName && resolvedCompanyId) {
+      const deptCode =
+        trimmedDepartmentName
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/đ/gi, 'd')
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .slice(0, 24) || 'GENERAL';
+
+      let department = await this.prisma.department.findFirst({
+        where: {
+          companyId: resolvedCompanyId,
+          OR: [
+            { name: { equals: trimmedDepartmentName, mode: 'insensitive' } },
+            { code: deptCode },
+          ],
+        },
+      });
+
+      if (!department) {
+        department = await this.prisma.department.create({
+          data: {
+            companyId: resolvedCompanyId,
+            name: trimmedDepartmentName,
+            code: deptCode,
+          },
+        });
+      }
+      resolvedDepartmentId = department.id;
     }
 
     const hasUserUpdate =
@@ -111,13 +219,13 @@ export class RecruitersService {
       create: {
         userId,
         title: dto.title,
-        companyId: dto.companyId,
-        departmentId: dto.departmentId,
+        companyId: resolvedCompanyId,
+        departmentId: resolvedDepartmentId,
       },
       update: {
-        title: dto.title,
-        companyId: dto.companyId,
-        departmentId: dto.departmentId,
+        ...(dto.title !== undefined && { title: dto.title }),
+        companyId: resolvedCompanyId,
+        departmentId: resolvedDepartmentId,
       },
       include: {
         company: true,

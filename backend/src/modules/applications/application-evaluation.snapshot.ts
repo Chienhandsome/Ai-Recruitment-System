@@ -32,6 +32,12 @@ export interface ApplicationProfileSnapshot {
     createdAt: string;
   };
   evaluationInput: ApplicationEvaluationInput;
+  proofUrl?: string | null;
+  coverNote?: string | null;
+  applicationMeta?: {
+    proofUrl: string | null;
+    coverNote: string | null;
+  };
 }
 
 export function toPrismaJson(

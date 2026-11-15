@@ -26,12 +26,6 @@ export class TalentPoolService {
         ? {
             OR: [
               {
-                fullName: {
-                  contains: query.search.trim(),
-                  mode: 'insensitive',
-                },
-              },
-              {
                 desiredTitle: {
                   contains: query.search.trim(),
                   mode: 'insensitive',
@@ -136,16 +130,59 @@ export class TalentPoolService {
     return this.getCandidateCard(userId, candidateProfileId, this.prisma);
   }
 
+  private async findUnlockForRecruiterOrCompany(
+    userId: string,
+    candidateProfileId: string,
+    client: Prisma.TransactionClient,
+  ) {
+    const direct = await client.cvUnlock.findUnique({
+      where: {
+        unlockedByUserId_candidateProfileId: {
+          unlockedByUserId: userId,
+          candidateProfileId,
+        },
+      },
+    });
+    if (direct) return direct;
+
+    const recruiter = client.recruiterProfile
+      ? await client.recruiterProfile.findUnique({
+          where: { userId },
+          select: { companyId: true },
+        })
+      : null;
+    if (!recruiter?.companyId || !client.cvUnlock.findFirst) return null;
+
+    return client.cvUnlock.findFirst({
+      where: {
+        candidateProfileId,
+        unlockedBy: {
+          recruiterProfile: {
+            companyId: recruiter.companyId,
+          },
+        },
+      },
+    });
+  }
+
   private async getCandidateCard(
     userId: string,
     candidateProfileId: string,
     client: Prisma.TransactionClient,
   ) {
+    const unlocked = await this.findUnlockForRecruiterOrCompany(
+      userId,
+      candidateProfileId,
+      client,
+    );
+
     const profile = await client.candidateProfile.findFirst({
-      where: {
-        id: candidateProfileId,
-        ...talentPoolVisibilityWhere(),
-      },
+      where: unlocked
+        ? { id: candidateProfileId }
+        : {
+            id: candidateProfileId,
+            ...talentPoolVisibilityWhere(),
+          },
       select: {
         id: true,
         fullName: true,
@@ -228,20 +265,20 @@ export class TalentPoolService {
       );
     }
 
-    const unlocked = await client.cvUnlock.findUnique({
-      where: {
-        unlockedByUserId_candidateProfileId: {
-          unlockedByUserId: userId,
-          candidateProfileId,
-        },
-      },
-    });
-
     return this.toPublicCard(profile, Boolean(unlocked));
   }
 
   async unlock(userId: string, candidateProfileId: string) {
     const entitlement = await this.entitlements.assertTalentPool(userId);
+
+    const existing = await this.findUnlockForRecruiterOrCompany(
+      userId,
+      candidateProfileId,
+      this.prisma,
+    );
+    if (existing) {
+      return this.getCandidate(userId, candidateProfileId);
+    }
 
     const profile = await this.prisma.candidateProfile.findFirst({
       where: {
@@ -254,18 +291,6 @@ export class TalentPoolService {
       throw new NotFoundException(
         'Chỉ mở khóa được hồ sơ đã công khai trong kho ứng viên.',
       );
-    }
-
-    const existing = await this.prisma.cvUnlock.findUnique({
-      where: {
-        unlockedByUserId_candidateProfileId: {
-          unlockedByUserId: userId,
-          candidateProfileId,
-        },
-      },
-    });
-    if (existing) {
-      return this.getCandidate(userId, candidateProfileId);
     }
 
     if (entitlement.cvUnlockRemaining <= 0) {

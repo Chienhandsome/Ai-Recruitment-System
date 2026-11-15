@@ -11,12 +11,14 @@ import {
   AiInterviewStatus,
   ApplicationProcessingStatus,
   ApplicationStage,
+  ContractStatus,
   InterviewStatus,
   JobStatus,
   NotificationStatus,
   NotificationType,
   InterviewProcessStatus,
   InterviewRoundStatus,
+  OfferStatus,
   Prisma,
   ResumeParsingStatus,
 } from '@prisma/client';
@@ -38,7 +40,10 @@ import {
 } from './dto/query-recruiter-applications.dto';
 import { QueryMyApplicationsDto } from './dto/query-my-applications.dto';
 import { UpdateApplicationStageDto } from './dto/update-application-stage.dto';
-import { toPrismaJson } from './application-evaluation.snapshot';
+import {
+  ApplicationProfileSnapshot,
+  toPrismaJson,
+} from './application-evaluation.snapshot';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { PackageAudience } from '@prisma/client';
 import { EvaluationPayloadBuilderService } from '../evaluation/evaluation-payload.builder.service';
@@ -268,16 +273,39 @@ export class ApplicationsService {
       );
     }
 
+    const trimmedProofUrl = createApplicationDto.proofUrl?.trim() || null;
+    const trimmedCoverNote = createApplicationDto.coverNote?.trim() || null;
+    if (
+      (job as { requiresProofOfWork?: boolean }).requiresProofOfWork &&
+      !trimmedProofUrl
+    ) {
+      throw new BadRequestException(
+        'Vị trí này yêu cầu đính kèm liên kết Bằng chứng năng lực (Proof of Work).',
+      );
+    }
+
     const applicantCap = await this.entitlements.getApplicantCapForJobOwner(
       job.recruiter.userId,
     );
 
-    const profileSnapshot = this.buildProfileSnapshot(
+    const baseProfileSnapshot = this.buildProfileSnapshot(
       candidateProfile,
       resume,
       job,
       now,
     );
+    const profileSnapshot: ApplicationProfileSnapshot =
+      trimmedProofUrl || trimmedCoverNote
+        ? {
+            ...baseProfileSnapshot,
+            proofUrl: trimmedProofUrl,
+            coverNote: trimmedCoverNote,
+            applicationMeta: {
+              proofUrl: trimmedProofUrl,
+              coverNote: trimmedCoverNote,
+            },
+          }
+        : baseProfileSnapshot;
 
     let application: { id: string; reused?: boolean };
     try {
@@ -390,6 +418,28 @@ export class ApplicationsService {
             },
             select: { id: true },
           }));
+        if (trimmedProofUrl && tx.candidateProof) {
+          const existingProof = await tx.candidateProof.findFirst({
+            where: {
+              candidateId: candidateProfile.id,
+              url: trimmedProofUrl,
+            },
+            select: { id: true },
+          });
+          if (!existingProof) {
+            await tx.candidateProof.create({
+              data: {
+                candidateId: candidateProfile.id,
+                proofType:
+                  (job as { proofOfWorkType?: string | null }).proofOfWorkType ??
+                  'PORTFOLIO',
+                title: `Bằng chứng năng lực - ${job.title}`,
+                url: trimmedProofUrl,
+                description: trimmedCoverNote,
+              },
+            });
+          }
+        }
         if (talentInvitationId && invitation) {
           await tx.talentInvitation.update({
             where: { id: talentInvitationId },
@@ -905,7 +955,29 @@ export class ApplicationsService {
       throw new NotFoundException('Application not found.');
     }
 
-    const latestAiResult = application.aiMatchingResults[0] ?? null;
+    let canViewAiRanking = true;
+    const entitlementsAny = this.entitlements as unknown as {
+      canUseAiRanking?: (u: string) => Promise<boolean>;
+      getEffectiveEntitlement?: (
+        u: string,
+        audience: PackageAudience,
+      ) => Promise<{ aiRanking?: boolean } | undefined>;
+    };
+    if (typeof entitlementsAny?.canUseAiRanking === 'function') {
+      canViewAiRanking = await entitlementsAny.canUseAiRanking(userId);
+    } else if (typeof entitlementsAny?.getEffectiveEntitlement === 'function') {
+      const entitlement = await entitlementsAny.getEffectiveEntitlement(
+        userId,
+        PackageAudience.EMPLOYER,
+      );
+      if (entitlement && typeof entitlement.aiRanking === 'boolean') {
+        canViewAiRanking = entitlement.aiRanking;
+      }
+    }
+
+    const latestAiResult = canViewAiRanking
+      ? (application.aiMatchingResults[0] ?? null)
+      : null;
     return {
       id: application.id,
       job: {
@@ -1181,10 +1253,22 @@ export class ApplicationsService {
     await this.prisma.$transaction(async (prisma) => {
       const application = await prisma.application.findFirst({
         where: { AND: [scope, { id: applicationId }] },
-        select: { id: true },
+        select: {
+          id: true,
+          currentStage: true,
+          contract: { select: { status: true } },
+        },
       });
       if (!application) {
         throw new NotFoundException('Application not found.');
+      }
+      if (
+        application.currentStage === ApplicationStage.HIRED ||
+        application.contract?.status === ContractStatus.SIGNED
+      ) {
+        throw new BadRequestException(
+          'Không thể xóa hồ sơ ứng viên đã trúng tuyển hoặc đã ký hợp đồng.',
+        );
       }
 
       // Notifications do not currently use a cascading foreign key, so remove
@@ -1199,6 +1283,176 @@ export class ApplicationsService {
       applicationId,
       deleted: true,
     };
+  }
+
+  async withdrawApplication(userId: string, applicationId: string) {
+    return this.withdraw(userId, applicationId);
+  }
+
+  async withdraw(userId: string, applicationId: string) {
+    const candidateId = await this.accessService.candidateProfileId(userId);
+    const application = await this.prisma.application.findFirst({
+      where: { id: applicationId, candidateId },
+      select: {
+        id: true,
+        currentStage: true,
+        candidate: { select: { fullName: true } },
+        job: {
+          select: {
+            id: true,
+            title: true,
+            recruiter: { select: { userId: true } },
+          },
+        },
+      },
+    });
+
+    if (!application) {
+      throw new NotFoundException('Application not found.');
+    }
+    if (application.currentStage === ApplicationStage.WITHDRAWN) {
+      throw new ConflictException('Hồ sơ ứng tuyển đã được rút trước đó.');
+    }
+    if (
+      !canTransitionApplication(
+        application.currentStage,
+        ApplicationStage.WITHDRAWN,
+      )
+    ) {
+      throw new BadRequestException(
+        `Không thể rút hồ sơ ở giai đoạn ${application.currentStage}.`,
+      );
+    }
+
+    const previousStage = application.currentStage;
+    const hrDecision = hrDecisionForStage(ApplicationStage.WITHDRAWN);
+
+    const result = await this.prisma.$transaction(async (prisma) => {
+      const updated = await prisma.application.updateMany({
+        where: {
+          id: applicationId,
+          candidateId,
+          currentStage: previousStage,
+        },
+        data: {
+          currentStage: ApplicationStage.WITHDRAWN,
+          hrDecision,
+        },
+      });
+
+      if (updated.count !== 1) {
+        throw new ConflictException(
+          'Trạng thái hồ sơ đã thay đổi. Vui lòng tải lại trang và thử lại.',
+        );
+      }
+
+      await prisma.interviewProcess?.updateMany({
+        where: {
+          applicationId,
+          status: {
+            in: [InterviewProcessStatus.DRAFT, InterviewProcessStatus.ACTIVE],
+          },
+        },
+        data: {
+          status: InterviewProcessStatus.CANCELLED,
+          currentRoundOrder: null,
+          completedAt: new Date(),
+        },
+      });
+      await prisma.interviewRound?.updateMany({
+        where: {
+          process: { applicationId },
+          status: {
+            in: [
+              InterviewRoundStatus.DRAFT,
+              InterviewRoundStatus.READY,
+              InterviewRoundStatus.SCHEDULED,
+              InterviewRoundStatus.IN_PROGRESS,
+              InterviewRoundStatus.AWAITING_REVIEW,
+            ],
+          },
+        },
+        data: { status: InterviewRoundStatus.CANCELLED },
+      });
+      await prisma.interview?.updateMany({
+        where: {
+          applicationId,
+          status: {
+            in: [
+              InterviewStatus.SCHEDULED,
+              InterviewStatus.IN_PROGRESS,
+              InterviewStatus.RESCHEDULED,
+            ],
+          },
+        },
+        data: { status: InterviewStatus.CANCELLED },
+      });
+      await prisma.aiInterviewSession?.updateMany({
+        where: {
+          applicationId,
+          status: {
+            in: [AiInterviewStatus.CREATED, AiInterviewStatus.IN_PROGRESS],
+          },
+        },
+        data: {
+          status: AiInterviewStatus.TERMINATED,
+          terminationReason: 'Ứng viên đã rút hồ sơ ứng tuyển.',
+        },
+      });
+      await prisma.offer?.updateMany({
+        where: {
+          applicationId,
+          status: OfferStatus.PENDING,
+        },
+        data: {
+          status: OfferStatus.CANCELLED,
+        },
+      });
+
+      const historyEntry = await prisma.applicationStatusHistory.create({
+        data: {
+          applicationId,
+          previousStage,
+          newStage: ApplicationStage.WITHDRAWN,
+          changedByUserId: userId,
+          note: 'Ứng viên chủ động rút hồ sơ ứng tuyển.',
+        },
+        select: {
+          id: true,
+          note: true,
+          changedByUserId: true,
+          createdAt: true,
+        },
+      });
+
+      return {
+        id: applicationId,
+        previousStage,
+        currentStage: ApplicationStage.WITHDRAWN,
+        hrDecision,
+        historyEntry,
+      };
+    });
+
+    if (this.notificationsService && application.job?.recruiter?.userId) {
+      const candidateName = application.candidate?.fullName || 'Ứng viên';
+      await this.notificationsService.createNotification({
+        recipientUserId: application.job.recruiter.userId,
+        applicationId: application.id,
+        type: NotificationType.APPLICATION_STATUS_CHANGED,
+        title: `Ứng viên đã rút hồ sơ: ${application.job.title}`,
+        message: `${candidateName} đã rút hồ sơ ứng tuyển cho vị trí "${application.job.title}".`,
+        payload: {
+          applicationId: application.id,
+          previousStage,
+          newStage: ApplicationStage.WITHDRAWN,
+          jobId: application.job.id,
+          jobTitle: application.job.title,
+        },
+      });
+    }
+
+    return result;
   }
 
   async findMine(userId: string, query: QueryMyApplicationsDto) {

@@ -375,6 +375,11 @@ export class AiInterviewsService {
     }
 
     const remote = parsedResponse.data;
+    const isMockSession = actor === 'candidate';
+    const storedConfig = isMockSession
+      ? { ...(config as Record<string, unknown>), isMock: true }
+      : config;
+
     const session = await this.prisma.$transaction(async (prisma) => {
       const created = await prisma.aiInterviewSession.create({
         data: {
@@ -384,7 +389,7 @@ export class AiInterviewsService {
           status: AiInterviewStatus.CREATED,
           launchUrl: remote.launch_url,
           expiresAt: new Date(remote.expires_at),
-          config,
+          config: storedConfig,
           createdByUserId: userId,
         },
       });
@@ -399,44 +404,47 @@ export class AiInterviewsService {
         });
       }
 
-      if (
-        application.currentStage !== ApplicationStage.INTERVIEW_SCHEDULED &&
-        canTransitionApplication(
-          application.currentStage,
-          ApplicationStage.INTERVIEW_SCHEDULED,
-        )
-      ) {
-        await prisma.application.update({
-          where: { id: application.id },
+      if (!isMockSession) {
+        if (
+          application.currentStage !== ApplicationStage.INTERVIEW_SCHEDULED &&
+          canTransitionApplication(
+            application.currentStage,
+            ApplicationStage.INTERVIEW_SCHEDULED,
+          )
+        ) {
+          await prisma.application.update({
+            where: { id: application.id },
+            data: {
+              currentStage: ApplicationStage.INTERVIEW_SCHEDULED,
+              hrDecision: hrDecisionForStage(
+                ApplicationStage.INTERVIEW_SCHEDULED,
+              ),
+            },
+          });
+        }
+
+        await prisma.applicationStatusHistory.create({
           data: {
-            currentStage: ApplicationStage.INTERVIEW_SCHEDULED,
-            hrDecision: hrDecisionForStage(
-              ApplicationStage.INTERVIEW_SCHEDULED,
-            ),
+            applicationId: application.id,
+            previousStage: application.currentStage,
+            newStage:
+              application.currentStage ===
+                ApplicationStage.INTERVIEW_SCHEDULED ||
+              !canTransitionApplication(
+                application.currentStage,
+                ApplicationStage.INTERVIEW_SCHEDULED,
+              )
+                ? application.currentStage
+                : ApplicationStage.INTERVIEW_SCHEDULED,
+            changedByUserId: userId,
+            note: `Đã tạo phỏng vấn online với AI, hết hạn ${new Date(remote.expires_at).toLocaleString('vi-VN')}.`,
           },
         });
       }
-
-      await prisma.applicationStatusHistory.create({
-        data: {
-          applicationId: application.id,
-          previousStage: application.currentStage,
-          newStage:
-            application.currentStage === ApplicationStage.INTERVIEW_SCHEDULED ||
-            !canTransitionApplication(
-              application.currentStage,
-              ApplicationStage.INTERVIEW_SCHEDULED,
-            )
-              ? application.currentStage
-              : ApplicationStage.INTERVIEW_SCHEDULED,
-          changedByUserId: userId,
-          note: `Đã tạo phỏng vấn online với AI, hết hạn ${new Date(remote.expires_at).toLocaleString('vi-VN')}.`,
-        },
-      });
       return created;
     });
 
-    if (application.candidate.userId) {
+    if (!isMockSession && application.candidate.userId) {
       await this.notificationsService.createNotification({
         recipientUserId: application.candidate.userId,
         applicationId: application.id,
@@ -466,10 +474,13 @@ export class AiInterviewsService {
     if (!application) {
       throw new NotFoundException('Không tìm thấy đơn ứng tuyển.');
     }
-    const sessions = await this.prisma.aiInterviewSession.findMany({
+    const allSessions = await this.prisma.aiInterviewSession.findMany({
       where: { applicationId },
       orderBy: { createdAt: 'desc' },
     });
+    const sessions = allSessions.filter(
+      (s) => s.roundId !== null || !(s.config as any)?.isMock,
+    );
 
     const pendingSession = sessions.find(
       (s) => s.status !== AiInterviewStatus.COMPLETED,
@@ -477,10 +488,13 @@ export class AiInterviewsService {
     if (pendingSession) {
       try {
         await this.reconcileSessionWithService(pendingSession);
-        const refreshed = await this.prisma.aiInterviewSession.findMany({
+        const refreshedAll = await this.prisma.aiInterviewSession.findMany({
           where: { applicationId },
           orderBy: { createdAt: 'desc' },
         });
+        const refreshed = refreshedAll.filter(
+          (s) => s.roundId !== null || !(s.config as any)?.isMock,
+        );
         return refreshed.map((item) => this.serializeSession(item));
       } catch (err) {
         this.logger.debug(
@@ -489,6 +503,28 @@ export class AiInterviewsService {
       }
     }
 
+    return sessions.map((item) => this.serializeSession(item));
+  }
+
+  async findCandidateMockSessions(userId: string, jobId?: string) {
+    const sessions = await this.prisma.aiInterviewSession.findMany({
+      where: {
+        createdByUserId: userId,
+        roundId: null,
+        ...(jobId ? { application: { jobId } } : {}),
+      },
+      include: {
+        application: {
+          select: {
+            id: true,
+            jobId: true,
+            job: { select: { id: true, title: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
     return sessions.map((item) => this.serializeSession(item));
   }
 
@@ -1017,8 +1053,11 @@ export class AiInterviewsService {
           });
         }
 
+        const isMock = !session.roundId && Boolean((session as any).config?.isMock);
+
         if (
           !session.roundId &&
+          !isMock &&
           status === AiInterviewStatus.COMPLETED
         ) {
           await prisma.applicationStatusHistory.create({
@@ -1043,8 +1082,9 @@ export class AiInterviewsService {
       throw error;
     }
 
+    const isMock = !session.roundId && Boolean((session as any).config?.isMock);
     const recruiterUserId = session.application.job.recruiter?.userId;
-    if (recruiterUserId && applied) {
+    if (!isMock && recruiterUserId && applied) {
       const isCompleted = status === AiInterviewStatus.COMPLETED;
       await this.notificationsService.createNotification({
         recipientUserId: recruiterUserId,

@@ -342,6 +342,11 @@ export class EntitlementsService {
         ).message,
       );
     }
+    if ((entitlement.jdFitRemaining ?? 0) <= 0) {
+      throw new ForbiddenException(
+        new QuotaExceededError(USAGE_FEATURES.JD_FIT_ANALYSIS).message,
+      );
+    }
     return entitlement;
   }
 
@@ -356,6 +361,11 @@ export class EntitlementsService {
           'aiMockInterview',
           'CANDIDATE Premium',
         ).message,
+      );
+    }
+    if ((entitlement.mockInterviewRemaining ?? 0) <= 0) {
+      throw new ForbiddenException(
+        new QuotaExceededError(USAGE_FEATURES.AI_MOCK_INTERVIEW).message,
       );
     }
     return entitlement;
@@ -532,6 +542,40 @@ export class EntitlementsService {
       const endsAt = new Date(startsAt);
       endsAt.setDate(endsAt.getDate() + durationDays);
 
+      const activePriorList = client.packageEntitlement.findMany
+        ? await client.packageEntitlement.findMany({
+            where: {
+              userId: params.userId,
+              status: EntitlementStatus.ACTIVE,
+              endsAt: { gt: startsAt },
+              package: {
+                audience: params.audience,
+                code: {
+                  notIn: [PACKAGE_CODES.HR_FREE, PACKAGE_CODES.CANDIDATE_FREE],
+                },
+              },
+            },
+            select: {
+              cvUnlockRemaining: true,
+              jdFitRemaining: true,
+              mockInterviewRemaining: true,
+            },
+          })
+        : [];
+
+      const carryCvUnlock = activePriorList.reduce(
+        (sum, item) => sum + Math.max(0, item.cvUnlockRemaining ?? 0),
+        0,
+      );
+      const carryJdFit = activePriorList.reduce(
+        (sum, item) => sum + Math.max(0, item.jdFitRemaining ?? 0),
+        0,
+      );
+      const carryMockInterview = activePriorList.reduce(
+        (sum, item) => sum + Math.max(0, item.mockInterviewRemaining ?? 0),
+        0,
+      );
+
       await client.packageEntitlement.updateMany({
         where: {
           userId: params.userId,
@@ -558,7 +602,7 @@ export class EntitlementsService {
           maxActiveJobs: snapshot.maxActiveJobs,
           monthlyJobCreateLimit: snapshot.monthlyJobCreateLimit ?? null,
           maxApplicantsPerJob: snapshot.maxApplicantsPerJob ?? null,
-          cvUnlockRemaining: snapshot.cvUnlockQuota,
+          cvUnlockRemaining: (snapshot.cvUnlockQuota ?? 0) + carryCvUnlock,
           aiRanking: snapshot.aiRanking,
           advancedFilters: snapshot.advancedFilters,
           recruitmentStats: snapshot.recruitmentStats,
@@ -566,9 +610,10 @@ export class EntitlementsService {
           jobSeekingAccess: snapshot.jobSeekingAccess ?? pkg.jobSeekingAccess,
           jdFitAnalysis: snapshot.jdFitAnalysis,
           cvImproveSuggestions: snapshot.cvImproveSuggestions,
-          jdFitRemaining: snapshot.jdFitQuota,
+          jdFitRemaining: (snapshot.jdFitQuota ?? 0) + carryJdFit,
           aiMockInterview: snapshot.aiMockInterview,
-          mockInterviewRemaining: snapshot.mockInterviewQuota,
+          mockInterviewRemaining:
+            (snapshot.mockInterviewQuota ?? 0) + carryMockInterview,
         },
         include: { package: { select: packageSelect } },
       });
@@ -643,17 +688,17 @@ export class EntitlementsService {
       maxActiveJobs: freePackage.maxActiveJobs,
       monthlyJobCreateLimit: freePackage.monthlyJobCreateLimit,
       maxApplicantsPerJob: freePackage.maxApplicantsPerJob,
-      cvUnlockRemaining: 0,
+      cvUnlockRemaining: freePackage.cvUnlockQuota ?? 0,
       aiRanking: freePackage.aiRanking,
       advancedFilters: freePackage.advancedFilters,
       recruitmentStats: freePackage.recruitmentStats,
       talentPoolAccess: freePackage.talentPoolAccess,
-      jobSeekingAccess: false,
+      jobSeekingAccess: Boolean(freePackage.jobSeekingAccess),
       jdFitAnalysis: freePackage.jdFitAnalysis,
       cvImproveSuggestions: freePackage.cvImproveSuggestions,
-      jdFitRemaining: 0,
+      jdFitRemaining: freePackage.jdFitQuota ?? 0,
       aiMockInterview: freePackage.aiMockInterview,
-      mockInterviewRemaining: 0,
+      mockInterviewRemaining: freePackage.mockInterviewQuota ?? 0,
       startsAt: null,
       endsAt: null,
     };

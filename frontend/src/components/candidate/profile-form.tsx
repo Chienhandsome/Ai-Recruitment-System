@@ -37,6 +37,9 @@ interface ProfileFormProps {
   githubUrl: string | null
   linkedinUrl: string | null
   portfolioUrl: string | null
+  expectedMinSalary?: number | null
+  expectedMaxSalary?: number | null
+  preferredModel?: "ON_SITE" | "HYBRID" | "REMOTE" | "SHIFT" | null
   initialWorkExperiences?: WorkExperienceData[]
   initialEducations?: EducationData[]
   initialProjects?: ProjectData[]
@@ -56,6 +59,9 @@ export function ProfileForm({
   githubUrl,
   linkedinUrl,
   portfolioUrl,
+  expectedMinSalary = null,
+  expectedMaxSalary = null,
+  preferredModel = null,
   initialWorkExperiences = [],
   initialEducations = [],
   initialProjects = [],
@@ -519,6 +525,7 @@ export function ProfileForm({
                 id="expectedMinSalary"
                 name="expectedMinSalary"
                 type="number"
+                defaultValue={expectedMinSalary ?? ""}
                 placeholder="Ví dụ: 15000000"
                 className="bg-[#F8FAFC] border-[#E2E8F0] text-sm focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl"
               />
@@ -531,6 +538,7 @@ export function ProfileForm({
                 id="expectedMaxSalary"
                 name="expectedMaxSalary"
                 type="number"
+                defaultValue={expectedMaxSalary ?? ""}
                 placeholder="Ví dụ: 30000000"
                 className="bg-[#F8FAFC] border-[#E2E8F0] text-sm focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 rounded-xl"
               />
@@ -542,12 +550,14 @@ export function ProfileForm({
               <select
                 id="preferredModel"
                 name="preferredModel"
+                defaultValue={preferredModel ?? ""}
                 className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] text-sm rounded-xl px-3 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 text-[#0F172A]"
               >
                 <option value="">Không yêu cầu cụ thể</option>
                 <option value="ON_SITE">Tại văn phòng (On-site)</option>
                 <option value="HYBRID">Linh hoạt (Hybrid)</option>
                 <option value="REMOTE">Làm việc từ xa (Remote)</option>
+                <option value="SHIFT">Theo ca (Shift)</option>
               </select>
             </div>
           </div>

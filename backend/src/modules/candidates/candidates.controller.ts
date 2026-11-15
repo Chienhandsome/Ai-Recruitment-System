@@ -55,6 +55,8 @@ export class CandidatesController {
   // ─── Profile ────────────────────────────────────────────────────────
 
   @Patch('me/profile')
+  @UseGuards(RolesGuard)
+  @Roles('CANDIDATE')
   @ApiOperation({ summary: 'Update current candidate profile information' })
   @ApiResponse({ status: 200, description: 'Profile updated successfully' })
   async updateMyProfile(
@@ -64,9 +66,23 @@ export class CandidatesController {
     return this.candidatesService.updateProfile(user.id, dto);
   }
 
+  @Patch('me/primary-resume/:resumeId')
+  @UseGuards(RolesGuard)
+  @Roles('CANDIDATE')
+  @ApiOperation({ summary: 'Set primary resume for current candidate' })
+  @ApiResponse({ status: 200, description: 'Primary resume updated successfully' })
+  async setPrimaryResume(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('resumeId', ParseUUIDPipe) resumeId: string,
+  ) {
+    return this.candidatesService.setPrimaryResume(user.id, resumeId);
+  }
+
   // ─── Skills ─────────────────────────────────────────────────────────
 
   @Get('me/skills')
+  @UseGuards(RolesGuard)
+  @Roles('CANDIDATE')
   @ApiOperation({ summary: 'Get current candidate skills' })
   @ApiResponse({
     status: 200,
@@ -80,6 +96,8 @@ export class CandidatesController {
   }
 
   @Put('me/skills')
+  @UseGuards(RolesGuard)
+  @Roles('CANDIDATE')
   @ApiOperation({ summary: 'Update the candidate unified skill list' })
   @ApiResponse({ status: 200, description: 'Updated list of candidate skills' })
   async updateMySkills(
@@ -93,6 +111,8 @@ export class CandidatesController {
   }
 
   @Delete('me/skills/:skillId')
+  @UseGuards(RolesGuard)
+  @Roles('CANDIDATE')
   @ApiOperation({ summary: 'Remove a candidate-owned or AI-extracted skill' })
   @ApiResponse({ status: 200, description: 'Skill removed successfully' })
   async removeMySkill(

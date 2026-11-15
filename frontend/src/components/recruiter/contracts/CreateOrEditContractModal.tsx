@@ -15,6 +15,9 @@ import {
   DollarSign,
   HelpCircle,
   FileSignature,
+  Upload,
+  ExternalLink,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -24,6 +27,7 @@ import {
   createContract,
   updateContract,
   sendContract,
+  uploadCustomContractTemplatePdf,
 } from '@/lib/contract-api';
 import { ContractDocumentView } from '@/components/common/contracts/ContractDocumentView';
 import { PolicyQuickViewModal } from '@/components/common/policies/PolicyQuickViewModal';
@@ -72,6 +76,9 @@ export function CreateOrEditContractModal({
   const [probationSalaryRate, setProbationSalaryRate] = useState<number>(85);
   const [benefits, setBenefits] = useState<string>('');
   const [customTerms, setCustomTerms] = useState<string>('');
+  const [contractPdfUrl, setContractPdfUrl] = useState<string | null>(null);
+  const [uploadedPdfName, setUploadedPdfName] = useState<string | null>(null);
+  const [uploadingPdf, setUploadingPdf] = useState<boolean>(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -87,6 +94,8 @@ export function CreateOrEditContractModal({
         setProbationSalaryRate(existingContract.probationSalaryRate ?? 85);
         setBenefits(existingContract.benefits || '');
         setCustomTerms(existingContract.customTerms || '');
+        setContractPdfUrl(existingContract.contractPdfUrl ?? null);
+        setUploadedPdfName(existingContract.contractPdfUrl ? 'Bản PDF hợp đồng tùy chỉnh' : null);
       } else {
         // Pre-fill from Offer
         setContractType('FIXED_TERM');
@@ -108,6 +117,8 @@ export function CreateOrEditContractModal({
         setProbationSalaryRate(85);
         setBenefits(offerData?.benefits || '');
         setCustomTerms('');
+        setContractPdfUrl(null);
+        setUploadedPdfName(null);
       }
       setRecruiterAgreedCompliance(false);
       setViewingPolicyCode(null);
@@ -137,7 +148,7 @@ export function CreateOrEditContractModal({
     probationSalaryRate,
     benefits,
     customTerms,
-    contractPdfUrl: existingContract?.contractPdfUrl ?? null,
+    contractPdfUrl: contractPdfUrl ?? null,
     signedPdfUrl: existingContract?.signedPdfUrl ?? null,
     candidateSignatureUrl: existingContract?.candidateSignatureUrl ?? null,
     candidateSignedAt: existingContract?.candidateSignedAt ?? null,
@@ -169,6 +180,34 @@ export function CreateOrEditContractModal({
   const documentContract: ContractData =
     readOnly && existingContract ? existingContract : previewContract;
 
+  const handleCustomPdfChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type !== 'application/pdf') {
+      toast.error('Chỉ chấp nhận định dạng tệp PDF (application/pdf).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      toast.error('Dung lượng file PDF không được vượt quá 15MB.');
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingPdf(true);
+    try {
+      const res = await uploadCustomContractTemplatePdf(token, file);
+      setContractPdfUrl(res.url);
+      setUploadedPdfName(res.fileName);
+      toast.success('Đã tải lên file PDF hợp đồng tùy chỉnh thành công!');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Lỗi khi tải lên file PDF hợp đồng');
+    } finally {
+      setUploadingPdf(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSaveDraft = async () => {
     if (!salary || isNaN(Number(salary)) || Number(salary) <= 0) {
       toast.error('Vui lòng nhập mức lương hợp lệ.');
@@ -194,6 +233,7 @@ export function CreateOrEditContractModal({
           probationSalaryRate,
           benefits,
           customTerms,
+          contractPdfUrl: contractPdfUrl || '',
         });
         toast.success('Đã cập nhật bản nháp hợp đồng thành công!');
       } else {
@@ -210,6 +250,7 @@ export function CreateOrEditContractModal({
           probationSalaryRate,
           benefits,
           customTerms,
+          contractPdfUrl: contractPdfUrl || undefined,
         });
         toast.success('Đã tạo bản nháp hợp đồng thành công!');
       }
@@ -253,6 +294,7 @@ export function CreateOrEditContractModal({
           probationSalaryRate,
           benefits,
           customTerms,
+          contractPdfUrl: contractPdfUrl || undefined,
         });
         contractId = created.id;
       } else {
@@ -268,6 +310,7 @@ export function CreateOrEditContractModal({
           probationSalaryRate,
           benefits,
           customTerms,
+          contractPdfUrl: contractPdfUrl || '',
         });
       }
 
@@ -366,7 +409,38 @@ export function CreateOrEditContractModal({
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-6 bg-slate-50/40">
           {readOnly || activeTab === 'preview' ? (
-            <div className="py-2">
+            <div className="py-2 space-y-4">
+              {documentContract.contractPdfUrl && (
+                <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-[#EFF6FF] p-4 shadow-xs">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white">
+                      <FileText className="size-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[#1F2937]">
+                          Mẫu Hợp đồng PDF tùy chỉnh của Doanh nghiệp
+                        </span>
+                        <span className="rounded-full bg-[#2563EB] px-2 py-0.5 text-2xs font-bold text-white">
+                          Custom PDF
+                        </span>
+                      </div>
+                      <p className="text-2xs text-slate-600 mt-0.5">
+                        Hợp đồng này đính kèm văn bản PDF chính thức do HR tải lên.
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={documentContract.contractPdfUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#3B82F6] transition shrink-0"
+                  >
+                    <ExternalLink className="size-3.5" />
+                    Xem file PDF hợp đồng
+                  </a>
+                </div>
+              )}
               <ContractDocumentView contract={documentContract} showDownloadButton={true} />
             </div>
           ) : activeTab === 'form' ? (
@@ -407,6 +481,88 @@ export function CreateOrEditContractModal({
                       <option value="ELECTRONIC">Ký điện tử trực tiếp trên hệ thống (Gói Pro)</option>
                     </select>
                   </div>
+                </div>
+
+                {/* Custom Contract PDF Upload Section */}
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-[#1F2937]">
+                      Tải lên file Hợp đồng PDF riêng của công ty (Tùy chọn)
+                    </label>
+                    <span className="text-2xs text-slate-500">
+                      Hỗ trợ PDF tối đa 15MB • Mặc định dùng mẫu chuẩn hệ thống nếu để trống
+                    </span>
+                  </div>
+
+                  {contractPdfUrl ? (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-blue-200 bg-[#EFF6FF] p-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#2563EB] text-white">
+                          <FileText className="size-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-[#1F2937] truncate">
+                              {uploadedPdfName || 'File PDF hợp đồng tùy chỉnh'}
+                            </span>
+                            <span className="rounded-full bg-[#2563EB] px-2 py-0.5 text-2xs font-bold text-white shrink-0">
+                              Đã tải lên
+                            </span>
+                          </div>
+                          <p className="text-2xs text-slate-600">
+                            Ứng viên sẽ xem được file PDF này cùng với bảng tóm tắt điều khoản hợp đồng.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={contractPdfUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-50 transition"
+                        >
+                          <ExternalLink className="size-3.5" />
+                          Xem PDF
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setContractPdfUrl(null);
+                            setUploadedPdfName(null);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                        >
+                          <Trash2 className="size-3.5" />
+                          Dùng mẫu hệ thống
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-blue-300 bg-[#EFF6FF]/60 px-4 py-3 cursor-pointer hover:bg-[#EFF6FF] transition">
+                      <div className="flex items-center gap-2.5">
+                        {uploadingPdf ? (
+                          <Loader2 className="size-4 text-[#2563EB] animate-spin shrink-0" />
+                        ) : (
+                          <Upload className="size-4 text-[#2563EB] shrink-0" />
+                        )}
+                        <span className="text-xs font-semibold text-[#1F2937]">
+                          {uploadingPdf
+                            ? 'Đang tải lên file PDF hợp đồng...'
+                            : 'Chọn file PDF hợp đồng theo mẫu riêng của doanh nghiệp (hoặc bỏ qua để dùng mẫu chuẩn)'}
+                        </span>
+                      </div>
+                      <span className="rounded-lg bg-[#2563EB] px-3 py-1 text-2xs font-bold text-white hover:bg-[#3B82F6] shrink-0">
+                        Chọn file PDF
+                      </span>
+                      <input
+                        type="file"
+                        accept="application/pdf"
+                        onChange={handleCustomPdfChange}
+                        disabled={uploadingPdf}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
                 </div>
               </div>
 

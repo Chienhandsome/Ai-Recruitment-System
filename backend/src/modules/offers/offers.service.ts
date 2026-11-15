@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   ApplicationStage,
   HrDecision,
@@ -99,6 +100,7 @@ export class OffersService {
           contactName: dto.contactName || null,
           contactEmail: dto.contactEmail || null,
           contactPhone: dto.contactPhone || null,
+          offerLetterUrl: dto.offerLetterUrl || null,
         },
         update: {
           status: OfferStatus.PENDING,
@@ -114,6 +116,7 @@ export class OffersService {
           contactName: dto.contactName || null,
           contactEmail: dto.contactEmail || null,
           contactPhone: dto.contactPhone || null,
+          offerLetterUrl: dto.offerLetterUrl || null,
           candidateResponseAt: null,
           declineReason: null,
           declineNote: null,
@@ -281,6 +284,7 @@ export class OffersService {
     if (dto.contactName !== undefined) data.contactName = dto.contactName;
     if (dto.contactEmail !== undefined) data.contactEmail = dto.contactEmail;
     if (dto.contactPhone !== undefined) data.contactPhone = dto.contactPhone;
+    if (dto.offerLetterUrl !== undefined) data.offerLetterUrl = dto.offerLetterUrl;
 
     const updated = await this.prisma.offer.update({
       where: { id: offerId },
@@ -639,5 +643,25 @@ export class OffersService {
     }
 
     return revokedOffer;
+  }
+
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async handleExpiredOffers() {
+    const now = new Date();
+    const result = await this.prisma.offer.updateMany({
+      where: {
+        status: OfferStatus.PENDING,
+        expiresAt: { lt: now },
+      },
+      data: {
+        status: OfferStatus.EXPIRED,
+      },
+    });
+
+    if (result.count > 0) {
+      this.logger.log(`Marked ${result.count} expired pending offer(s) as EXPIRED.`);
+    }
+
+    return result;
   }
 }

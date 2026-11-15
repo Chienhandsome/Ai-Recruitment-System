@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
+  checkOrderStatus,
   formatVnd,
   getMyEntitlement,
   getOrder,
@@ -16,7 +17,6 @@ import {
 function ResultContent() {
   const searchParams = useSearchParams();
   const orderId = searchParams.get("orderId");
-  const status = searchParams.get("status");
   const [order, setOrder] = useState<PackageOrder | null>(null);
   const [entitlement, setEntitlement] = useState<EntitlementStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +33,16 @@ function ResultContent() {
         return;
       }
       try {
+        try {
+          const checkRes = await checkOrderStatus(session.access_token, orderId);
+          setOrder(checkRes.order);
+          if (checkRes.entitlement) {
+            setEntitlement(checkRes.entitlement);
+            return;
+          }
+        } catch {
+          // Fallback to direct order & entitlement read
+        }
         const [orderData, entitlementData] = await Promise.all([
           getOrder(session.access_token, orderId),
           getMyEntitlement(session.access_token, "CANDIDATE"),
@@ -46,7 +56,7 @@ function ResultContent() {
     void load();
   }, [orderId]);
 
-  const success = status === "success" || order?.status === "PAID";
+  const success = order?.status === "PAID";
 
   return (
     <div className="mx-auto max-w-lg px-4 py-16">

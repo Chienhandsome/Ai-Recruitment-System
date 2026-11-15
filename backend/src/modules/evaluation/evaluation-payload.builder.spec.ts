@@ -261,7 +261,7 @@ describe('EvaluationPayloadBuilder', () => {
 
   it('includes job required_languages and education GPA/honors in the evaluation payload', () => {
     const richProfile = {
-      ...profile,
+      ...(profile as Record<string, unknown>),
       educations: [
         {
           id: 'edu-1',
@@ -279,7 +279,7 @@ describe('EvaluationPayloadBuilder', () => {
       ],
     };
     const richJob = {
-      ...job,
+      ...(job as Record<string, unknown>),
       jobLanguages: [
         {
           id: 'lang-1',

@@ -23,6 +23,38 @@ export class TalentResumeService {
     mode: 'preview' | 'download',
   ) {
     await this.entitlements.assertTalentPool(userId);
+    let unlock = await this.prisma.cvUnlock.findUnique({
+      where: {
+        unlockedByUserId_candidateProfileId: {
+          unlockedByUserId: userId,
+          candidateProfileId: candidateId,
+        },
+      },
+      select: { id: true },
+    });
+    if (!unlock && this.prisma.recruiterProfile && this.prisma.cvUnlock.findFirst) {
+      const recruiter = await this.prisma.recruiterProfile.findUnique({
+        where: { userId },
+        select: { companyId: true },
+      });
+      if (recruiter?.companyId) {
+        unlock = await this.prisma.cvUnlock.findFirst({
+          where: {
+            candidateProfileId: candidateId,
+            unlockedBy: {
+              recruiterProfile: {
+                companyId: recruiter.companyId,
+              },
+            },
+          },
+          select: { id: true },
+        });
+      }
+    }
+    if (!unlock)
+      throw new ForbiddenException(
+        'Vui lòng mở khóa hồ sơ trước khi xem CV gốc.',
+      );
     const profile = await this.prisma.candidateProfile.findFirst({
       where: { id: candidateId, ...talentPoolVisibilityWhere() },
       select: {
@@ -42,19 +74,6 @@ export class TalentResumeService {
     if (!profile)
       throw new NotFoundException(
         'Hồ sơ không còn được chia sẻ trong kho ứng viên.',
-      );
-    const unlock = await this.prisma.cvUnlock.findUnique({
-      where: {
-        unlockedByUserId_candidateProfileId: {
-          unlockedByUserId: userId,
-          candidateProfileId: candidateId,
-        },
-      },
-      select: { id: true },
-    });
-    if (!unlock)
-      throw new ForbiddenException(
-        'Vui lòng mở khóa hồ sơ trước khi xem CV gốc.',
       );
     const resume = profile.primaryResume;
     if (!resume || resume.candidateId !== candidateId || !resume.objectPath)
@@ -76,8 +95,6 @@ export class TalentResumeService {
           : {}),
       },
     );
-    // Revalidate after storage I/O: do not return a link for a superseded CV or
-    // consent withdrawn while the request was in flight.
     const current = await this.prisma.candidateProfile.findFirst({
       where: {
         id: candidateId,

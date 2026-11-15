@@ -306,10 +306,13 @@ export function TalentProfilePage({
                   {candidate.preferredModel && (
                     <span>
                       {(
-                        { ONSITE: 'Tại văn phòng', REMOTE: 'Từ xa', HYBRID: 'Kết hợp' } as Record<
-                          string,
-                          string
-                        >
+                        {
+                          ON_SITE: 'Tại văn phòng',
+                          ONSITE: 'Tại văn phòng',
+                          REMOTE: 'Từ xa',
+                          HYBRID: 'Kết hợp',
+                          SHIFT: 'Theo ca',
+                        } as Record<string, string>
                       )[candidate.preferredModel] ?? candidate.preferredModel}
                     </span>
                   )}

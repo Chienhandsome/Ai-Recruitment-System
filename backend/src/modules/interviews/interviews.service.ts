@@ -658,6 +658,17 @@ export class InterviewsService {
           where: { id: existing.roundId },
           data: { status: InterviewRoundStatus.CANCELLED },
         });
+      } else if (scheduledDate && existing.roundId) {
+        await prisma.interviewRound.updateMany({
+          where: {
+            id: existing.roundId,
+            status: InterviewRoundStatus.NO_SHOW,
+          },
+          data: {
+            status: InterviewRoundStatus.SCHEDULED,
+            decidedAt: null,
+          },
+        });
       }
 
       const dateStr = scheduledDate

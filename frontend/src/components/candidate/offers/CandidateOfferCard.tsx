@@ -485,7 +485,7 @@ export function CandidateOfferCard({
             onClose={() => setShowContractModal(false)}
             token={token}
             contract={contract}
-            candidateName={offer.contactName || 'Ứng viên'}
+            candidateName={contract.application?.candidate?.fullName || 'Ứng viên'}
             onSuccess={async () => {
               await loadContract();
               if (onOfferResponded) await onOfferResponded();

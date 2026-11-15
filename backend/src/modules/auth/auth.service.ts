@@ -306,6 +306,13 @@ export class AuthService {
           githubUrl: candidateProfile.githubUrl,
           linkedinUrl: candidateProfile.linkedinUrl,
           portfolioUrl: candidateProfile.portfolioUrl,
+          expectedMinSalary: candidateProfile.expectedMinSalary
+            ? Number(candidateProfile.expectedMinSalary)
+            : null,
+          expectedMaxSalary: candidateProfile.expectedMaxSalary
+            ? Number(candidateProfile.expectedMaxSalary)
+            : null,
+          preferredModel: candidateProfile.preferredModel ?? null,
           workExperiences: this.currentProfileRecords(
             workExperiences,
             candidateProfile.primaryResumeId,

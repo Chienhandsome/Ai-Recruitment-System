@@ -75,6 +75,23 @@ export class ApplicationsController {
     return this.applicationsService.findMine(user.id, query);
   }
 
+  @Post(':id/withdraw')
+  @Roles('CANDIDATE')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Withdraw an application submitted by the current candidate',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Application withdrawn successfully.',
+  })
+  withdraw(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.applicationsService.withdraw(user.id, id);
+  }
+
   @Get()
   @Roles('RECRUITER')
   @ApiOperation({

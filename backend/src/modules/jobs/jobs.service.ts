@@ -321,15 +321,36 @@ export class JobsService {
   }
 
   async findCandidateJobs(query: QueryCandidateJobDto) {
-    const identity = JSON.stringify([
-      query.search?.trim() || '',
-      query.categoryId || '',
-      query.employmentType || '',
-      query.workingModel || '',
-      query.location?.trim() || '',
-      query.page ?? 1,
-      query.limit ?? 12,
-    ]);
+    const hasExtendedFilters =
+      query.experienceLevel !== undefined ||
+      query.minSalary !== undefined ||
+      query.maxSalary !== undefined ||
+      query.sort !== undefined;
+    const identity = JSON.stringify(
+      hasExtendedFilters
+        ? [
+            query.search?.trim() || '',
+            query.categoryId || '',
+            query.employmentType || '',
+            query.workingModel || '',
+            query.location?.trim() || '',
+            query.page ?? 1,
+            query.limit ?? 12,
+            query.experienceLevel || '',
+            query.minSalary ?? '',
+            query.maxSalary ?? '',
+            query.sort || 'newest',
+          ]
+        : [
+            query.search?.trim() || '',
+            query.categoryId || '',
+            query.employmentType || '',
+            query.workingModel || '',
+            query.location?.trim() || '',
+            query.page ?? 1,
+            query.limit ?? 12,
+          ],
+    );
     const load = () => this.loadCandidateJobs(query);
     return this.jobCache
       ? this.jobCache.remember('jobs', identity, 30_000, load)
@@ -342,6 +363,10 @@ export class JobsService {
       categoryId,
       employmentType,
       workingModel,
+      experienceLevel,
+      minSalary,
+      maxSalary,
+      sort,
       location,
       page = 1,
       limit = 12,
@@ -377,9 +402,17 @@ export class JobsService {
     if (categoryId) where.categoryId = categoryId;
     if (employmentType) where.employmentType = employmentType;
     if (workingModel) where.workingModel = workingModel;
+    if (experienceLevel) where.experienceLevel = experienceLevel;
+    if (minSalary !== undefined) where.minSalary = { gte: minSalary };
+    if (maxSalary !== undefined) where.maxSalary = { lte: maxSalary };
     if (location?.trim()) {
       where.location = { contains: location.trim(), mode: 'insensitive' };
     }
+
+    const orderBy: Prisma.JobPostingOrderByWithRelationInput[] =
+      sort === 'salary_desc'
+        ? [{ maxSalary: 'desc' }, { publishedAt: 'desc' }, { createdAt: 'desc' }]
+        : [{ publishedAt: 'desc' }, { createdAt: 'desc' }];
 
     const [total, jobs, expiry] = await Promise.all([
       this.prisma.jobPosting.count({ where }),
@@ -387,7 +420,7 @@ export class JobsService {
         where,
         skip: (page - 1) * limit,
         take: limit,
-        orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+        orderBy,
         include: candidateJobListInclude,
       }),
       // Includes off-page jobs: their expiration also changes totals/pages.
@@ -496,6 +529,9 @@ export class JobsService {
       categoryId,
       employmentType,
       workingModel,
+      experienceLevel,
+      minSalary,
+      maxSalary,
       location,
       page = 1,
       limit = 12,
@@ -505,6 +541,7 @@ export class JobsService {
     const where: Prisma.JobPostingWhereInput = {
       status: JobStatus.PUBLISHED,
       OR: [{ expiryDate: null }, { expiryDate: { gt: now } }],
+      applications: { none: { candidateId: profile.id } },
     };
 
     if (search?.trim()) {
@@ -532,6 +569,9 @@ export class JobsService {
     if (categoryId) where.categoryId = categoryId;
     if (employmentType) where.employmentType = employmentType;
     if (workingModel) where.workingModel = workingModel;
+    if (experienceLevel) where.experienceLevel = experienceLevel;
+    if (minSalary !== undefined) where.minSalary = { gte: minSalary };
+    if (maxSalary !== undefined) where.maxSalary = { lte: maxSalary };
     if (location?.trim()) {
       where.location = { contains: location.trim(), mode: 'insensitive' };
     }
@@ -662,7 +702,34 @@ export class JobsService {
           }
         }
 
-        const rawScore = skillScore + titleScore + categoryScore;
+        // 4. Working model & Salary overlap bonus
+        let preferenceBonus = 0;
+        if (
+          profile.preferredModel &&
+          job.workingModel === profile.preferredModel
+        ) {
+          preferenceBonus += 8;
+        }
+        if (profile.expectedMinSalary != null) {
+          const expectedMin = Number(profile.expectedMinSalary);
+          const expectedMax =
+            profile.expectedMaxSalary != null
+              ? Number(profile.expectedMaxSalary)
+              : null;
+          const jobMin = job.minSalary != null ? Number(job.minSalary) : null;
+          const jobMax = job.maxSalary != null ? Number(job.maxSalary) : null;
+          const salaryOverlaps =
+            (jobMax != null &&
+              jobMax >= expectedMin &&
+              (expectedMax == null || (jobMin ?? 0) <= expectedMax)) ||
+            (jobMax == null && jobMin != null && jobMin >= expectedMin);
+          if (salaryOverlaps) {
+            preferenceBonus += 8;
+          }
+        }
+
+        const rawScore =
+          skillScore + titleScore + categoryScore + preferenceBonus;
         const matchScore = Math.min(Math.round(rawScore), 98);
 
         return {

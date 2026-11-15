@@ -434,7 +434,7 @@ describe('ContractsService concurrency & transaction safety', () => {
       fs.rmSync(localDir, { recursive: true, force: true });
     }
 
-    const pages = (updated.auditCertificate as any)?.manualScan?.pages;
+    const pages = ((updated as any).auditCertificate as any)?.manualScan?.pages;
     expect(pages).toHaveLength(2);
     expect(pages[0].objectPath).toBeTruthy();
     expect(pages[0].storageBucket).toBeTruthy();

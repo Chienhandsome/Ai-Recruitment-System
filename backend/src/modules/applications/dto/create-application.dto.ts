@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class CreateApplicationDto {
   @ApiProperty({
@@ -18,4 +24,20 @@ export class CreateApplicationDto {
   @IsUUID()
   @IsOptional()
   resumeId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional proof of work URL attached to the application',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  proofUrl?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional cover note / message from candidate',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  coverNote?: string;
 }

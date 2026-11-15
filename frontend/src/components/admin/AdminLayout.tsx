@@ -114,10 +114,15 @@ export function AdminLayout({
           </div>
 
           <div className="flex items-center gap-4">
-            <button className="relative p-2 text-[#64748B] hover:text-[#2563EB] transition-colors rounded-full hover:bg-[#EFF6FF]">
+            <Link
+              href="/admin/disputes"
+              title="Hàng đợi khiếu nại & kiểm duyệt"
+              aria-label="Hàng đợi khiếu nại & kiểm duyệt"
+              className="relative p-2 text-[#64748B] hover:text-[#2563EB] transition-colors rounded-full hover:bg-[#EFF6FF]"
+            >
               <Bell className="w-5 h-5" />
               <span className="absolute top-1.5 right-2 w-2 h-2 bg-rose-500 rounded-full border-2 border-white"></span>
-            </button>
+            </Link>
             
             <div className="h-8 w-[1px] bg-[#E2E8F0]"></div>
             

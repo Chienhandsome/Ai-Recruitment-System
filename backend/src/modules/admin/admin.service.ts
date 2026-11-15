@@ -170,7 +170,12 @@ export class AdminService {
     }));
   }
 
-  async updateJobStatus(id: string, status: JobStatus, reason?: string) {
+  async updateJobStatus(
+    id: string,
+    status: JobStatus,
+    reason?: string,
+    adminUserId?: string,
+  ) {
     const existing = await this.prisma.jobPosting.findUnique({
       where: { id }, include: { recruiter: { select: { userId: true } } },
     });
@@ -216,18 +221,94 @@ export class AdminService {
         throw error;
       });
     await this.jobCache?.invalidate();
+    await this.prisma.auditLog?.create({
+      data: {
+        userId: adminUserId ?? null,
+        action: 'ADMIN_JOB_STATUS_UPDATED',
+        entityName: 'JobPosting',
+        entityId: id,
+        oldValues: { status: existing.status },
+        newValues: { status: updated.status, reason: note ?? null },
+      },
+    });
     return updated;
   }
 
-  async deleteJob(id: string) {
+  async deleteJob(id: string, adminUserId?: string) {
     const existing = await this.prisma.jobPosting.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Không tìm thấy bài đăng tuyển dụng');
     }
 
-    return this.prisma.jobPosting.delete({
+    const hiredCount = await this.prisma.application.count({
+      where: { jobId: id, currentStage: ApplicationStage.HIRED },
+    });
+
+    let signedContractCount = 0;
+    const prismaAny = this.prisma as Record<string, any>;
+    const contractDelegate =
+      prismaAny.contract ??
+      prismaAny.employmentContract ??
+      prismaAny.laborContract;
+
+    if (contractDelegate?.count) {
+      try {
+        signedContractCount = await contractDelegate.count({
+          where: {
+            status: 'SIGNED',
+            OR: [{ jobId: id }, { application: { jobId: id } }],
+          },
+        });
+      } catch {
+        try {
+          signedContractCount = await contractDelegate.count({
+            where: {
+              status: 'SIGNED',
+              application: { jobId: id },
+            },
+          });
+        } catch {
+          try {
+            signedContractCount = await contractDelegate.count({
+              where: {
+                status: 'SIGNED',
+                jobId: id,
+              },
+            });
+          } catch {
+            signedContractCount = 0;
+          }
+        }
+      }
+    }
+
+    if (hiredCount > 0 || signedContractCount > 0) {
+      throw new BadRequestException(
+        'Không thể xóa tin tuyển dụng đã có ứng viên trúng tuyển hoặc hợp đồng đã ký.',
+      );
+    }
+
+    const deleted = await this.prisma.jobPosting.delete({
       where: { id },
     });
+
+    await this.jobCache?.invalidate();
+
+    await this.prisma.auditLog?.create({
+      data: {
+        userId: adminUserId ?? null,
+        action: 'ADMIN_JOB_DELETED',
+        entityName: 'JobPosting',
+        entityId: id,
+        oldValues: {
+          title: existing.title,
+          jobCode: existing.jobCode,
+          status: existing.status,
+        },
+      },
+    });
+
+    return deleted;
   }
 
   // --- USER MANAGEMENT FOR ADMIN ---
@@ -295,7 +376,17 @@ export class AdminService {
     });
   }
 
-  async updateUserStatus(id: string, status: AccountStatus) {
+  async updateUserStatus(
+    id: string,
+    status: AccountStatus,
+    adminUserId?: string,
+  ) {
+    if (adminUserId && adminUserId === id) {
+      throw new BadRequestException(
+        'Không thể tự khóa hoặc xóa tài khoản Admin của chính mình.',
+      );
+    }
+
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException('Không tìm thấy người dùng');
@@ -309,20 +400,68 @@ export class AdminService {
     // P0: Instantly clear any cached authentication/role entries for this user
     invalidateUserRoleCache(id);
 
+    await this.prisma.auditLog?.create({
+      data: {
+        userId: adminUserId ?? null,
+        action: 'ADMIN_USER_STATUS_UPDATED',
+        entityName: 'User',
+        entityId: id,
+        oldValues: { status: user.status },
+        newValues: { status: updated.status },
+      },
+    });
+
     return updated;
   }
 
-  async deleteUser(id: string) {
+  async deleteUser(id: string, adminUserId?: string) {
+    if (adminUserId && adminUserId === id) {
+      throw new BadRequestException(
+        'Không thể tự khóa hoặc xóa tài khoản Admin của chính mình.',
+      );
+    }
+
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException('Không tìm thấy người dùng');
     }
 
+    let deletedUser;
+    try {
+      deletedUser = await this.prisma.user.delete({
+        where: { id },
+      });
+    } catch (error: unknown) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new BadRequestException(
+          'Không thể xóa người dùng do còn dữ liệu liên quan. Vui lòng khóa tài khoản thay vì xóa.',
+        );
+      }
+      throw error;
+    }
+
     // P0: Instantly clear role/auth cache
     invalidateUserRoleCache(id);
 
+    await this.prisma.auditLog?.create({
+      data: {
+        userId: adminUserId ?? null,
+        action: 'ADMIN_USER_DELETED',
+        entityName: 'User',
+        entityId: id,
+        oldValues: {
+          email: user.email,
+          fullName: user.fullName,
+          status: user.status,
+        },
+      },
+    });
+
     // P2 Issue 3: Purge user from Supabase Auth identity provider (auth.users)
-    // to prevent ghost logins, stale JWT sessions, or dangling identity credentials.
+    // only AFTER Prisma deletion succeeds so Auth is never deleted if Prisma fails.
     try {
       await this.supabaseAuthService.deleteAuthUser(id);
       this.logger.log(`Purged Supabase Auth user identity for: ${id} (${user.email})`);
@@ -330,8 +469,44 @@ export class AdminService {
       this.logger.error(`Failed to delete Supabase Auth user for ${id}: ${err.message}`);
     }
 
-    return this.prisma.user.delete({
-      where: { id },
+    return deletedUser;
+  }
+
+  async getAdminBillingOrders(status?: string, search?: string) {
+    const whereClause: Record<string, any> = {};
+
+    if (status && status !== 'ALL') {
+      whereClause.status = status;
+    }
+
+    if (search && search.trim()) {
+      const q = search.trim();
+      whereClause.OR = [
+        { user: { email: { contains: q, mode: 'insensitive' } } },
+        { user: { fullName: { contains: q, mode: 'insensitive' } } },
+        { package: { code: { contains: q, mode: 'insensitive' } } },
+        { package: { name: { contains: q, mode: 'insensitive' } } },
+      ];
+    }
+
+    return (this.prisma as any).packageOrder.findMany({
+      where: whereClause,
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+            phone: true,
+          },
+        },
+        package: true,
+        transactions: {
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
     });
   }
 }

@@ -412,7 +412,11 @@ describe('ApplicationsService', () => {
     });
     expect(transactionClient.application.findFirst).toHaveBeenCalledWith({
       where: { AND: [scope, { id: 'application-1' }] },
-      select: { id: true },
+      select: {
+        id: true,
+        currentStage: true,
+        contract: { select: { status: true } },
+      },
     });
     expect(transactionClient.notification.deleteMany).toHaveBeenCalledWith({
       where: { applicationId: 'application-1' },

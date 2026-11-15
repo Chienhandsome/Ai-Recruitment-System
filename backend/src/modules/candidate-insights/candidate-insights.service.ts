@@ -293,11 +293,6 @@ export class CandidateInsightsService {
         'Cần ứng tuyển vào tin này trước khi luyện phỏng vấn AI theo JD.',
       );
     }
-    if (dto.applicationId && dto.applicationId !== application.id) {
-      throw new ForbiddenException(
-        'applicationId không thuộc về bạn hoặc không khớp job.',
-      );
-    }
 
     let sessionResult: {
       id: string;
@@ -350,6 +345,14 @@ export class CandidateInsightsService {
     }
 
     return { reused: false, session: sessionResult };
+  }
+
+  async listMockInterviews(userId: string, jobId?: string) {
+    const items = await this.aiInterviews.findCandidateMockSessions(
+      userId,
+      jobId,
+    );
+    return { items };
   }
 
   private async assertSessionOwnedByCandidate(

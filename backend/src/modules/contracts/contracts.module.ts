@@ -6,11 +6,12 @@ import { ApplicationsModule } from '../applications/applications.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { EmailModule } from '../../infrastructure/email/email.module';
 import { SupabaseModule } from '../../infrastructure/supabase/supabase.module';
+import { BillingModule } from '../billing/billing.module';
 
 import { ContractVerificationModule } from '../contract-verification/contract-verification.module';
 
 @Module({
-  imports: [AuthModule, ApplicationsModule, NotificationsModule, EmailModule, SupabaseModule, ContractVerificationModule],
+  imports: [AuthModule, ApplicationsModule, NotificationsModule, EmailModule, SupabaseModule, ContractVerificationModule, BillingModule],
   controllers: [ContractsController],
   providers: [ContractsService],
   exports: [ContractsService],

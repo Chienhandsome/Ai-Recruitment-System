@@ -4,6 +4,7 @@ import {
   Get,
   Delete,
   Query,
+  UseGuards,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
@@ -12,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  ApiBearerAuth,
   ApiTags,
   ApiOperation,
   ApiConsumes,
@@ -20,10 +22,14 @@ import {
 } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseStorageService } from './supabase-storage.service';
-import { Public } from '../../modules/auth/decorators/public.decorator';
+import { SupabaseAuthGuard } from '../../modules/auth/guards/supabase-auth.guard';
+import { RolesGuard } from '../../modules/auth/guards/roles.guard';
+import { Roles } from '../../modules/auth/decorators/roles.decorator';
 
 @ApiTags('Infrastructure - Supabase Storage (Dev Only)')
-@Public()
+@ApiBearerAuth()
+@UseGuards(SupabaseAuthGuard, RolesGuard)
+@Roles('ADMIN')
 @Controller('infrastructure/storage')
 export class SupabaseStorageController {
   private readonly logger = new Logger(SupabaseStorageController.name);
@@ -34,10 +40,15 @@ export class SupabaseStorageController {
   ) {}
 
   private checkDevEnvironment() {
-    const env = this.configService.get<string>('NODE_ENV', 'development');
-    if (env !== 'development') {
+    const env =
+      process.env.NODE_ENV ??
+      this.configService.get<string>('NODE_ENV', 'development');
+    const enabled =
+      process.env.ENABLE_STORAGE_TEST_ENDPOINTS ??
+      this.configService.get<string>('ENABLE_STORAGE_TEST_ENDPOINTS', 'false');
+    if (env !== 'development' || enabled !== 'true') {
       throw new ForbiddenException(
-        'Infrastructure test endpoints are only enabled in development mode.',
+        'Infrastructure test endpoints are only enabled in development mode with ENABLE_STORAGE_TEST_ENDPOINTS=true.',
       );
     }
   }

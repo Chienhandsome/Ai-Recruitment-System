@@ -238,6 +238,10 @@ export class DisputesService {
     });
   }
 
+  async respondToDispute(userId: string, disputeId: string, dto: RespondDisputeDto) {
+    return this.respondDispute(userId, disputeId, dto);
+  }
+
   async respondDispute(userId: string, disputeId: string, dto: RespondDisputeDto) {
     const dispute = await this.prisma.dispute.findUnique({
       where: { id: disputeId },
@@ -264,6 +268,26 @@ export class DisputesService {
 
     if (!dispute) {
       throw new NotFoundException('Khiếu nại không tồn tại.');
+    }
+
+    if (dispute.status === DisputeStatus.CLOSED) {
+      throw new BadRequestException(
+        'Khiếu nại này đã được đóng hoàn toàn, không thể gửi thêm phản hồi hoặc kháng nghị.',
+      );
+    }
+
+    if (dto.isAppeal) {
+      const preliminaryVerdictStatuses = new Set<string>([
+        DisputeStatus.RESOLVED,
+        DisputeStatus.DISMISSED,
+        'RESOLVED_VALID',
+        'RESOLVED_INVALID',
+      ]);
+      if (!preliminaryVerdictStatuses.has(dispute.status as string)) {
+        throw new BadRequestException(
+          'Chỉ có thể gửi kháng nghị khi khiếu nại đã có phán quyết sơ bộ.',
+        );
+      }
     }
 
     const user = await this.prisma.user.findUnique({

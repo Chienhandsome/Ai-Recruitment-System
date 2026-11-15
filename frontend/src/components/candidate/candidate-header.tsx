@@ -56,6 +56,7 @@ export function CandidateHeader({
           { href: '/candidate/invitations', label: 'Lời mời ứng tuyển', icon: Mail },
           { href: '/candidate/verification', label: 'Xác minh', icon: User },
           { href: '/candidate/profile', label: 'Hồ sơ', icon: User },
+          { href: '/candidate/billing', label: 'Gói dịch vụ', icon: Crown },
         ]
       : []),
   ];

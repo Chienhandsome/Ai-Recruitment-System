@@ -47,6 +47,9 @@ export default async function CandidateProfilePage() {
             githubUrl={profile.candidateProfile?.githubUrl ?? null}
             linkedinUrl={profile.candidateProfile?.linkedinUrl ?? null}
             portfolioUrl={profile.candidateProfile?.portfolioUrl ?? null}
+            expectedMinSalary={profile.candidateProfile?.expectedMinSalary ?? null}
+            expectedMaxSalary={profile.candidateProfile?.expectedMaxSalary ?? null}
+            preferredModel={profile.candidateProfile?.preferredModel ?? null}
             workExperiences={profile.candidateProfile?.workExperiences ?? []}
             educations={profile.candidateProfile?.educations ?? []}
             projects={profile.candidateProfile?.projects ?? []}

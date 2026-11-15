@@ -20,8 +20,8 @@ export class PoliciesService {
   }
 
   async getByCode(code: string) {
-    const policy = await this.prisma.systemPolicy.findUnique({
-      where: { code },
+    const policy = await this.prisma.systemPolicy.findFirst({
+      where: { code: code.toUpperCase(), isPublished: true },
     });
     if (!policy) {
       throw new NotFoundException(`Không tìm thấy chính sách có mã ${code}`);
@@ -30,9 +30,15 @@ export class PoliciesService {
   }
 
   async updatePolicy(adminUserId: string, code: string, dto: UpdatePolicyDto) {
-    const existing = await this.getByCode(code);
+    const normalizedCode = code.toUpperCase();
+    const existing = await this.prisma.systemPolicy.findFirst({
+      where: { OR: [{ code: normalizedCode }, { code }] },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy chính sách có mã ${code}`);
+    }
     return this.prisma.systemPolicy.update({
-      where: { code },
+      where: { code: existing.code },
       data: {
         title: dto.title,
         description: dto.description,

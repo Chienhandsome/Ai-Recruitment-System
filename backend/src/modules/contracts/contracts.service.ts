@@ -23,6 +23,7 @@ import {
   HrDecision,
   JobCloseReason,
   JobStatus,
+  OfferStatus,
   Prisma,
   WarrantyClaimStatus,
   WarrantyCompensationType,
@@ -33,6 +34,7 @@ import { ApplicationAccessService } from '../applications/application-access.ser
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../../infrastructure/email/email.service';
 import { SupabaseStorageService } from '../../infrastructure/supabase/supabase-storage.service';
+import { EntitlementsService } from '../billing/entitlements.service';
 import { CreateContractDto } from './dto/create-contract.dto';
 import { UpdateContractDto } from './dto/update-contract.dto';
 import { CandidateFeedbackDto } from './dto/candidate-feedback.dto';
@@ -66,7 +68,81 @@ export class ContractsService {
     private readonly emailService: EmailService,
     @Optional() private readonly supabaseStorage?: SupabaseStorageService,
     @Optional() private readonly verification?: ContractVerificationService,
+    @Optional() private readonly entitlementsService?: EntitlementsService,
   ) {}
+
+  private async verifyElectronicSigningEntitlement(recruiterUserId: string) {
+    if (!this.entitlementsService) return;
+    const entitlement: any = await this.entitlementsService.getEffectiveEntitlement(
+      recruiterUserId,
+      'EMPLOYER' as any,
+    );
+    const packageCode = entitlement?.packageCode ?? entitlement?.package?.code;
+    if (packageCode !== 'HR_PRO' && packageCode !== 'HR_PREMIUM') {
+      throw new ForbiddenException(
+        'Tính năng ký hợp đồng điện tử trực tiếp trên hệ thống chỉ dành cho gói HR Pro.',
+      );
+    }
+  }
+
+  async uploadCustomContractPdf(userId: string, file: Express.Multer.File) {
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('Vui lòng chọn một file PDF hợp đồng hợp lệ.');
+    }
+    if (file.mimetype !== 'application/pdf') {
+      throw new BadRequestException(
+        'Chỉ chấp nhận định dạng tệp PDF (application/pdf) cho mẫu hợp đồng tải lên.',
+      );
+    }
+
+    const sha256Hash = crypto.createHash('sha256').update(file.buffer).digest('hex');
+    const safeOriginalName = (file.originalname || 'contract.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const savedFileName = `contract_tpl_${Date.now()}_${sha256Hash.slice(0, 10)}_${
+      safeOriginalName.toLowerCase().endsWith('.pdf') ? safeOriginalName : `${safeOriginalName}.pdf`
+    }`;
+    const apiBase = process.env.RECRUITMENT_PUBLIC_API_URL || 'http://localhost:3001/api';
+    let url = `${apiBase}/disputes/evidence-file/${savedFileName}`;
+
+    try {
+      const uploadDir = fs.existsSync(path.resolve(process.cwd(), 'backend', 'uploads'))
+        ? path.resolve(process.cwd(), 'backend', 'uploads', 'evidence')
+        : path.resolve(process.cwd(), 'uploads', 'evidence');
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+      fs.writeFileSync(path.join(uploadDir, savedFileName), file.buffer);
+    } catch (err) {
+      this.logger.warn(`Failed to save custom contract PDF locally: ${err}`);
+    }
+
+    if (this.supabaseStorage?.isConfigured()) {
+      try {
+        const bucket = process.env.SUPABASE_CONTRACTS_BUCKET || 'contracts';
+        const objectPath = `templates/${userId}/${savedFileName}`;
+        const uploaded: any = await this.supabaseStorage.uploadObject({
+          bucket,
+          objectPath,
+          buffer: file.buffer,
+          mimeType: file.mimetype,
+          maxFileSizeMb: 15,
+          allowedMimeTypes: ['application/pdf'],
+          upsert: true,
+        });
+        if (uploaded?.signedUrl || uploaded?.publicUrl || uploaded?.url) {
+          url = uploaded.signedUrl || uploaded.publicUrl || uploaded.url;
+        }
+      } catch (err) {
+        this.logger.warn(`Supabase upload fallback to local evidence URL for custom contract PDF: ${err}`);
+      }
+    }
+
+    return {
+      url,
+      fileName: file.originalname,
+      size: file.size,
+      sha256Hash,
+    };
+  }
 
   private get verificationRequired() {
     return process.env.CONTRACT_VERIFICATION_REQUIRED === 'true';
@@ -214,6 +290,7 @@ export class ContractsService {
                 recruiter: {
                   select: {
                     userId: true,
+                    companyId: true,
                     user: { select: { fullName: true, email: true } },
                     company: { select: { id: true, name: true, logoUrl: true, address: true } },
                   },
@@ -246,8 +323,20 @@ export class ContractsService {
       throw new NotFoundException('Hợp đồng không tồn tại.');
     }
 
-    const isRecruiter = contract.application.job.recruiter?.userId === userId;
+    let isRecruiter = contract.application.job.recruiter?.userId === userId;
     const isCandidate = contract.application.candidate.userId === userId;
+    if (!isRecruiter && !isCandidate && this.prisma.recruiterProfile?.findUnique) {
+      const actingRecruiter = await this.prisma.recruiterProfile.findUnique({
+        where: { userId },
+        select: { companyId: true },
+      });
+      const jobCompanyId =
+        contract.application.job.recruiter?.companyId ??
+        contract.application.job.recruiter?.company?.id;
+      if (actingRecruiter?.companyId && jobCompanyId && actingRecruiter.companyId === jobCompanyId) {
+        isRecruiter = true;
+      }
+    }
 
     let isAdmin = false;
     if (!isRecruiter && !isCandidate) {
@@ -303,6 +392,16 @@ export class ContractsService {
     }
 
     const offer = application.offer;
+    if (!offer || offer.status !== OfferStatus.ACCEPTED) {
+      throw new BadRequestException(
+        'Ứng viên cần chấp nhận Thư mời nhận việc (Offer) trước khi khởi tạo hợp đồng lao động.',
+      );
+    }
+
+    if (dto.signingMethod === ContractSigningMethod.ELECTRONIC) {
+      await this.verifyElectronicSigningEntitlement(recruiterUserId);
+    }
+
     const jobTitle = dto.jobTitle || application.job.title;
     const salary = dto.salary !== undefined
       ? new Prisma.Decimal(dto.salary)
@@ -372,6 +471,7 @@ export class ContractsService {
           probationSalaryRate: dto.probationSalaryRate ?? 85,
           benefits,
           customTerms: dto.customTerms || null,
+          contractPdfUrl: dto.contractPdfUrl || null,
         },
         include: {
           application: {
@@ -518,6 +618,10 @@ export class ContractsService {
       );
     }
 
+    if (dto.signingMethod === ContractSigningMethod.ELECTRONIC) {
+      await this.verifyElectronicSigningEntitlement(recruiterUserId);
+    }
+
     const data: Prisma.ContractUpdateInput = {};
     if (dto.contractType !== undefined) {
       data.contractType = dto.contractType;
@@ -545,6 +649,7 @@ export class ContractsService {
     if (dto.probationSalaryRate !== undefined) data.probationSalaryRate = dto.probationSalaryRate;
     if (dto.benefits !== undefined) data.benefits = dto.benefits;
     if (dto.customTerms !== undefined) data.customTerms = dto.customTerms;
+    if (dto.contractPdfUrl !== undefined) data.contractPdfUrl = dto.contractPdfUrl || null;
 
     // If was in REVISION_REQUESTED, bump version and reset to DRAFT
     if (contract.status === ContractStatus.REVISION_REQUESTED) {
@@ -1452,6 +1557,29 @@ export class ContractsService {
       throw new BadRequestException('Hợp đồng cần được thống nhất điều khoản trước khi ký điện tử.');
     }
 
+    const rawDto = dto as any;
+    const hasExplicitTriplet =
+      rawDto.agreedToTerms !== undefined ||
+      rawDto.agreedToElectronicSignature !== undefined ||
+      rawDto.agreedToDataProcessing !== undefined;
+    const hasExplicitPair =
+      dto.acceptedContractTerms !== undefined ||
+      dto.acceptedPlatformTerms !== undefined;
+    const hasExplicitConsent = hasExplicitTriplet
+      ? rawDto.agreedToTerms === true &&
+        rawDto.agreedToElectronicSignature === true &&
+        rawDto.agreedToDataProcessing === true
+      : hasExplicitPair
+        ? dto.acceptedContractTerms === true &&
+          dto.acceptedPlatformTerms === true
+        : true;
+
+    if (!hasExplicitConsent) {
+      throw new BadRequestException(
+        'Vui lòng đồng ý đầy đủ với các điều khoản hợp đồng, chữ ký điện tử và quy định xử lý dữ liệu trước khi ký.',
+      );
+    }
+
     const now = new Date();
     const signerEmail = (isCandidate
       ? contract.application.candidate.user?.email
@@ -1675,8 +1803,13 @@ export class ContractsService {
             userAgent: isCandidateSigning ? clientMeta.userAgent : clearPrevious ? null : fresh.candidateSignerUserAgent || null,
             otpVerifiedAt: isCandidateSigning ? txNow.toISOString() : clearPrevious ? null : fresh.candidateOtpVerifiedAt?.toISOString() || null,
             verificationMethod: 'EMAIL_2FA_OTP',
-            acceptedContractTerms: isCandidateSigning ? (dto.acceptedContractTerms !== false) : ((fresh.auditCertificate as any)?.candidate?.acceptedContractTerms ?? true),
-            acceptedPlatformPolicies: isCandidateSigning ? (dto.acceptedPlatformTerms !== false) : ((fresh.auditCertificate as any)?.candidate?.acceptedPlatformPolicies ?? true),
+            acceptedContractTerms: isCandidateSigning
+              ? dto.acceptedContractTerms === true || rawDto.agreedToTerms === true
+              : ((fresh.auditCertificate as any)?.candidate?.acceptedContractTerms === true),
+            acceptedPlatformPolicies: isCandidateSigning
+              ? dto.acceptedPlatformTerms === true ||
+                (rawDto.agreedToElectronicSignature === true && rawDto.agreedToDataProcessing === true)
+              : ((fresh.auditCertificate as any)?.candidate?.acceptedPlatformPolicies === true),
           },
           employer: {
             company: companyName,
@@ -1687,8 +1820,13 @@ export class ContractsService {
             userAgent: isEmployerSigning ? clientMeta.userAgent : clearPrevious ? null : fresh.employerSignerUserAgent || null,
             otpVerifiedAt: isEmployerSigning ? txNow.toISOString() : clearPrevious ? null : fresh.employerOtpVerifiedAt?.toISOString() || null,
             verificationMethod: 'EMAIL_2FA_OTP',
-            acceptedContractTerms: isEmployerSigning ? (dto.acceptedContractTerms !== false) : ((fresh.auditCertificate as any)?.employer?.acceptedContractTerms ?? true),
-            acceptedPlatformPolicies: isEmployerSigning ? (dto.acceptedPlatformTerms !== false) : ((fresh.auditCertificate as any)?.employer?.acceptedPlatformPolicies ?? true),
+            acceptedContractTerms: isEmployerSigning
+              ? dto.acceptedContractTerms === true || rawDto.agreedToTerms === true
+              : ((fresh.auditCertificate as any)?.employer?.acceptedContractTerms === true),
+            acceptedPlatformPolicies: isEmployerSigning
+              ? dto.acceptedPlatformTerms === true ||
+                (rawDto.agreedToElectronicSignature === true && rawDto.agreedToDataProcessing === true)
+              : ((fresh.auditCertificate as any)?.employer?.acceptedPlatformPolicies === true),
           },
           legalBasis: [
             'Điều 14 Bộ luật Lao động số 45/2019/QH14 (Công nhận giá trị pháp lý Hợp đồng lao động điện tử)',
@@ -2522,6 +2660,8 @@ export class ContractsService {
                     id: true,
                     title: true,
                     expiryDate: true,
+                    status: true,
+                    closeReason: true,
                     recruiter: {
                       select: {
                         userId: true,
@@ -2573,43 +2713,49 @@ export class ContractsService {
         },
       });
 
-      // 3. Mark contract as claimed
+      // 3. Mark contract as claimed and CANCELLED, and synchronize application & job state
       await tx.contract.update({
         where: { id: contract.id },
-        data: { isWarrantyClaimed: true },
+        data: {
+          isWarrantyClaimed: true,
+          status: ContractStatus.CANCELLED,
+        },
       });
 
-      // 4. Compensate: Refund 1 CV Unlock credit & extend job posting by 30 days
-      let entitlement = await tx.packageEntitlement.findFirst({
-        where: { userId: claim.recruiterUserId, status: 'ACTIVE' },
+      await tx.application.update({
+        where: { id: contract.application.id },
+        data: {
+          currentStage: ApplicationStage.REJECTED,
+          hrDecision: HrDecision.REJECTED,
+        },
+      });
+
+      await tx.applicationStatusHistory.create({
+        data: {
+          applicationId: contract.application.id,
+          previousStage: contract.application.currentStage,
+          newStage: ApplicationStage.REJECTED,
+          changedByUserId: adminUserId,
+          note: 'Đã phê duyệt yêu cầu bảo hành tuyển dụng — Hủy trạng thái trúng tuyển và mở lại chỉ tiêu tuyển dụng.',
+        },
+      });
+
+      // 4. Compensate: Refund 1 CV Unlock credit (only on ACTIVE unexpired EMPLOYER entitlement) & extend job posting by 30 days
+      const entitlement = await tx.packageEntitlement.findFirst({
+        where: {
+          userId: claim.recruiterUserId,
+          status: 'ACTIVE',
+          endsAt: { gt: now },
+          package: { audience: 'EMPLOYER' },
+        },
         orderBy: { createdAt: 'desc' },
       });
-      if (!entitlement && contract.application.job.recruiter?.company?.id) {
-        entitlement = await tx.packageEntitlement.findFirst({
-          where: { companyId: contract.application.job.recruiter.company.id, status: 'ACTIVE' },
-          orderBy: { createdAt: 'desc' },
-        });
-      }
-      if (!entitlement) {
-        // Fallback: Find recruiter's latest entitlement (even if expired) to reactivate and credit
-        entitlement = await tx.packageEntitlement.findFirst({
-          where: { userId: claim.recruiterUserId },
-          orderBy: { createdAt: 'desc' },
-        });
-      }
 
       if (entitlement) {
-        const extensionMs = 30 * 24 * 60 * 60 * 1000;
-        const newEndsAt = entitlement.endsAt && entitlement.endsAt < now
-          ? new Date(now.getTime() + extensionMs)
-          : entitlement.endsAt;
-
         await tx.packageEntitlement.update({
           where: { id: entitlement.id },
           data: {
-            cvUnlockRemaining: entitlement.cvUnlockRemaining + 1,
-            status: 'ACTIVE',
-            ...(newEndsAt ? { endsAt: newEndsAt } : {}),
+            cvUnlockRemaining: { increment: 1 },
           },
         });
 
@@ -2626,13 +2772,27 @@ export class ContractsService {
         });
       }
 
-      // Extend job posting by 30 days (ensure at least 30 days from now if already expired)
-      const currentExpiry = contract.application.job.expiryDate || new Date();
+      // Extend job posting by 30 days (ensure at least 30 days from now if already expired) and reopen if QUOTA_REACHED
+      const jobPosting = contract.application.job;
+      const currentExpiry = jobPosting.expiryDate || new Date();
       const baseExpiry = currentExpiry > now ? currentExpiry : now;
       const newExpiry = new Date(baseExpiry.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const reopenJob =
+        jobPosting.status === JobStatus.CLOSED &&
+        jobPosting.closeReason === JobCloseReason.QUOTA_REACHED;
+
       await tx.jobPosting.update({
-        where: { id: contract.application.job.id },
-        data: { expiryDate: newExpiry },
+        where: { id: jobPosting.id },
+        data: {
+          expiryDate: newExpiry,
+          ...(reopenJob
+            ? {
+                status: JobStatus.PUBLISHED,
+                closedAt: null,
+                closeReason: null,
+              }
+            : {}),
+        },
       });
 
       // 4. Log to contract history

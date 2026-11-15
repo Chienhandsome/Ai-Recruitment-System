@@ -80,6 +80,9 @@ export interface AuthProfile {
     githubUrl: string | null;
     linkedinUrl: string | null;
     portfolioUrl: string | null;
+    expectedMinSalary?: number | null;
+    expectedMaxSalary?: number | null;
+    preferredModel?: "ON_SITE" | "HYBRID" | "REMOTE" | "SHIFT" | null;
     workExperiences?: WorkExperienceData[];
     educations?: EducationData[];
     projects?: ProjectData[];

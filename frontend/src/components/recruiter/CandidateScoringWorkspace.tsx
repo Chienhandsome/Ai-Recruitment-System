@@ -971,14 +971,20 @@ export function CandidateScoringWorkspace({
                             Thu Hồi Offer
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => setShowWorkspaceOfferModal(true)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-50 transition-colors shadow-2xs"
-                        >
-                          <Edit3 className="size-3.5" />
-                          {detail.offer ? 'Chỉnh Sửa / Điều Chỉnh Offer' : 'Soạn Thảo Thư Mời Nhận Việc (Offer)'}
-                        </button>
+                        {detail.offer?.status !== 'ACCEPTED' && (
+                          <button
+                            type="button"
+                            onClick={() => setShowWorkspaceOfferModal(true)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-white px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-50 transition-colors shadow-2xs"
+                          >
+                            <Edit3 className="size-3.5" />
+                            {!detail.offer
+                              ? 'Soạn Thảo Thư Mời Nhận Việc (Offer)'
+                              : detail.offer.status === 'PENDING'
+                                ? 'Chỉnh Sửa / Điều Chỉnh Offer'
+                                : 'Phát Hành Lại Offer Mới'}
+                          </button>
+                        )}
                       </div>
                     </div>
 

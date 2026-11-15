@@ -176,14 +176,56 @@ export class ApplicationsConsumer implements OnModuleInit {
             },
           });
 
+          const appForRules = await prisma.application.findUnique?.({
+            where: { id: applicationId },
+            select: {
+              job: {
+                select: {
+                  autoShortlistThreshold: true,
+                  autoRejectThreshold: true,
+                  rejectOnMissingMandatory: true,
+                },
+              },
+            },
+          });
+          const jobRules = appForRules?.job;
+          const hasMandatoryFailure =
+            Boolean(jobRules?.rejectOnMissingMandatory) &&
+            (validatedResult.mandatory_failures?.length ?? 0) > 0;
+          const belowRejectThreshold =
+            jobRules?.autoRejectThreshold != null &&
+            validatedResult.overall_score <
+              Number(jobRules.autoRejectThreshold);
+          const meetsShortlistThreshold =
+            jobRules?.autoShortlistThreshold != null &&
+            validatedResult.overall_score >=
+              Number(jobRules.autoShortlistThreshold);
+
+          let targetStage: ApplicationStage = ApplicationStage.SCREENING;
+          let targetDecision: HrDecision = HrDecision.CONSIDER;
+          let transitionNote =
+            'AI evaluation completed; application entered screening.';
+
+          if (hasMandatoryFailure || belowRejectThreshold) {
+            targetStage = ApplicationStage.REJECTED;
+            targetDecision = HrDecision.REJECTED;
+            transitionNote = hasMandatoryFailure
+              ? 'AI auto-rejected application due to missing mandatory requirements.'
+              : `AI auto-rejected application: score ${validatedResult.overall_score} is below threshold ${Number(jobRules?.autoRejectThreshold)}.`;
+          } else if (meetsShortlistThreshold) {
+            targetStage = ApplicationStage.SHORTLISTED;
+            targetDecision = HrDecision.CONSIDER;
+            transitionNote = `AI auto-shortlisted application: score ${validatedResult.overall_score} meets threshold ${Number(jobRules?.autoShortlistThreshold)}.`;
+          }
+
           const promoted = await prisma.application.updateMany({
             where: {
               id: applicationId,
               currentStage: ApplicationStage.RECEIVED,
             },
             data: {
-              currentStage: ApplicationStage.SCREENING,
-              hrDecision: HrDecision.CONSIDER,
+              currentStage: targetStage,
+              hrDecision: targetDecision,
             },
           });
 
@@ -192,9 +234,9 @@ export class ApplicationsConsumer implements OnModuleInit {
               data: {
                 applicationId,
                 previousStage: ApplicationStage.RECEIVED,
-                newStage: ApplicationStage.SCREENING,
+                newStage: targetStage,
                 changedByUserId: null,
-                note: 'AI evaluation completed; application entered screening.',
+                note: transitionNote,
               },
             });
           }
@@ -205,6 +247,7 @@ export class ApplicationsConsumer implements OnModuleInit {
             validatedResult.overall_score,
             evaluated.evaluationAttempts,
             promoted.count === 1,
+            targetStage,
           );
         });
         if (experienceAssessment) {
@@ -261,6 +304,7 @@ export class ApplicationsConsumer implements OnModuleInit {
     overallScore: number,
     attempts: number,
     promoted: boolean,
+    targetStage: ApplicationStage = ApplicationStage.SCREENING,
   ): Promise<void> {
     if (!this.notificationsService) {
       return;
@@ -302,6 +346,12 @@ export class ApplicationsConsumer implements OnModuleInit {
     }
 
     if (promoted && app?.candidate?.userId) {
+      const stageLabel =
+        targetStage === ApplicationStage.SHORTLISTED
+          ? 'Đạt yêu cầu hồ sơ'
+          : targetStage === ApplicationStage.REJECTED
+            ? 'Chưa phù hợp'
+            : 'Sơ loại hồ sơ';
       await this.notificationsService.createNotificationOnce(
         client,
         `evaluation:${applicationId}:${attempts}:screening:candidate`,
@@ -310,11 +360,11 @@ export class ApplicationsConsumer implements OnModuleInit {
           applicationId,
           type: NotificationType.APPLICATION_STATUS_CHANGED,
           title: `Cập nhật trạng thái hồ sơ: ${jobTitle}`,
-          message: `Hồ sơ ứng tuyển của bạn đã được chuyển sang giai đoạn "Sơ loại hồ sơ".`,
+          message: `Hồ sơ ứng tuyển của bạn đã được chuyển sang giai đoạn "${stageLabel}".`,
           payload: {
             applicationId,
             previousStage: ApplicationStage.RECEIVED,
-            newStage: ApplicationStage.SCREENING,
+            newStage: targetStage,
             jobTitle,
           },
         },

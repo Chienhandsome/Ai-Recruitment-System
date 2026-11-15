@@ -377,8 +377,18 @@ def health() -> dict[str, str | bool]:
     }
 
 
+def _ensure_demo_routes_enabled() -> None:
+    env_mode = os.getenv("ENV", os.getenv("NODE_ENV", "development")).strip().lower()
+    if env_mode == "production" and os.getenv("ENABLE_DEMO_INTERVIEW_ROUTES", "false").strip().lower() != "true":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo interview endpoints are disabled in production.",
+        )
+
+
 @app.post("/v1/interviews", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
 def create_interview(request: CreateInterviewRequest) -> SessionResponse:
+    _ensure_demo_routes_enabled()
     now = utcnow()
     session = InterviewSession(
         id=str(uuid4()),
@@ -399,6 +409,7 @@ def create_interview(request: CreateInterviewRequest) -> SessionResponse:
 
 @app.get("/v1/interviews/{session_id}", response_model=SessionResponse)
 def get_interview(session_id: str) -> SessionResponse:
+    _ensure_demo_routes_enabled()
     session = get_session_or_404(session_id)
     report = build_report(session) if session.status == "completed" else None
     return SessionResponse(
@@ -411,6 +422,7 @@ def get_interview(session_id: str) -> SessionResponse:
 
 @app.post("/v1/interviews/{session_id}/answers", response_model=SessionResponse)
 def submit_answer(session_id: str, request: AnswerRequest) -> SessionResponse:
+    _ensure_demo_routes_enabled()
     session = get_session_or_404(session_id)
     if not session.active_question:
         raise HTTPException(status_code=409, detail="Phiên phỏng vấn không có câu hỏi đang chờ trả lời")
@@ -439,6 +451,7 @@ async def upload_video(session_id: str, request: Request) -> dict[str, Any]:
     The demo sends a raw WebM/MP4 body, avoiding a multipart dependency. A
     production storage adapter can replace this local write with object storage.
     """
+    _ensure_demo_routes_enabled()
     session = get_session_or_404(session_id)
     if session.status == "completed":
         raise HTTPException(status_code=409, detail="Phiên phỏng vấn đã hoàn thành")

@@ -6,7 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import { CandidateProfileStatus, SkillSource } from '@prisma/client';
+import {
+  CandidateProfileStatus,
+  SkillSource,
+  WorkingModel,
+} from '@prisma/client';
 import { UpdateCandidateSkillsDto } from './dto/update-candidate-skills.dto';
 import { UpdateCandidateProfileDto } from './dto/update-candidate-profile.dto';
 
@@ -34,6 +38,9 @@ export interface ResolvedCandidateProfile {
   linkedinUrl: string | null;
   githubUrl: string | null;
   portfolioUrl: string | null;
+  expectedMinSalary: number | null;
+  expectedMaxSalary: number | null;
+  preferredModel: WorkingModel | null;
   primaryResumeId: string | null;
 
   createdAt: Date;
@@ -112,24 +119,37 @@ export class CandidatesService {
     candidateProfileId: string,
     resumeId: string,
   ): Promise<void> {
-    // Verify resume belongs to this candidate
-    const resume = await this.prisma.resume.findFirst({
-      where: { id: resumeId, candidateId: candidateProfileId },
+    let resolvedCandidateId = candidateProfileId;
+    let resume = await this.prisma.resume.findFirst({
+      where: { id: resumeId, candidateId: resolvedCandidateId },
     });
+
+    if (!resume && this.prisma.candidateProfile?.findUnique) {
+      const profileByUser = await this.prisma.candidateProfile.findUnique({
+        where: { userId: candidateProfileId },
+        select: { id: true },
+      });
+      if (profileByUser) {
+        resolvedCandidateId = profileByUser.id;
+        resume = await this.prisma.resume.findFirst({
+          where: { id: resumeId, candidateId: resolvedCandidateId },
+        });
+      }
+    }
 
     if (!resume) {
       throw new NotFoundException(
-        `Resume ${resumeId} not found or does not belong to candidate ${candidateProfileId}.`,
+        `Resume ${resumeId} not found or does not belong to candidate ${resolvedCandidateId}.`,
       );
     }
 
     await this.prisma.candidateProfile.update({
-      where: { id: candidateProfileId },
+      where: { id: resolvedCandidateId },
       data: { primaryResumeId: resumeId },
     });
 
     this.logger.log(
-      `CandidateProfile ${candidateProfileId} primary resume set to ${resumeId}`,
+      `CandidateProfile ${resolvedCandidateId} primary resume set to ${resumeId}`,
     );
   }
 
@@ -179,6 +199,12 @@ export class CandidatesService {
       profileData.githubUrl = dto.githubUrl || null;
     if (dto.portfolioUrl !== undefined)
       profileData.portfolioUrl = dto.portfolioUrl || null;
+    if (dto.expectedMinSalary !== undefined)
+      profileData.expectedMinSalary = dto.expectedMinSalary ?? null;
+    if (dto.expectedMaxSalary !== undefined)
+      profileData.expectedMaxSalary = dto.expectedMaxSalary ?? null;
+    if (dto.preferredModel !== undefined)
+      profileData.preferredModel = dto.preferredModel ?? null;
     const clearsRequiredField = [dto.desiredTitle, dto.professionalSummary].some(
       (value) => value !== undefined && !value?.trim(),
     );
@@ -405,6 +431,8 @@ export class CandidatesService {
               certificateName: cert.certificateName,
               issuingOrganization: cert.issuingOrganization || 'Unknown',
               issueDate: cert.issueDate ? new Date(cert.issueDate) : null,
+              expiryDate: cert.expiryDate ? new Date(cert.expiryDate) : null,
+              credentialUrl: cert.credentialUrl ?? null,
             })),
           });
         }
@@ -596,6 +624,9 @@ export class CandidatesService {
     linkedinUrl: string | null;
     githubUrl: string | null;
     portfolioUrl: string | null;
+    expectedMinSalary?: unknown;
+    expectedMaxSalary?: unknown;
+    preferredModel?: WorkingModel | null;
     primaryResumeId: string | null;
     createdAt: Date;
     updatedAt: Date;
@@ -624,6 +655,13 @@ export class CandidatesService {
       linkedinUrl: profile.linkedinUrl,
       githubUrl: profile.githubUrl,
       portfolioUrl: profile.portfolioUrl,
+      expectedMinSalary: profile.expectedMinSalary
+        ? Number(profile.expectedMinSalary)
+        : null,
+      expectedMaxSalary: profile.expectedMaxSalary
+        ? Number(profile.expectedMaxSalary)
+        : null,
+      preferredModel: profile.preferredModel ?? null,
       primaryResumeId: profile.primaryResumeId,
 
       createdAt: profile.createdAt,

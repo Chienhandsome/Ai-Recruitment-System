@@ -5,34 +5,40 @@ const TRANSITIONS: Record<ApplicationStage, readonly ApplicationStage[]> = {
     ApplicationStage.SCREENING,
     ApplicationStage.SHORTLISTED,
     ApplicationStage.REJECTED,
+    ApplicationStage.WITHDRAWN,
   ],
   [ApplicationStage.SCREENING]: [
     ApplicationStage.SHORTLISTED,
     ApplicationStage.INTERVIEW_SCHEDULED,
     ApplicationStage.REJECTED,
+    ApplicationStage.WITHDRAWN,
   ],
   [ApplicationStage.SHORTLISTED]: [
     ApplicationStage.INTERVIEW_SCHEDULED,
     ApplicationStage.SCREENING,
     ApplicationStage.OFFERED,
     ApplicationStage.REJECTED,
+    ApplicationStage.WITHDRAWN,
   ],
   [ApplicationStage.INTERVIEW_SCHEDULED]: [
     ApplicationStage.INTERVIEWED,
     ApplicationStage.SHORTLISTED,
     ApplicationStage.REJECTED,
+    ApplicationStage.WITHDRAWN,
   ],
   [ApplicationStage.INTERVIEWED]: [
     ApplicationStage.OFFERED,
     ApplicationStage.INTERVIEW_SCHEDULED,
     ApplicationStage.SHORTLISTED,
     ApplicationStage.REJECTED,
+    ApplicationStage.WITHDRAWN,
   ],
   [ApplicationStage.OFFERED]: [
     ApplicationStage.HIRED,
     ApplicationStage.INTERVIEWED,
     ApplicationStage.SHORTLISTED,
     ApplicationStage.REJECTED,
+    ApplicationStage.WITHDRAWN,
   ],
   [ApplicationStage.REJECTED]: [ApplicationStage.SCREENING],
   [ApplicationStage.HIRED]: [],
@@ -42,7 +48,9 @@ const TRANSITIONS: Record<ApplicationStage, readonly ApplicationStage[]> = {
 export function allowedApplicationTransitions(
   currentStage: ApplicationStage,
 ): ApplicationStage[] {
-  return [...TRANSITIONS[currentStage]];
+  return TRANSITIONS[currentStage].filter(
+    (stage) => stage !== ApplicationStage.WITHDRAWN,
+  );
 }
 
 export function canTransitionApplication(

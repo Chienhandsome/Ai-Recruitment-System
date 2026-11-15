@@ -38,12 +38,10 @@ export class SupabaseAuthGuard implements CanActivate {
 
     if (authorization?.startsWith('Bearer ')) {
       accessToken = authorization.slice('Bearer '.length).trim();
-    } else if (typeof request.query?.token === 'string' && request.query.token.trim()) {
-      accessToken = request.query.token.trim();
     }
 
     if (!accessToken) {
-      this.logger.warn(`[${route}] Missing or malformed Authorization header or token query parameter`);
+      this.logger.warn(`[${route}] Missing or malformed Authorization header`);
       throw new UnauthorizedException('A bearer access token is required.');
     }
 

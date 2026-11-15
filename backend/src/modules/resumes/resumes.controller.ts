@@ -20,17 +20,21 @@ import {
 } from '@nestjs/swagger';
 import { ResumesService } from './resumes.service';
 import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 
 @ApiTags('Resumes')
 @ApiBearerAuth()
-@UseGuards(SupabaseAuthGuard)
+@UseGuards(SupabaseAuthGuard, RolesGuard)
+@Roles('CANDIDATE')
 @Controller('resumes')
 export class ResumesController {
   constructor(private readonly resumesService: ResumesService) {}
 
   @Post('upload')
+  @Roles('CANDIDATE')
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
@@ -66,6 +70,7 @@ export class ResumesController {
   }
 
   @Get(':id/status')
+  @Roles('CANDIDATE')
   @ApiOperation({ summary: 'Get resume parsing status' })
   @ApiResponse({ status: 200, description: 'Resume status returned' })
   @ApiResponse({ status: 404, description: 'Resume not found' })
@@ -77,6 +82,7 @@ export class ResumesController {
   }
 
   @Get()
+  @Roles('CANDIDATE')
   @ApiOperation({ summary: 'Get all resumes for the current candidate' })
   @ApiResponse({ status: 200, description: 'List of resumes' })
   async getMyResumes(@CurrentUser() user: AuthenticatedUser) {

@@ -101,7 +101,10 @@ export interface CreateContractInput {
   probationSalaryRate?: number;
   benefits?: string;
   customTerms?: string;
+  contractPdfUrl?: string | null;
 }
+
+export type CreateContractPayload = CreateContractInput;
 
 export interface UpdateContractInput {
   contractType?: ContractType;
@@ -119,7 +122,10 @@ export interface UpdateContractInput {
   probationSalaryRate?: number;
   benefits?: string;
   customTerms?: string;
+  contractPdfUrl?: string | null;
 }
+
+export type UpdateContractPayload = UpdateContractInput;
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
@@ -132,6 +138,30 @@ async function handleResponse<T>(res: Response): Promise<T> {
     throw new Error(message);
   }
   return json as T;
+}
+
+export interface UploadedContractTemplatePdf {
+  url: string;
+  fileName: string;
+  size: number;
+  sha256Hash: string;
+}
+
+export async function uploadCustomContractTemplatePdf(
+  token: string,
+  file: File,
+): Promise<UploadedContractTemplatePdf> {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const res = await fetch(`${API_BASE}/contracts/upload-template-pdf`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+  return handleResponse<UploadedContractTemplatePdf>(res);
 }
 
 export async function createContract(

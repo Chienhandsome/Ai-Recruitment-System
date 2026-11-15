@@ -36,4 +36,29 @@ export class UpdateRecruiterProfileDto {
   @IsOptional()
   @IsUUID()
   departmentId?: string;
+
+  @ApiPropertyOptional({ description: 'Company name to create or update' })
+  @IsOptional()
+  @IsString()
+  companyName?: string;
+
+  @ApiPropertyOptional({ description: 'Company website URL' })
+  @IsOptional()
+  @IsString()
+  companyWebsite?: string;
+
+  @ApiPropertyOptional({ description: 'Company address' })
+  @IsOptional()
+  @IsString()
+  companyAddress?: string;
+
+  @ApiPropertyOptional({ description: 'Company description' })
+  @IsOptional()
+  @IsString()
+  companyDescription?: string;
+
+  @ApiPropertyOptional({ description: 'Department name to find or create' })
+  @IsOptional()
+  @IsString()
+  departmentName?: string;
 }

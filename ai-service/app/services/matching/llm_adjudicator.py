@@ -9,6 +9,7 @@ import hashlib
 import json
 import logging
 import os
+import time
 from typing import Any, Dict, Optional, Tuple
 from google import genai
 from google.genai import errors, types
@@ -109,7 +110,7 @@ class LLMAdjudicator:
             settings, "llm_fallback_model", "gemma-4-26b-a4b-it"
         )
         self._client = None
-        self._quota_exhausted = False
+        self._quota_cooldown_until: float = 0.0
         self._transfer_cache: OrderedDict[Tuple[str, str, str], SkillTransferJudgement] = OrderedDict()
         self._adjudicate_cache: OrderedDict[str, LLMAdjudicationResult] = OrderedDict()
         self._transfer_cache_path = os.path.join(
@@ -156,7 +157,7 @@ class LLMAdjudicator:
             settings.llm_enabled
             and self._api_key
             and self._client is not None
-            and not self._quota_exhausted
+            and time.time() >= self._quota_cooldown_until
         )
 
     def _generate_with_fallback(
@@ -205,8 +206,10 @@ class LLMAdjudicator:
                     continue
 
         if exhausted_models >= len(models_to_try):
-            self._quota_exhausted = True
-            logger.warning("[LLMAdjudicator] All models exhausted quota. Adjudicator disabled.")
+            self._quota_cooldown_until = time.time() + 60.0
+            logger.warning(
+                "[LLMAdjudicator] All models exhausted quota. Pausing adjudicator for 60 seconds."
+            )
 
         return None
 

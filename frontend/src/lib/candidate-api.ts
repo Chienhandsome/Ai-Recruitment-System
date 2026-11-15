@@ -203,6 +203,10 @@ export interface CandidateJobQuery {
   categoryId?: string;
   employmentType?: CandidateEmploymentType;
   workingModel?: CandidateWorkingModel;
+  experienceLevel?: string;
+  minSalary?: number;
+  maxSalary?: number;
+  sort?: 'newest' | 'salary_desc';
   location?: string;
   page?: number;
   limit?: number;
@@ -304,23 +308,53 @@ export async function applyForJob(
   token: string,
   jobId: string,
   resumeId?: string,
+  options?: {
+    proofUrl?: string;
+    coverNote?: string;
+  },
 ): Promise<{
   message: string;
   applicationId: string;
   evaluationStatus: 'QUEUED' | 'RETRY_SCHEDULED';
 }> {
+  const payload: Record<string, unknown> = { jobId };
+  if (resumeId) payload.resumeId = resumeId;
+  if (options?.proofUrl?.trim()) payload.proofUrl = options.proofUrl.trim();
+  if (options?.coverNote?.trim()) payload.coverNote = options.coverNote.trim();
+
   const res = await fetch(`${API_URL}/applications`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ jobId, resumeId }),
+    body: JSON.stringify(payload),
   });
 
   if (!res.ok) {
     throw new CandidateApiError(
       await readApiError(res, 'Không thể ứng tuyển công việc này'),
+      res.status,
+    );
+  }
+
+  return res.json();
+}
+
+export async function withdrawApplication(
+  token: string,
+  applicationId: string,
+): Promise<{ id: string; currentStage: CandidateApplicationStage }> {
+  const res = await fetch(`${API_URL}/applications/${applicationId}/withdraw`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!res.ok) {
+    throw new CandidateApiError(
+      await readApiError(res, 'Không thể rút hồ sơ ứng tuyển'),
       res.status,
     );
   }
@@ -572,4 +606,37 @@ export async function getResumeStatus(
   }
 
   return res.json();
+}
+
+export async function getMyResumes(token: string): Promise<ResumeStatusResponse[]> {
+  const res = await fetchWithTimeout(
+    `${API_URL}/resumes`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    },
+    10_000,
+    'Không thể tải danh sách CV.',
+  );
+
+  if (!res.ok) {
+    return [];
+  }
+
+  const data = await res.json();
+  return Array.isArray(data) ? data : data?.data ?? [];
+}
+
+export async function setPrimaryResume(token: string, resumeId: string): Promise<void> {
+  const res = await fetch(`${API_URL}/candidates/me/primary-resume/${resumeId}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    throw new CandidateApiError(
+      await readApiError(res, 'Không thể đặt CV chính'),
+      res.status,
+    );
+  }
 }

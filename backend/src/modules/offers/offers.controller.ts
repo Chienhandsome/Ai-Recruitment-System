@@ -70,7 +70,10 @@ export class OffersController {
   @Post(':id/accept')
   @Roles('CANDIDATE')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Candidate accepts official job offer -> moves to HIRED' })
+  @ApiOperation({
+    summary:
+      'Candidate accepts official job offer -> records hrDecision: ACCEPTED and keeps stage OFFERED awaiting contract signing',
+  })
   acceptOffer(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,

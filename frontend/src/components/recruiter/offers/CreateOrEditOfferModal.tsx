@@ -131,7 +131,7 @@ export function CreateOrEditOfferModal({
 
     setSubmitting(true);
     try {
-      if (existingOffer) {
+      if (existingOffer && existingOffer.status === 'PENDING') {
         await updateOffer(token, existingOffer.id, {
           salary: numSalary,
           currency,

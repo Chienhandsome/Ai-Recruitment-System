@@ -1,15 +1,19 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsEnum,
   IsIn,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { WorkingModel } from '@prisma/client';
 
 class SourcedProfileRecordInputDto {
   @ApiPropertyOptional({ format: 'uuid' })
@@ -111,6 +115,15 @@ export class CertificateInputDto extends SourcedProfileRecordInputDto {
   @IsOptional()
   @IsString()
   issueDate?: string | null;
+
+  @IsOptional()
+  @IsString()
+  expiryDate?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  credentialUrl?: string | null;
 }
 
 export class UpdateCandidateProfileDto {
@@ -161,6 +174,32 @@ export class UpdateCandidateProfileDto {
   @IsString()
   @MaxLength(500)
   portfolioUrl?: string | null;
+
+  @ApiPropertyOptional({ description: 'Expected minimum salary' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === null || value === undefined || value === '' ? value : Number(value),
+  )
+  @IsNumber()
+  @Min(0)
+  expectedMinSalary?: number | null;
+
+  @ApiPropertyOptional({ description: 'Expected maximum salary' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === null || value === undefined || value === '' ? value : Number(value),
+  )
+  @IsNumber()
+  @Min(0)
+  expectedMaxSalary?: number | null;
+
+  @ApiPropertyOptional({
+    enum: WorkingModel,
+    description: 'Preferred working model',
+  })
+  @IsOptional()
+  @IsEnum(WorkingModel)
+  preferredModel?: WorkingModel | null;
 
   @ApiPropertyOptional({
     description:

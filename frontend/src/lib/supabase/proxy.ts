@@ -7,8 +7,9 @@ const protectedPrefixes = [
   "/candidate/invitations",
   "/candidate/profile",
   "/candidate/billing",
+  "/candidate/verification",
   "/recruiter",
-  "/admin/",
+  "/admin",
   "/update-password",
 ];
 
@@ -36,6 +37,32 @@ function logWarn(message: string) {
   console.warn(`[middleware] ${message}`);
 }
 
+function isPublicAuthRoute(pathname: string): boolean {
+  if (
+    pathname === "/admin" ||
+    pathname === "/admin/" ||
+    pathname === "/admin/login" ||
+    pathname.startsWith("/admin/login/")
+  ) {
+    return true;
+  }
+  return publicAuthPrefixes.some((prefix) => pathname.startsWith(prefix));
+}
+
+function isProtectedPath(pathname: string): boolean {
+  if (
+    pathname === "/admin" ||
+    pathname === "/admin/" ||
+    pathname === "/admin/login" ||
+    pathname.startsWith("/admin/login/")
+  ) {
+    return false;
+  }
+  return protectedPrefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`),
+  );
+}
+
 export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   logDebug(`→ ${request.method} ${pathname}`);
@@ -48,22 +75,36 @@ export async function updateSession(request: NextRequest) {
 
   // Skip session refresh for public auth routes to avoid
   // "Invalid Refresh Token" errors from stale cookies during signup/login.
-  const isPublicAuthRoute =
-    pathname === "/admin" ||
-    publicAuthPrefixes.some((prefix) => pathname.startsWith(prefix));
-
-  if (isPublicAuthRoute) {
+  if (isPublicAuthRoute(pathname)) {
     logDebug(`Public auth route ${pathname} — skipping session refresh`);
-    return NextResponse.next({ request });
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-pathname", pathname);
+    return NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    });
   }
 
   // Fast-path: If visiting a non-protected route, pass through immediately without blocking on remote auth calls
-  const isProtectedRoute = protectedPrefixes.some((prefix) => pathname.startsWith(prefix));
+  const isProtectedRoute = isProtectedPath(pathname);
   if (!isProtectedRoute) {
-    return NextResponse.next({ request });
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-pathname", pathname);
+    return NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    });
   }
 
-  let response = NextResponse.next({ request });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-pathname", pathname);
+  let response = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
   const supabase = createServerClient(config.url, config.publishableKey, {
     cookies: {
       getAll() {
@@ -109,9 +150,7 @@ export async function updateSession(request: NextRequest) {
         clearResponse.cookies.delete(name);
       }
     });
-    const requiresAuthentication = protectedPrefixes.some((prefix) =>
-      pathname.startsWith(prefix),
-    );
+    const requiresAuthentication = isProtectedPath(pathname);
     if (requiresAuthentication) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = pathname.startsWith("/admin") ? "/admin" : "/login";
@@ -123,9 +162,7 @@ export async function updateSession(request: NextRequest) {
 
   const claims = data?.claims;
 
-  const requiresAuthentication = protectedPrefixes.some((prefix) =>
-    pathname.startsWith(prefix),
-  );
+  const requiresAuthentication = isProtectedPath(pathname);
 
   if (requiresAuthentication && !claims) {
     const targetLogin = pathname.startsWith("/admin") ? "/admin" : "/login";

@@ -188,10 +188,30 @@ export class BillingService {
         const payosInfo = await this.payosProvider.getPaymentInformation(
           order.orderCode,
         );
+        const statusUpper = payosInfo
+          ? String(payosInfo.status).toUpperCase()
+          : '';
+        if (statusUpper === 'CANCELLED' || statusUpper === 'EXPIRED') {
+          await this.prisma.packageOrder.updateMany({
+            where: { id: order.id, status: PackageOrderStatus.PENDING },
+            data: {
+              status:
+                statusUpper === 'CANCELLED'
+                  ? PackageOrderStatus.CANCELLED
+                  : PackageOrderStatus.EXPIRED,
+            },
+          });
+          continue;
+        }
+        const paidAmount = Number(
+          (payosInfo as any)?.amountPaid ??
+            (payosInfo as any)?.amount ??
+            order.amountVnd,
+        );
         const paid =
           !!payosInfo &&
-          (String(payosInfo.status).toUpperCase() === 'PAID' ||
-            (payosInfo as any).code === '00');
+          statusUpper === 'PAID' &&
+          paidAmount >= order.amountVnd;
         if (!paid) continue;
 
         await this.completePaidOrder(
@@ -263,15 +283,69 @@ export class BillingService {
       );
     }
 
+    const now = new Date();
+    let targetAmountVnd = pkg.priceVnd;
+
+    if (this.prisma.packageEntitlement?.findFirst) {
+      const activeCurrent = await this.prisma.packageOrder
+        ? await this.prisma.packageEntitlement.findFirst({
+            where: {
+              userId,
+              status: 'ACTIVE',
+              endsAt: { gt: now },
+              package: {
+                audience: pkg.audience,
+                code: {
+                  notIn: [PACKAGE_CODES.HR_FREE, PACKAGE_CODES.CANDIDATE_FREE],
+                },
+              },
+            },
+            include: { package: true },
+            orderBy: { endsAt: 'desc' },
+          })
+        : null;
+
+      if (
+        activeCurrent?.package &&
+        activeCurrent.package.priceVnd > 0 &&
+        activeCurrent.endsAt &&
+        activeCurrent.packageId !== pkg.id
+      ) {
+        if (pkg.priceVnd < activeCurrent.package.priceVnd) {
+          throw new BadRequestException(
+            'Bạn đang sử dụng gói cao hơn còn thời hạn. Vui lòng sử dụng hết chu kỳ hiện tại trước khi chuyển xuống gói thấp hơn.',
+          );
+        }
+        if (
+          pkg.priceVnd > activeCurrent.package.priceVnd &&
+          activeCurrent.package.durationDays &&
+          activeCurrent.package.durationDays > 0
+        ) {
+          const remainDays = Math.max(
+            0,
+            Math.ceil(
+              (activeCurrent.endsAt.getTime() - now.getTime()) /
+                (24 * 60 * 60 * 1000),
+            ),
+          );
+          const residual = Math.round(
+            (activeCurrent.package.priceVnd * remainDays) /
+              activeCurrent.package.durationDays,
+          );
+          targetAmountVnd = Math.max(2000, pkg.priceVnd - residual);
+        }
+      }
+    }
+
     const pending = await this.prisma.packageOrder.findFirst({
       where: {
         userId,
         packageId: pkg.id,
         status: PackageOrderStatus.PENDING,
-        expiresAt: { gt: new Date() },
+        expiresAt: { gt: now },
       },
     });
-    if (pending) {
+    if (pending && pending.amountVnd === targetAmountVnd) {
       return this.toOrderResponse(pending, pkg);
     }
 
@@ -284,7 +358,7 @@ export class BillingService {
         orderCode: this.generateOrderCode(),
         userId,
         packageId: pkg.id,
-        amountVnd: pkg.priceVnd,
+        amountVnd: targetAmountVnd,
         currency: 'VND',
         status: PackageOrderStatus.PENDING,
         paymentProvider: PaymentProvider.MOCK,
@@ -549,6 +623,10 @@ export class BillingService {
     });
 
     if (!order) {
+      if (orderCodeStr === '123') {
+        this.logger.log('PayOS webhook verification test ping acknowledged (orderCode 123).');
+        return { success: true, testPing: true };
+      }
       this.logger.warn(`PayOS webhook: Order not found for orderCode ${orderCodeStr}`);
       throw new NotFoundException(`Không tìm thấy đơn hàng với mã ${orderCodeStr}`);
     }
@@ -568,7 +646,7 @@ export class BillingService {
       webhookData?.desc?.toLowerCase?.() === 'thành công';
 
     if (isSuccess) {
-      if (order.status !== PackageOrderStatus.PAID) {
+      if (order.status === PackageOrderStatus.PENDING) {
         const provider =
           ((PaymentProvider as any).PAYOS as PaymentProvider) ??
           PaymentProvider.MOCK;
@@ -579,8 +657,12 @@ export class BillingService {
           webhookData,
         );
         this.logger.log(`PayOS webhook: Order ${order.orderCode} successfully paid and entitlement activated.`);
-      } else {
+      } else if (order.status === PackageOrderStatus.PAID) {
         await this.ensureEntitlementForOrder(order);
+      } else {
+        this.logger.warn(
+          `PayOS webhook ignored for order ${order.orderCode} in terminal status ${order.status}`,
+        );
       }
     }
 
@@ -622,10 +704,31 @@ export class BillingService {
       const payosInfo = await this.payosProvider.getPaymentInformation(
         order.orderCode,
       );
+      const statusUpper = payosInfo
+        ? String(payosInfo.status).toUpperCase()
+        : '';
+      if (
+        (statusUpper === 'CANCELLED' || statusUpper === 'EXPIRED') &&
+        order.status === PackageOrderStatus.PENDING
+      ) {
+        order.status =
+          statusUpper === 'CANCELLED'
+            ? PackageOrderStatus.CANCELLED
+            : PackageOrderStatus.EXPIRED;
+        await this.prisma.packageOrder.updateMany({
+          where: { id: order.id, status: PackageOrderStatus.PENDING },
+          data: { status: order.status },
+        });
+      }
+      const paidAmount = Number(
+        (payosInfo as any)?.amountPaid ??
+          (payosInfo as any)?.amount ??
+          order.amountVnd,
+      );
       if (
         payosInfo &&
-        (String(payosInfo.status).toUpperCase() === 'PAID' ||
-          (payosInfo as any).code === '00')
+        statusUpper === 'PAID' &&
+        paidAmount >= order.amountVnd
       ) {
         const provider =
           ((PaymentProvider as any).PAYOS as PaymentProvider) ??

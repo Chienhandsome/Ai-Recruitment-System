@@ -113,29 +113,50 @@ export function RecruiterNotificationBell({
 
     // Subscribe to realtime changes on notifications & interviews
     const supabase = createClient();
-    const channelId = `recruiter_notifications_${Math.random().toString(36).slice(2, 9)}`;
-    const channel = supabase
-      .channel(channelId)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'notifications' },
-        () => {
-          loadUnreadCountOnly();
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'interviews' },
-        () => {
-          loadUnreadCountOnly();
-        },
-      )
-      .subscribe();
+    let isCancelled = false;
+    let activeChannel: ReturnType<typeof supabase.channel> | null = null;
+
+    void supabase.auth.getSession().then((res: { data?: { session?: { user?: { id?: string } } | null } }) => {
+      if (isCancelled) return;
+      const userId = res.data?.session?.user?.id;
+      const channelId = `recruiter_notifications_${userId || Math.random().toString(36).slice(2, 9)}`;
+      const channel = supabase.channel(channelId);
+
+      if (userId) {
+        channel.on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'notifications',
+            filter: `recipient_user_id=eq.${userId}`,
+          },
+          () => {
+            loadUnreadCountOnly();
+          },
+        );
+      }
+
+      channel
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'interviews' },
+          () => {
+            loadUnreadCountOnly();
+          },
+        )
+        .subscribe();
+
+      activeChannel = channel;
+    });
 
     return () => {
+      isCancelled = true;
       clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
-      supabase.removeChannel(channel);
+      if (activeChannel) {
+        supabase.removeChannel(activeChannel);
+      }
     };
   }, [loadUnreadCountOnly]);
 

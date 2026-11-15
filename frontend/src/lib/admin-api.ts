@@ -240,7 +240,7 @@ export async function fetchSkills(categoryId?: string, search?: string): Promise
 
   const url = `${API_URL}/skills?${params.toString()}`;
   console.log("[admin-api] Fetching skills from:", url);
-  const res = await fetch(url);
+  const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) {
     const text = await res.text();
     console.error("[admin-api] fetchSkills failed:", res.status, text);
@@ -338,10 +338,20 @@ export async function deleteSkillAlias(token: string, aliasId: string): Promise<
   }
 }
 
-export async function fetchUnrecognizedSkills(): Promise<UnrecognizedSkillData[]> {
+export async function fetchUnrecognizedSkills(token?: string): Promise<UnrecognizedSkillData[]> {
+  let resolvedToken = token;
+  if (!resolvedToken) {
+    const { createClient } = await import("@/lib/supabase/client");
+    const supabase = createClient();
+    const { data } = await supabase.auth.getSession();
+    resolvedToken = data.session?.access_token ?? "";
+  }
   const url = `${API_URL}/skills/unrecognized`;
   console.log("[admin-api] Fetching unrecognized skills from:", url);
-  const res = await fetch(url);
+  const res = await fetch(url, {
+    headers: resolvedToken ? { Authorization: `Bearer ${resolvedToken}` } : {},
+    cache: "no-store"
+  });
   if (!res.ok) {
     const text = await res.text();
     console.error("[admin-api] fetchUnrecognizedSkills failed:", res.status, text);

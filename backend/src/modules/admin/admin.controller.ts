@@ -20,6 +20,8 @@ import { AdminService } from './admin.service';
 import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/auth.types';
 import {
   UpdateAdminAccountStatusDto,
   UpdateAdminJobStatusDto,
@@ -67,16 +69,25 @@ export class AdminController {
     summary: 'Moderate job status (PUBLISHED, PAUSED, CLOSED, DRAFT)',
   })
   async updateJobStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateAdminJobStatusDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.adminService.updateJobStatus(id, body.status, body.reason);
+    return this.adminService.updateJobStatus(
+      id,
+      body.status,
+      body.reason,
+      user?.id,
+    );
   }
 
   @Delete('jobs/:id')
   @ApiOperation({ summary: 'Delete a job posting by Admin' })
-  async deleteJob(@Param('id') id: string) {
-    return this.adminService.deleteJob(id);
+  async deleteJob(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.adminService.deleteJob(id, user?.id);
   }
 
   // --- USER MANAGEMENT ENDPOINTS ---
@@ -99,16 +110,35 @@ export class AdminController {
     summary: 'Update user account status (ACTIVE, SUSPENDED, LOCKED)',
   })
   async updateUserStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateAdminAccountStatusDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.adminService.updateUserStatus(id, body.status);
+    return this.adminService.updateUserStatus(id, body.status, user?.id);
   }
 
   @Delete('users/:id')
   @ApiOperation({ summary: 'Delete a user account' })
-  async deleteUser(@Param('id') id: string) {
-    return this.adminService.deleteUser(id);
+  async deleteUser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.adminService.deleteUser(id, user?.id);
+  }
+
+  // --- BILLING ORDERS RECONCILIATION ---
+
+  @Get('billing/orders')
+  @ApiOperation({
+    summary: 'List recent package orders and transactions for reconciliation',
+  })
+  @ApiQuery({ name: 'status', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  async getAdminBillingOrders(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.adminService.getAdminBillingOrders(status, search);
   }
 
   // --- PACKAGE CONFIG (ADMIN only via class-level @Roles) ---

@@ -10,15 +10,26 @@ export class ProfileWriter {
     resumeId: string,
     parsedData: ParsedResumeData,
   ): Promise<boolean> {
+    const currentProfile = await tx.candidateProfile.findUnique?.({
+      where: { id: candidateProfileId },
+      select: { professionalSummary: true, desiredTitle: true },
+    });
+    const hasExistingSummary = Boolean(
+      currentProfile?.professionalSummary?.trim(),
+    );
+    const hasExistingTitle = Boolean(currentProfile?.desiredTitle?.trim());
+
     const result = await tx.candidateProfile.updateMany({
       where: { id: candidateProfileId, primaryResumeId: resumeId },
       data: {
         status:
           (parsedData.overall_confidence ?? 1) < 0.6 ? 'NEEDS_REVIEW' : 'READY',
         professionalSummary:
-          parsedData.summary !== undefined ? parsedData.summary : undefined,
+          !hasExistingSummary && parsedData.summary !== undefined
+            ? parsedData.summary
+            : undefined,
         desiredTitle:
-          parsedData.desired_title !== undefined
+          !hasExistingTitle && parsedData.desired_title !== undefined
             ? parsedData.desired_title
             : undefined,
       },

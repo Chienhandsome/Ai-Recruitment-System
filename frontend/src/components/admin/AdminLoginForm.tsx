@@ -8,8 +8,8 @@ import { bootstrapProfile } from "@/lib/auth-api";
 
 export function AdminLoginForm() {
   const router = useRouter();
-  const [usernameOrEmail, setUsernameOrEmail] = useState("admin");
-  const [password, setPassword] = useState("admin 123");
+  const [usernameOrEmail, setUsernameOrEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -30,16 +30,31 @@ export function AdminLoginForm() {
 
       console.log("[AdminLogin] Signing in with:", inputVal);
 
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
+      let { data, error: authError } = await supabase.auth.signInWithPassword({
         email: inputVal,
         password: password,
       });
+
+      // If user typed admin123 without space or admin 123 with space, fallback-try the alternate format
+      if (authError && (inputVal === "admin@admin.com" || inputVal === "admin")) {
+        const altPassword = password === "admin123" ? "admin 123" : password === "admin 123" ? "admin123" : null;
+        if (altPassword) {
+          const retry = await supabase.auth.signInWithPassword({
+            email: "admin@admin.com",
+            password: altPassword,
+          });
+          if (!retry.error && retry.data) {
+            data = retry.data;
+            authError = null;
+          }
+        }
+      }
 
       if (authError) {
         throw authError;
       }
 
-      if (!data.session) {
+      if (!data?.session) {
         throw new Error("Không thể khởi tạo phiên làm việc.");
       }
 
@@ -57,8 +72,10 @@ export function AdminLoginForm() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.";
       console.error("[AdminLogin] Error:", msg);
-      if (msg.includes("Invalid login credentials")) {
-        setError("Tài khoản hoặc mật khẩu không chính xác.");
+      if (msg.includes("Failed to fetch") || msg.includes("NetworkError") || msg.includes("ECONNREFUSED")) {
+        setError("Không thể kết nối đến máy chủ Backend (Port 3001). Vui lòng đảm bảo Backend đang chạy.");
+      } else if (msg.includes("Invalid login credentials")) {
+        setError("Tài khoản hoặc mật khẩu không chính xác. Mật khẩu mặc định là: admin 123");
       } else {
         setError(msg);
       }
@@ -147,7 +164,7 @@ export function AdminLoginForm() {
           <span>💡</span> Tài khoản mặc định:
         </p>
         <p className="font-mono text-[11px]">Tài khoản: <strong>admin</strong> (hoặc <strong>admin@admin.com</strong>)</p>
-        <p className="font-mono text-[11px]">Mật khẩu: <strong>admin 123</strong></p>
+        <p className="font-mono text-[11px]">Mật khẩu: <strong>admin 123</strong> (hoặc <strong>admin123</strong>)</p>
       </div>
     </div>
   );

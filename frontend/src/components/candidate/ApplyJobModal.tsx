@@ -18,7 +18,12 @@ import {
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { getCurrentProfile } from '@/lib/auth-api';
-import { applyForJob, uploadResume } from '@/lib/candidate-api';
+import {
+  applyForJob,
+  getMyResumes,
+  uploadResume,
+  type ResumeStatusResponse,
+} from '@/lib/candidate-api';
 import type { AuthProfile } from '@/types/auth';
 
 interface ApplyJobModalProps {
@@ -47,6 +52,8 @@ export function ApplyJobModal({
   const [token, setToken] = useState<string | null>(null);
 
   // Form states
+  const [existingResumes, setExistingResumes] = useState<ResumeStatusResponse[]>([]);
+  const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
   const [uploadedResumeId, setUploadedResumeId] = useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [isUploadingCv, setIsUploadingCv] = useState(false);
@@ -75,8 +82,20 @@ export function ApplyJobModal({
         }
 
         setToken(session.access_token);
-        const p = await getCurrentProfile(session.access_token);
+        const [p, resumes] = await Promise.all([
+          getCurrentProfile(session.access_token),
+          getMyResumes(session.access_token).catch(() => []),
+        ]);
         setProfile(p);
+        const parsedResumes = resumes.filter((r) => r.parsingStatus === 'PARSED');
+        setExistingResumes(parsedResumes);
+        if (parsedResumes.length > 0) {
+          const primaryId = (p as { candidateProfile?: { primaryResumeId?: string | null } })
+            ?.candidateProfile?.primaryResumeId;
+          const defaultResume =
+            parsedResumes.find((r) => r.id === primaryId) ?? parsedResumes[0];
+          setSelectedResumeId(defaultResume.id);
+        }
       } catch (err) {
         toast.error('Không thể tải thông tin ứng viên');
       } finally {
@@ -93,9 +112,22 @@ export function ApplyJobModal({
     const file = e.target.files?.[0];
     if (!file || !token) return;
 
-    // Check size <= 10MB
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Kích thước tệp không được vượt quá 10MB');
+    const lowerName = file.name.toLowerCase();
+    const isValidExt = lowerName.endsWith('.pdf') || lowerName.endsWith('.docx');
+    const isValidMime =
+      file.type === 'application/pdf' ||
+      file.type ===
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    if (!isValidExt && !isValidMime) {
+      toast.error('Chỉ hỗ trợ định dạng tệp PDF hoặc DOCX');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    // Check size <= 5MB
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Kích thước tệp không được vượt quá 5MB');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -103,6 +135,7 @@ export function ApplyJobModal({
     try {
       const res = await uploadResume(token, file);
       setUploadedResumeId(res.id);
+      setSelectedResumeId(res.id);
       setUploadedFileName(res.originalFileName || file.name);
       toast.success('Tải CV lên thành công! AI đang tiến hành xử lý.');
     } catch (err) {
@@ -125,7 +158,11 @@ export function ApplyJobModal({
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      const res = await applyForJob(token, jobId, uploadedResumeId ?? undefined);
+      const effectiveResumeId = uploadedResumeId ?? selectedResumeId ?? undefined;
+      const res = await applyForJob(token, jobId, effectiveResumeId, {
+        proofUrl,
+        coverNote,
+      });
       toast.success(res.message || 'Ứng tuyển thành công! Hồ sơ đã được ghi nhận.');
       onSuccess();
       onClose();
@@ -195,10 +232,55 @@ export function ApplyJobModal({
             </div>
 
             {/* Resume selection or upload */}
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <label className="block text-xs font-bold text-slate-900">
                 Hồ sơ ứng tuyển (CV) <span className="text-rose-500">*</span>
               </label>
+
+              {existingResumes.length > 0 && !uploadedFileName && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-medium text-slate-600">
+                    Chọn CV đã phân tích trong hồ sơ của bạn:
+                  </p>
+                  <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
+                    {existingResumes.map((resume) => {
+                      const isSelected = selectedResumeId === resume.id;
+                      return (
+                        <label
+                          key={resume.id}
+                          className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 text-xs transition ${
+                            isSelected
+                              ? 'border-[#2563EB] bg-[#EFF6FF]/70 text-[#1F2937]'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 truncate">
+                            <input
+                              type="radio"
+                              name="selectedResume"
+                              value={resume.id}
+                              checked={isSelected}
+                              onChange={() => {
+                                setUploadedResumeId(null);
+                                setUploadedFileName(null);
+                                setSelectedResumeId(resume.id);
+                              }}
+                              className="size-3.5 accent-[#2563EB]"
+                            />
+                            <FileText className="size-4 shrink-0 text-[#2563EB]" />
+                            <span className="truncate font-semibold">
+                              {resume.originalFileName}
+                            </span>
+                          </div>
+                          <span className="ml-2 shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Đã phân tích
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {uploadedFileName ? (
                 <div className="flex items-center justify-between p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold">
@@ -209,20 +291,35 @@ export function ApplyJobModal({
                       Mới tải lên
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="text-xs font-bold text-emerald-700 hover:underline shrink-0 ml-2"
-                  >
-                    Đổi file khác
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    {existingResumes.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUploadedResumeId(null);
+                          setUploadedFileName(null);
+                          setSelectedResumeId(existingResumes[0]?.id ?? null);
+                        }}
+                        className="text-xs font-semibold text-slate-600 hover:underline"
+                      >
+                        Dùng CV có sẵn
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="text-xs font-bold text-emerald-700 hover:underline"
+                    >
+                      Đổi file khác
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center bg-slate-50/50 hover:bg-slate-50 transition">
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".pdf,.docx,.doc"
+                    accept=".pdf,.docx"
                     onChange={handleFileUpload}
                     className="hidden"
                   />
@@ -239,7 +336,7 @@ export function ApplyJobModal({
                         {isUploadingCv ? 'Đang tải lên CV...' : 'Sử dụng CV trong hồ sơ hoặc tải lên CV mới'}
                       </p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Định dạng hỗ trợ: PDF, DOCX (tối đa 10MB)
+                        Định dạng hỗ trợ: PDF, DOCX (tối đa 5MB)
                       </p>
                     </div>
                     <button

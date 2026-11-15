@@ -11,6 +11,7 @@ const navigation = [
   { href: '/candidate', label: 'Việc làm' },
   { href: '/candidate/applications', label: 'Đơn ứng tuyển' },
   { href: '/candidate/invitations', label: 'Lời mời ứng tuyển' },
+  { href: '/candidate/verification', label: 'Xác minh' },
   { href: '/candidate/profile', label: 'Hồ sơ' },
   { href: '/candidate/billing', label: 'Gói dịch vụ' },
 ];

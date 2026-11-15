@@ -66,4 +66,13 @@ export class CandidateInsightsController {
   ) {
     return this.insights.createMockInterview(user.id, dto);
   }
+
+  @Get('mock-interviews')
+  @ApiOperation({ summary: 'List my AI mock interview practice sessions' })
+  listMockInterviews(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListJdFitQueryDto,
+  ) {
+    return this.insights.listMockInterviews(user.id, query.jobId);
+  }
 }

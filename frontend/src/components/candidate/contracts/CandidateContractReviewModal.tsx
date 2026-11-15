@@ -156,7 +156,50 @@ export function CandidateContractReviewModal({
           </div>
 
           {/* Body Viewer */}
-          <div className="flex-1 overflow-y-auto p-6 bg-slate-100/60">
+          <div className="flex-1 overflow-y-auto p-6 bg-slate-100/60 space-y-4">
+            {contract.contractPdfUrl && (
+              <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-[#EFF6FF] p-4 shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-xs">
+                    <FileText className="size-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#1F2937]">
+                        Bản Hợp đồng PDF gốc của Doanh nghiệp
+                      </span>
+                      <span className="rounded-full bg-[#2563EB] px-2 py-0.5 text-2xs font-bold text-white">
+                        File PDF
+                      </span>
+                    </div>
+                    <p className="text-2xs text-slate-600 mt-0.5">
+                      Nhà tuyển dụng đã đính kèm file PDF hợp đồng chính thức. Vui lòng xem chi tiết văn bản PDF bên cạnh bảng tóm tắt điều khoản bên dưới.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={contract.contractPdfUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs font-bold text-[#2563EB] shadow-2xs hover:bg-blue-50 transition"
+                  >
+                    <ExternalLink className="size-3.5" />
+                    Xem PDF hợp đồng
+                  </a>
+                  <a
+                    href={contract.contractPdfUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    download
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#3B82F6] transition"
+                  >
+                    <Download className="size-3.5" />
+                    Tải PDF
+                  </a>
+                </div>
+              </div>
+            )}
             <ContractDocumentView contract={contract} />
           </div>
 
@@ -362,13 +405,15 @@ export function CandidateContractReviewModal({
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setShowRevisionForm(true)}
-                      className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                    >
-                      Yêu cầu chỉnh sửa điều khoản
-                    </button>
+                    {contract.status !== 'APPROVED' && (
+                      <button
+                        type="button"
+                        onClick={() => setShowRevisionForm(true)}
+                        className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Yêu cầu chỉnh sửa điều khoản
+                      </button>
+                    )}
 
                     {contract.status === 'APPROVED' && contract.signingMethod === 'ELECTRONIC' ? (
                       <button
@@ -378,6 +423,11 @@ export function CandidateContractReviewModal({
                       >
                         <PenTool className="size-4" /> Ký điện tử ngay
                       </button>
+                    ) : contract.status === 'APPROVED' && contract.signingMethod === 'MANUAL' ? (
+                      <span className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800">
+                        <CheckCircle2 className="size-4 text-emerald-600" />
+                        Đã thống nhất điều khoản — Chờ HR tải lên bản scan hợp đồng
+                      </span>
                     ) : (
                       <button
                         type="button"

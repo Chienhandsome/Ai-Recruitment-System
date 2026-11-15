@@ -1,7 +1,9 @@
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -10,7 +12,11 @@ import {
   Min,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { EmploymentType, WorkingModel } from '@prisma/client';
+import {
+  EmploymentType,
+  ExperienceLevel,
+  WorkingModel,
+} from '@prisma/client';
 
 export class QueryCandidateJobDto {
   @ApiPropertyOptional({ description: 'Search jobs, companies, or skills' })
@@ -33,6 +39,30 @@ export class QueryCandidateJobDto {
   @IsOptional()
   @IsEnum(WorkingModel)
   workingModel?: WorkingModel;
+
+  @ApiPropertyOptional({ enum: ExperienceLevel })
+  @IsOptional()
+  @IsEnum(ExperienceLevel)
+  experienceLevel?: ExperienceLevel;
+
+  @ApiPropertyOptional({ description: 'Minimum salary filter' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  minSalary?: number;
+
+  @ApiPropertyOptional({ description: 'Maximum salary filter' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  maxSalary?: number;
+
+  @ApiPropertyOptional({ enum: ['newest', 'salary_desc'], default: 'newest' })
+  @IsOptional()
+  @IsIn(['newest', 'salary_desc'])
+  sort?: 'newest' | 'salary_desc';
 
   @ApiPropertyOptional({ description: 'Filter by location' })
   @IsOptional()

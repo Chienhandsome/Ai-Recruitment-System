@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import {
   JobStatus,
   NotificationType,
@@ -67,11 +68,23 @@ export class TalentInvitationsService {
     });
   }
 
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async handleExpiredInvitations() {
+    await this.expirePending({});
+  }
+
   async availableJobs(userId: string, candidateId?: string) {
+    const recruiterProfile = await this.prisma.recruiterProfile?.findUnique({
+      where: { userId },
+      select: { companyId: true },
+    });
+    const recruiterScope: Prisma.JobPostingWhereInput = recruiterProfile?.companyId
+      ? { recruiter: { companyId: recruiterProfile.companyId } }
+      : { recruiter: { userId } };
     const cap = await this.entitlements.getApplicantCapForJobOwner(userId);
     const jobs = await this.prisma.jobPosting.findMany({
       where: {
-        recruiter: { userId },
+        ...recruiterScope,
         OR: [
           {
             status: JobStatus.PUBLISHED,
@@ -145,14 +158,36 @@ export class TalentInvitationsService {
           throw new NotFoundException(
             'Ứng viên không còn chia sẻ hồ sơ trong Talent Pool.',
           );
-        const unlock = await tx.cvUnlock.findUnique({
-          where: {
-            unlockedByUserId_candidateProfileId: {
-              unlockedByUserId: userId,
-              candidateProfileId: dto.candidateId,
-            },
-          },
-        });
+        const recruiterProfile = tx.recruiterProfile
+          ? await tx.recruiterProfile.findUnique({
+              where: { userId },
+              select: { companyId: true },
+            })
+          : null;
+        const unlock = recruiterProfile?.companyId
+          ? await tx.cvUnlock.findFirst({
+              where: {
+                candidateProfileId: dto.candidateId,
+                OR: [
+                  { unlockedByUserId: userId },
+                  {
+                    unlockedBy: {
+                      recruiterProfile: {
+                        companyId: recruiterProfile.companyId,
+                      },
+                    },
+                  },
+                ],
+              },
+            })
+          : await tx.cvUnlock.findUnique({
+              where: {
+                unlockedByUserId_candidateProfileId: {
+                  unlockedByUserId: userId,
+                  candidateProfileId: dto.candidateId,
+                },
+              },
+            });
         if (!unlock)
           throw new ForbiddenException(
             'Vui lòng mở khóa hồ sơ trước khi gửi lời mời.',
@@ -162,7 +197,14 @@ export class TalentInvitationsService {
         const job = await tx.jobPosting.findFirst({
           where: {
             id: dto.jobId,
-            recruiter: { userId },
+            ...(recruiterProfile?.companyId
+              ? {
+                  OR: [
+                    { recruiter: { userId } },
+                    { recruiter: { companyId: recruiterProfile.companyId } },
+                  ],
+                }
+              : { recruiter: { userId } }),
           },
           select: {
             id: true,

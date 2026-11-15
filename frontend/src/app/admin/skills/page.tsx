@@ -74,10 +74,11 @@ export default function AdminSkillsPage() {
     setIsLoading(true);
     setErrorMsg("");
     try {
+      const token = await getAuthToken();
       const [skillsData, categoriesData, unrecData] = await Promise.all([
         fetchSkills(selectedCategoryFilter || undefined, searchQuery || undefined),
         fetchCategories(),
-        fetchUnrecognizedSkills()
+        fetchUnrecognizedSkills(token)
       ]);
       setSkills(skillsData);
       setCategories(categoriesData);

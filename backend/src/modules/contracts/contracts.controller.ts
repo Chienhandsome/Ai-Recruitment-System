@@ -13,11 +13,12 @@ import {
   Query,
   Req,
   Res,
+  UploadedFile,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import {
   ContractSigningMethod,
@@ -68,6 +69,22 @@ export class ContractsController {
     @Body() dto: CreateContractDto,
   ) {
     return this.contractsService.createContract(user.id, dto);
+  }
+
+  @Post('upload-template-pdf')
+  @Roles('RECRUITER')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Recruiter uploads custom contract PDF template (max 15MB)' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 15 * 1024 * 1024 },
+    }),
+  )
+  uploadCustomContractPdf(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.contractsService.uploadCustomContractPdf(user.id, file);
   }
 
   @Get('application/:applicationId')

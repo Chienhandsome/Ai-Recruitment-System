@@ -17,6 +17,7 @@ import type { Response } from 'express';
 import {
   ApplicationStage,
   ContractSigningMethod,
+  type Contract,
   ContractStatus,
   ContractType,
   HrDecision,
@@ -42,6 +43,18 @@ import {
   AdminResolveWarrantyDto,
 } from './dto/claim-warranty.dto';
 
+import { ContractVerificationService } from '../contract-verification/contract-verification.service';
+
+type PendingScan = {
+  certificate: {
+    sha256Hash: string;
+    manualScan: { signedPdfUrl: string; pages?: unknown[] };
+  };
+  evidence: Awaited<ReturnType<ContractVerificationService['signingEvidence']>>;
+  version: number;
+  updatedAt: string;
+};
+
 @Injectable()
 export class ContractsService {
   private readonly logger = new Logger(ContractsService.name);
@@ -52,7 +65,25 @@ export class ContractsService {
     private readonly notificationsService: NotificationsService,
     private readonly emailService: EmailService,
     @Optional() private readonly supabaseStorage?: SupabaseStorageService,
+    @Optional() private readonly verification?: ContractVerificationService,
   ) {}
+
+  private get verificationRequired() {
+    return process.env.CONTRACT_VERIFICATION_REQUIRED === 'true';
+  }
+
+  private signingTermsKey(contract: Contract) {
+    const {
+      contractNumber, contractType, signingMethod, jobTitle, salary, salaryPeriod, currency,
+      startDate, endDate, workType, workLocation, workingHours, probationPeriodMonths,
+      probationSalaryRate, benefits, customTerms, contractPdfUrl,
+    } = contract;
+    return crypto.createHash('sha256').update(JSON.stringify([
+      contractNumber, contractType, signingMethod, jobTitle, salary, salaryPeriod, currency,
+      startDate, endDate, workType, workLocation, workingHours, probationPeriodMonths,
+      probationSalaryRate, benefits, customTerms, contractPdfUrl,
+    ])).digest('hex');
+  }
 
   /**
    * Helper: Generate unique human-readable contract number
@@ -726,6 +757,132 @@ export class ContractsService {
   /**
    * 8. Manual signing: Recruiter uploads signed scan PDF with SHA-256 seal & Audit Trail
    */
+  private async queueSignedScan(
+    contract: Awaited<ReturnType<ContractsService['findContractWithAccess']>>['contract'],
+    uploaderId: string,
+    certificate: Prisma.InputJsonValue,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM contracts WHERE id = ${contract.id} FOR UPDATE`;
+      const current = await tx.contract.findUniqueOrThrow({ where: { id: contract.id } });
+      if (current.status !== ContractStatus.APPROVED || current.version !== contract.version
+        || current.updatedAt.getTime() !== contract.updatedAt.getTime()) {
+        throw new ConflictException('Cần dùng phiên bản hợp đồng đã được hai bên thống nhất.');
+      }
+      const evidence = await this.verification!.signingEvidence(tx, contract.application, undefined, true);
+      const existing = await tx.contractHistory.findFirst({ where: { contractId: contract.id, action: 'SCAN_PENDING_REVIEW' } });
+      if (existing) throw new ConflictException('Hợp đồng đã có bản scan đang chờ duyệt.');
+      const history = await tx.contractHistory.create({
+        data: {
+          contractId: contract.id,
+          performedByUserId: uploaderId,
+          action: 'SCAN_PENDING_REVIEW',
+          snapshot: { certificate, evidence, version: current.version, updatedAt: current.updatedAt.toISOString() },
+        },
+      });
+      return { pendingReview: true, reviewId: history.id };
+    });
+  }
+
+  async listPendingScans() {
+    const rows = await this.prisma.contractHistory.findMany({
+      where: { action: 'SCAN_PENDING_REVIEW' },
+      orderBy: { createdAt: 'asc' },
+      take: 100,
+      include: { contract: { select: { contractNumber: true } } },
+    });
+    return rows.map(({ id, contractId, performedByUserId, snapshot, contract }) => {
+      const pending = snapshot as unknown as PendingScan;
+      return {
+        id, contractId, performedByUserId, contractNumber: contract.contractNumber,
+        candidateName: pending.evidence.candidateName, signerName: pending.evidence.signerName,
+        companyName: pending.evidence.companyName,
+        pageCount: pending.certificate.manualScan.pages?.length ?? 0,
+
+      };
+    });
+  }
+
+  async reviewSignedScan(adminId: string, reviewId: string, approved: boolean, reason?: unknown) {
+    const note = typeof reason === 'string' ? reason.trim() : '';
+    if (note.length > 500 || (!approved && !note)) {
+      throw new BadRequestException('Vui lòng ghi lý do từ chối, tối đa 500 ký tự.');
+    }
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const review = await tx.contractHistory.findUnique({ where: { id: reviewId } });
+      if (!review || review.action !== 'SCAN_PENDING_REVIEW') throw new NotFoundException('Không tìm thấy bản scan chờ duyệt.');
+      if (review.performedByUserId === adminId) throw new ForbiddenException('Không thể tự duyệt bản scan của mình.');
+      await tx.$queryRaw`SELECT id FROM contracts WHERE id = ${review.contractId} FOR UPDATE`;
+      const decision = await tx.contractHistory.updateMany({
+        where: { id: reviewId, action: 'SCAN_PENDING_REVIEW' },
+        data: { action: approved ? 'SCAN_APPROVED' : 'SCAN_REJECTED', note: note || null },
+      });
+      if (decision.count !== 1) throw new ConflictException('Bản scan đã được xử lý.');
+
+      let candidateUserId: string | null = null;
+      let applicationId: string | undefined;
+      if (approved) {
+        const pending = review.snapshot as unknown as PendingScan;
+        const contract = await tx.contract.findUniqueOrThrow({
+          where: { id: review.contractId },
+          include: { application: { include: { candidate: true, job: { include: { recruiter: { include: { company: true } } } } } } },
+        });
+        if (contract.status !== ContractStatus.APPROVED || contract.version !== pending.version
+          || contract.updatedAt.toISOString() !== pending.updatedAt) {
+          throw new ConflictException('Hợp đồng đã thay đổi. Vui lòng từ chối để yêu cầu nộp lại.');
+        }
+        const evidence = await this.verification!.signingEvidence(tx, contract.application, undefined, true);
+        if (Object.entries(evidence).some(([key, value]) => pending.evidence[key as keyof typeof evidence] !== value)) {
+          throw new ConflictException('Hồ sơ xác minh đã thay đổi. Vui lòng từ chối để yêu cầu nộp lại.');
+        }
+        const { certificate } = pending;
+        const now = new Date();
+        await tx.contract.update({
+          where: { id: contract.id },
+          data: {
+            status: ContractStatus.SIGNED, signingMethod: 'MANUAL', version: { increment: 1 },
+            signedPdfUrl: certificate.manualScan.signedPdfUrl, pdfSha256Hash: certificate.sha256Hash,
+            candidateSignedAt: now, employerSignedAt: now,
+            candidateSignatureUrl: null, employerSignatureUrl: null,
+            candidateOtpVerifiedAt: null, employerOtpVerifiedAt: null,
+            candidateSignerIp: null, employerSignerIp: null,
+            candidateSignerUserAgent: null, employerSignerUserAgent: null,
+            auditCertificate: {
+              ...certificate, verification: evidence, approvedById: adminId, approvedAt: now.toISOString(),
+              uploadedById: review.performedByUserId,
+            } as Prisma.InputJsonValue,
+          },
+        });
+        await this.finalizeHiredApplication(tx, contract.applicationId, review.performedByUserId ?? adminId);
+        candidateUserId = contract.application.candidate.userId;
+        applicationId = contract.applicationId;
+      }
+
+      await tx.contractHistory.create({
+        data: {
+          contractId: review.contractId, performedByUserId: adminId,
+          action: approved ? 'SIGNED_MANUAL_SCAN' : 'SIGNED_SCAN_REJECTED',
+          note: note || null, snapshot: { reviewId },
+        },
+      });
+      return { contractId: review.contractId, uploaderId: review.performedByUserId, candidateUserId, applicationId };
+    });
+    const recipientId = approved ? outcome.candidateUserId : outcome.uploaderId;
+    if (recipientId) {
+      try {
+        await this.notificationsService.createNotification({
+          recipientUserId: recipientId, applicationId: outcome.applicationId,
+          title: approved ? 'Bản scan hợp đồng đã được duyệt' : 'Bản scan hợp đồng cần nộp lại',
+          message: approved ? 'Hợp đồng đã được ghi nhận ký hoàn tất.' : note,
+          payload: { contractId: outcome.contractId },
+        });
+      } catch (error) {
+        this.logger.warn('Không thể gửi thông báo kết quả duyệt bản scan.', error);
+      }
+    }
+    return { approved };
+  }
+
   async uploadSignedContract(
     recruiterUserId: string,
     contractId: string,
@@ -786,6 +943,10 @@ export class ContractsService {
         'Khoản 1 Điều 9 Luật Giao dịch điện tử số 20/2023/QH15 (Chuyển đổi văn bản giấy sang thông điệp dữ liệu điện tử có lưu vết)',
       ],
     };
+
+    if (this.verificationRequired) {
+      throw new BadRequestException('Vui lòng tải tệp scan trực tiếp để admin đối chiếu nội dung đã lưu.');
+    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if ((tx as any).$queryRaw) {
@@ -861,6 +1022,17 @@ export class ContractsService {
       throw new ForbiddenException('Chỉ nhà tuyển dụng mới có quyền upload bản scan hợp đồng đã ký.');
     }
 
+    if (this.verificationRequired) {
+      if (contract.status !== ContractStatus.APPROVED) {
+        throw new ConflictException('Hợp đồng cần được thống nhất điều khoản trước khi gửi bản scan.');
+      }
+      await this.verification!.signingEvidence(this.prisma, contract.application);
+      const pending = await this.prisma.contractHistory.findFirst({
+        where: { contractId, action: 'SCAN_PENDING_REVIEW' },
+      });
+      if (pending) throw new ConflictException('Hợp đồng đã có bản scan đang chờ duyệt.');
+    }
+
     const now = new Date();
     const uploaderIp = clientMeta?.ip || '127.0.0.1';
     const uploaderUserAgent = clientMeta?.userAgent || 'Web Browser';
@@ -883,7 +1055,7 @@ export class ContractsService {
     }
 
     const useObjectStorage = Boolean(this.supabaseStorage?.isConfigured());
-    if (!useObjectStorage && process.env.NODE_ENV === 'production') {
+    if (!useObjectStorage && (this.verificationRequired || process.env.NODE_ENV === 'production')) {
       throw new ServiceUnavailableException(
         'Dịch vụ lưu trữ đối tượng dùng chung chưa được cấu hình cho bản scan hợp đồng.',
       );
@@ -891,7 +1063,7 @@ export class ContractsService {
 
     const contractScanBucket = process.env.SUPABASE_CONTRACTS_BUCKET || 'contracts';
     const apiBase = process.env.RECRUITMENT_PUBLIC_API_URL || 'http://localhost:3001/api';
-    const uploadStamp = now.getTime();
+    const uploadStamp = this.verificationRequired ? crypto.randomUUID() : now.getTime();
     let targetDir: string | null = null;
     if (!useObjectStorage) {
       this.logger.warn(
@@ -929,7 +1101,8 @@ export class ContractsService {
             mimeType: file.mimetype,
             maxFileSizeMb: 15,
             allowedMimeTypes: allowedScanMimes,
-            upsert: true,
+            upsert: !this.verificationRequired,
+            requirePrivateBucket: this.verificationRequired,
           });
           return {
             pageNumber,
@@ -1006,6 +1179,17 @@ export class ContractsService {
       ],
     };
 
+    if (this.verificationRequired) {
+      try {
+        return await this.queueSignedScan(contract, recruiterUserId, auditCertificate as Prisma.InputJsonValue);
+      } catch (error) {
+        await Promise.allSettled(pages.map((page) =>
+          page.objectPath && this.supabaseStorage?.removeResume(page.objectPath, contractScanBucket),
+        ));
+        throw error;
+      }
+    }
+
     const updated = await this.prisma.$transaction(async (tx) => {
       if ((tx as any).$queryRaw) {
         await (tx as any)
@@ -1063,14 +1247,22 @@ export class ContractsService {
   /**
    * Stream a specific page image/file of a scanned contract (Authorized users only)
    */
-  async streamScanPage(userId: string, contractId: string, pageNumber: number, res: Response) {
+  async streamScanPage(userId: string, contractId: string, pageNumber: number, res: Response, reviewId?: string) {
     const { contract, isRecruiter, isCandidate, isAdmin } = await this.findContractWithAccess(userId, contractId);
 
     if (!contract || (!isRecruiter && !isCandidate && !isAdmin)) {
       throw new ForbiddenException('Bạn không có quyền truy cập trang scan của hợp đồng này.');
     }
 
-    const audit = contract.auditCertificate as any;
+    let audit = contract.auditCertificate as any;
+    if (reviewId) {
+      if (!isAdmin) throw new ForbiddenException('Chỉ admin được xem hồ sơ chờ duyệt.');
+      const review = await this.prisma.contractHistory.findFirst({
+        where: { id: reviewId, contractId, action: 'SCAN_PENDING_REVIEW' },
+      });
+      if (!review) throw new NotFoundException('Không tìm thấy bản scan chờ duyệt.');
+      audit = (review.snapshot as unknown as PendingScan).certificate;
+    }
     const pages = audit?.manualScan?.pages as Array<any> | undefined;
     const page = pages?.find((p: any) => p.pageNumber === pageNumber);
 
@@ -1090,6 +1282,8 @@ export class ContractsService {
           );
         }
       }
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Content-Type', contentType);
       res.setHeader('Content-Length', buffer.length);
       return res.send(buffer);
@@ -1132,6 +1326,23 @@ export class ContractsService {
   /**
    * 9. Request 6-digit OTP code before signing (P1.1 2FA DocuSign Standard)
    */
+  async signingReadiness(userId: string, contractId: string) {
+    const { contract, isCandidate, isRecruiter } = await this.findContractWithAccess(userId, contractId);
+    if (!isCandidate && !isRecruiter) throw new ForbiddenException();
+    const verificationUrl = isCandidate ? '/candidate/verification' : '/recruiter/verification';
+    if (!this.verificationRequired) return { ready: true, verificationUrl };
+    try {
+      const evidence = await this.verification!.signingEvidence(this.prisma, contract.application, isCandidate ? undefined : userId);
+      return {
+        ready: true, verificationUrl,
+        parties: { candidateName: evidence.candidateName, companyName: evidence.companyName, signerName: evidence.signerName },
+      };
+    } catch (error) {
+      if (!(error instanceof ConflictException) && !(error instanceof ForbiddenException)) throw error;
+      return { ready: false, message: error.message, verificationUrl };
+    }
+  }
+
   async requestContractOtp(
     userId: string,
     contractId: string,
@@ -1146,6 +1357,9 @@ export class ContractsService {
       throw new BadRequestException('Hợp đồng này đã được ký kết hoàn tất.');
     }
 
+    const verification = this.verificationRequired
+      ? await this.verification!.signingEvidence(this.prisma, contract.application, isCandidate ? undefined : userId)
+      : undefined;
     const recipientEmail = (isCandidate
       ? contract.application.candidate.user?.email
       : contract.application.job.recruiter?.user?.email)?.trim();
@@ -1174,7 +1388,7 @@ export class ContractsService {
         data: { isUsed: true },
       });
       return tx.contractSigningOtp.create({
-        data: { contractId, userId, email: recipientEmail, otpCode, expiresAt: new Date(now + 300_000) },
+        data: { contractId, userId, email: recipientEmail, otpCode, expiresAt: new Date(now + 300_000), verificationKey: verification && JSON.stringify([this.signingTermsKey(contract), verification]) },
       });
     });
 
@@ -1363,6 +1577,22 @@ export class ContractsService {
           throw new BadRequestException('Mã OTP không còn hiệu lực. Vui lòng yêu cầu mã mới.');
         }
 
+        if (this.verificationRequired && await tx.contractHistory.findFirst({
+          where: { contractId, action: 'SCAN_PENDING_REVIEW' },
+        })) {
+          throw new ConflictException('Hợp đồng đang có bản scan chờ admin duyệt.');
+        }
+        const evidence = this.verificationRequired
+          ? await this.verification!.signingEvidence(tx, fresh.application, isCandidateSigning ? undefined : userId, true)
+          : undefined;
+        const termsKey = evidence && this.signingTermsKey(fresh);
+        const evidenceKey = evidence && JSON.stringify([termsKey, evidence]);
+        if (evidence && txOtp.verificationKey !== evidenceKey) {
+          throw new ConflictException('Hồ sơ xác minh đã thay đổi. Vui lòng yêu cầu mã OTP mới.');
+        }
+        const previous = fresh.auditCertificate as { verification?: Record<string, unknown>; termsKey?: string } | null;
+        const clearPrevious = !!evidence && (previous?.termsKey !== termsKey || Object.entries(evidence).some(([key, value]) => previous?.verification?.[key] !== value));
+
         const consumedOtp = await tx.contractSigningOtp.updateMany({
           where: { id: txOtp.id, isUsed: false, attempts: { lt: 3 }, expiresAt: { gt: txNow } },
           data: { isUsed: true },
@@ -1374,6 +1604,18 @@ export class ContractsService {
         const data: Prisma.ContractUpdateManyMutationInput = {
           version: { increment: 1 },
         };
+        if (clearPrevious) {
+          data.candidateSignatureUrl = null;
+          data.candidateSignedAt = null;
+          data.candidateSignerIp = null;
+          data.candidateSignerUserAgent = null;
+          data.candidateOtpVerifiedAt = null;
+          data.employerSignatureUrl = null;
+          data.employerSignedAt = null;
+          data.employerSignerIp = null;
+          data.employerSignerUserAgent = null;
+          data.employerOtpVerifiedAt = null;
+        }
         if (isCandidateSigning) {
           data.candidateSignatureUrl = dto.signatureDataUrl;
           data.candidateSignedAt = txNow;
@@ -1388,7 +1630,7 @@ export class ContractsService {
           data.employerOtpVerifiedAt = txNow;
         }
 
-        const bothSigned = Boolean(
+        const bothSigned = !clearPrevious && Boolean(
           (isCandidateSigning && (fresh.employerSignatureUrl || fresh.employerSignedAt)) ||
           (isEmployerSigning && (fresh.candidateSignatureUrl || fresh.candidateSignedAt)),
         );
@@ -1397,8 +1639,8 @@ export class ContractsService {
           data.status = ContractStatus.SIGNED;
         }
 
-        const candidateName = fresh.application.candidate.fullName;
-        const companyName = fresh.application.job.recruiter?.company?.name || 'Doanh nghiệp tuyển dụng';
+        const candidateName = evidence?.candidateName ?? fresh.application.candidate.fullName;
+        const companyName = evidence?.companyName ?? fresh.application.job.recruiter?.company?.name ?? 'Doanh nghiệp tuyển dụng';
         const hashPayload = [
           fresh.contractNumber,
           fresh.jobTitle,
@@ -1422,27 +1664,28 @@ export class ContractsService {
           sha256Hash: seal,
           sealedAt: txNow.toISOString(),
           status: bothSigned ? 'FULLY_SIGNED' : 'PARTIALLY_SIGNED',
+          ...(evidence ? { verification: evidence, termsKey } : {}),
           signerAction: isCandidateSigning ? 'CANDIDATE_SIGNED' : 'EMPLOYER_SIGNED',
           candidate: {
             name: candidateName,
             email: fresh.application.candidate.user?.email || fresh.application.candidate.email,
             phone: fresh.application.candidate.phone,
-            signedAt: isCandidateSigning ? txNow.toISOString() : fresh.candidateSignedAt?.toISOString() || null,
-            signerIp: isCandidateSigning ? clientMeta.ip : fresh.candidateSignerIp || null,
-            userAgent: isCandidateSigning ? clientMeta.userAgent : fresh.candidateSignerUserAgent || null,
-            otpVerifiedAt: isCandidateSigning ? txNow.toISOString() : fresh.candidateOtpVerifiedAt?.toISOString() || null,
+            signedAt: isCandidateSigning ? txNow.toISOString() : clearPrevious ? null : fresh.candidateSignedAt?.toISOString() || null,
+            signerIp: isCandidateSigning ? clientMeta.ip : clearPrevious ? null : fresh.candidateSignerIp || null,
+            userAgent: isCandidateSigning ? clientMeta.userAgent : clearPrevious ? null : fresh.candidateSignerUserAgent || null,
+            otpVerifiedAt: isCandidateSigning ? txNow.toISOString() : clearPrevious ? null : fresh.candidateOtpVerifiedAt?.toISOString() || null,
             verificationMethod: 'EMAIL_2FA_OTP',
             acceptedContractTerms: isCandidateSigning ? (dto.acceptedContractTerms !== false) : ((fresh.auditCertificate as any)?.candidate?.acceptedContractTerms ?? true),
             acceptedPlatformPolicies: isCandidateSigning ? (dto.acceptedPlatformTerms !== false) : ((fresh.auditCertificate as any)?.candidate?.acceptedPlatformPolicies ?? true),
           },
           employer: {
             company: companyName,
-            recruiterName: fresh.application.job.recruiter?.user?.fullName || 'Đại diện tuyển dụng',
+            recruiterName: evidence?.signerName ?? fresh.application.job.recruiter?.user?.fullName ?? 'Đại diện tuyển dụng',
             email: fresh.application.job.recruiter?.user?.email,
-            signedAt: isEmployerSigning ? txNow.toISOString() : fresh.employerSignedAt?.toISOString() || null,
-            signerIp: isEmployerSigning ? clientMeta.ip : fresh.employerSignerIp || null,
-            userAgent: isEmployerSigning ? clientMeta.userAgent : fresh.employerSignerUserAgent || null,
-            otpVerifiedAt: isEmployerSigning ? txNow.toISOString() : fresh.employerOtpVerifiedAt?.toISOString() || null,
+            signedAt: isEmployerSigning ? txNow.toISOString() : clearPrevious ? null : fresh.employerSignedAt?.toISOString() || null,
+            signerIp: isEmployerSigning ? clientMeta.ip : clearPrevious ? null : fresh.employerSignerIp || null,
+            userAgent: isEmployerSigning ? clientMeta.userAgent : clearPrevious ? null : fresh.employerSignerUserAgent || null,
+            otpVerifiedAt: isEmployerSigning ? txNow.toISOString() : clearPrevious ? null : fresh.employerOtpVerifiedAt?.toISOString() || null,
             verificationMethod: 'EMAIL_2FA_OTP',
             acceptedContractTerms: isEmployerSigning ? (dto.acceptedContractTerms !== false) : ((fresh.auditCertificate as any)?.employer?.acceptedContractTerms ?? true),
             acceptedPlatformPolicies: isEmployerSigning ? (dto.acceptedPlatformTerms !== false) : ((fresh.auditCertificate as any)?.employer?.acceptedPlatformPolicies ?? true),

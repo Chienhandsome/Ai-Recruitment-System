@@ -195,6 +195,9 @@ export function RecruiterHeader({
                   <User className="size-4" />
                   Hồ sơ cá nhân
                 </button>
+                <Link href="/recruiter/verification" className="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
+                  Xác minh để ký hợp đồng
+                </Link>
                 <Link
                   href="/recruiter/billing"
                   className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"

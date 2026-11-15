@@ -246,7 +246,7 @@ export async function uploadSignedContractFiles(
   contractId: string,
   files: File[],
   note?: string,
-): Promise<ContractData> {
+): Promise<ContractData | { pendingReview: true; reviewId: string }> {
   const formData = new FormData();
   for (const file of files) {
     formData.append('files', file);
@@ -262,7 +262,7 @@ export async function uploadSignedContractFiles(
     },
     body: formData,
   });
-  return handleResponse<ContractData>(res);
+  return handleResponse<ContractData | { pendingReview: true; reviewId: string }>(res);
 }
 
 export async function uploadSignedContract(
@@ -313,6 +313,21 @@ export interface PublicContractVerification {
   };
   legalComplianceText?: string;
   verifiedAt?: string;
+}
+
+export interface ContractSigningReadiness {
+  ready: boolean;
+  verificationUrl: string;
+  message?: string;
+  parties?: { candidateName: string; companyName: string; signerName: string };
+}
+
+export async function getContractSigningReadiness(token: string, contractId: string) {
+  const response = await fetch(`${API_BASE}/contracts/${contractId}/signing-readiness`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  return handleResponse<ContractSigningReadiness>(response);
 }
 
 export async function requestContractOtp(

@@ -50,6 +50,7 @@ export function ContractDocumentView({
   const company = application?.job?.recruiter?.company;
   const recruiter = application?.job?.recruiter;
   const candidate = application?.candidate;
+  const verifiedParties = contract.auditCertificate?.verification;
 
   const isInternship = contract.contractType === 'INTERNSHIP';
   const isProbation = contract.contractType === 'PROBATION';
@@ -161,11 +162,11 @@ export function ContractDocumentView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-700">
             <div>
               <span className="font-semibold text-slate-900">Tên doanh nghiệp:</span>{' '}
-              {company?.name || 'Công ty Cổ phần / Trách nhiệm hữu hạn'}
+              {verifiedParties?.companyName || company?.name || 'Công ty Cổ phần / Trách nhiệm hữu hạn'}
             </div>
             <div>
               <span className="font-semibold text-slate-900">Người đại diện:</span>{' '}
-              {recruiter?.user?.fullName || 'Đại diện được ủy quyền'}
+              {verifiedParties?.signerName || recruiter?.user?.fullName || 'Đại diện được ủy quyền'}
             </div>
             <div>
               <span className="font-semibold text-slate-900">Địa chỉ trụ sở:</span>{' '}
@@ -190,7 +191,7 @@ export function ContractDocumentView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-700">
             <div>
               <span className="font-semibold text-slate-900">Họ và tên:</span>{' '}
-              <strong className="text-slate-900">{candidate?.fullName || 'Họ và tên người lao động'}</strong>
+              <strong className="text-slate-900">{verifiedParties?.candidateName || candidate?.fullName || 'Họ và tên người lao động'}</strong>
             </div>
             <div>
               <span className="font-semibold text-slate-900">Email:</span> {candidate?.email || 'N/A'}
@@ -621,7 +622,7 @@ export function ContractDocumentView({
             </div>
 
             <p className="font-bold text-slate-900 mt-2">
-              {recruiter?.user?.fullName || 'Đại diện Bên A'}
+              {verifiedParties?.signerName || recruiter?.user?.fullName || 'Đại diện Bên A'}
             </p>
             {contract.employerSignedAt && (
               <p className="text-2xs text-slate-500">
@@ -660,7 +661,7 @@ export function ContractDocumentView({
             </div>
 
             <p className="font-bold text-slate-900 mt-2">
-              {candidate?.fullName || (isInternship ? 'Thực tập sinh' : 'Người lao động')}
+              {verifiedParties?.candidateName || candidate?.fullName || (isInternship ? 'Thực tập sinh' : 'Người lao động')}
             </p>
             {contract.candidateSignedAt && (
               <p className="text-2xs text-slate-500">
@@ -743,7 +744,7 @@ export function ContractDocumentView({
                   {/* Employer Row */}
                   <tr>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900">Bên A: {company?.name || 'Doanh nghiệp'}</div>
+                      <div className="font-bold text-slate-900">Bên A: {verifiedParties?.companyName || company?.name || 'Doanh nghiệp'}</div>
                       <div className="text-2xs text-slate-500">{recruiter?.user?.email || 'hr@company.com'}</div>
                     </td>
                     <td className="px-4 py-3 text-2xs text-slate-600">
@@ -782,7 +783,7 @@ export function ContractDocumentView({
                   {/* Candidate Row */}
                   <tr>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900">Bên B: {candidate?.fullName || 'Người lao động'}</div>
+                      <div className="font-bold text-slate-900">Bên B: {verifiedParties?.candidateName || candidate?.fullName || 'Người lao động'}</div>
                       <div className="text-2xs text-slate-500">{candidate?.email || 'candidate@example.com'}</div>
                     </td>
                     <td className="px-4 py-3 text-2xs text-slate-600">

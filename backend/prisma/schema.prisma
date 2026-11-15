@@ -1261,6 +1261,7 @@ model ContractHistory {
 }
 
 model ContractSigningOtp {
+  verificationKey String? @map("verification_key")
   id         String   @id @default(uuid())
   contractId String   @map("contract_id")
   contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
@@ -1568,4 +1569,38 @@ model TalentInvitation {
   @@index([candidateId, createdAt])
   @@index([status, expiresAt])
   @@map("talent_invitations")
+}
+enum VerificationKind {
+  CANDIDATE
+  COMPANY
+  SIGNER
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+}
+
+model ContractVerification {
+  id             String             @id @default(uuid())
+  kind           VerificationKind
+  status         VerificationStatus @default(PENDING)
+  scopeKey       String             @map("scope_key")
+  activeKey      String?            @unique @map("active_key")
+  submittedById  String             @map("submitted_by_id") @db.Uuid
+  legalName      String             @map("legal_name")
+  registration   String?
+  authority      String?
+  expiresAt      DateTime?          @map("expires_at")
+  objectPath     String             @map("object_path")
+  reviewedById   String?            @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?          @map("reviewed_at")
+  reason         String?
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  @@index([scopeKey, status, createdAt])
+  @@index([status, createdAt])
+  @@map("contract_verifications")
 }

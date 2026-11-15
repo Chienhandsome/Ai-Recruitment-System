@@ -1,0 +1,254 @@
+'use client';
+
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { createClient } from '@/lib/supabase/client';
+
+type Kind = 'CANDIDATE' | 'COMPANY' | 'SIGNER';
+type Status = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED';
+type RecordView = {
+  id: string;
+  kind: Kind;
+  status: Status;
+  legalName: string;
+  registration?: string;
+  authority?: string;
+  expiresAt?: string;
+  reason?: string;
+  scopeKey?: string;
+  submittedById?: string;
+};
+type OwnStatus = { latest: RecordView | null; verified: boolean };
+
+const statusLabels: Record<Status, string> = {
+  PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', REVOKED: 'Đã thu hồi',
+};
+const kindLabels: Record<Kind, string> = {
+  CANDIDATE: 'Xác minh danh tính', COMPANY: 'Xác minh doanh nghiệp', SIGNER: 'Xác minh quyền ký',
+};
+const inputClass = 'block w-full rounded-md border border-slate-300 bg-white p-2';
+const buttonClass = 'rounded-md bg-slate-900 px-4 py-2 text-white disabled:opacity-50';
+
+async function request<T>(path: string, init?: RequestInit, resource = "contract-verification", responseType: "json" | "blob" = "json"): Promise<T> {
+  const { data: { session } } = await createClient().auth.getSession();
+  if (!session) throw new Error('Vui lòng đăng nhập để tiếp tục.');
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+  const headers = new Headers(init?.headers);
+  headers.set('Authorization', `Bearer ${session.access_token}`);
+  const response = await fetch(`${base.replace(/\/$/, '')}/${resource}/${path}`, { ...init, headers, cache: 'no-store' });
+  if (response.ok && responseType === 'blob') return await response.blob() as T;
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(Array.isArray(body.message) ? body.message.join(' ') : body.message || 'Yêu cầu thất bại.');
+  return body as T;
+}
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : 'Yêu cầu thất bại.';
+}
+
+function VerificationForm({ kind }: { kind: Kind }) {
+  const [state, setState] = useState<OwnStatus>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    try {
+      setState(await request<OwnStatus>(`mine/${kind}`));
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }, [kind]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = new FormData(form);
+    setBusy(true);
+    setError('');
+    try {
+      await request(`mine/${kind}`, { method: 'POST', body });
+      form.reset();
+      await refresh();
+    } catch (error) {
+      setError(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <h2 className="text-lg font-semibold">{kindLabels[kind]}</h2>
+      {state && <p role="status">{state.latest ? statusLabels[state.latest.status] : 'Chưa nộp'}{state.verified && ' · Xác minh đang có hiệu lực'}</p>}
+      {state?.latest?.reason && <p>{state.latest.reason}</p>}
+      {error && <p role="alert" className="text-red-700">{error}</p>}
+      {state && state.latest?.status !== 'PENDING' && (
+        <form className="space-y-3" onSubmit={submit}>
+          <label className="block">Tên pháp lý<input className={inputClass} name="legalName" required maxLength={200} /></label>
+          {kind === 'COMPANY' && <label className="block">Mã số thuế hoặc mã doanh nghiệp<input className={inputClass} name="registration" required maxLength={40} /></label>}
+          {kind === 'SIGNER' && <>
+            <label className="block">Căn cứ ký<select className={inputClass} name="authority"><option value="REPRESENTATIVE">Người đại diện</option><option value="DELEGATE">Được ủy quyền</option></select></label>
+            <label className="block">Ngày hết hạn (nếu có)<input className={inputClass} name="expiresAt" type="date" /></label>
+          </>}
+          <label className="block">Tài liệu PDF, PNG hoặc JPEG, tối đa 10 MB<input className={inputClass} name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg" /></label>
+          <button className={buttonClass} disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi hồ sơ'}</button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+export function VerificationWorkspace({ recruiter = false }: { recruiter?: boolean }) {
+  return <main className="mx-auto max-w-3xl space-y-5 p-6">
+    <h1 className="text-2xl font-semibold">Xác minh để ký hợp đồng</h1>
+    {recruiter ? <><VerificationForm kind="COMPANY" /><VerificationForm kind="SIGNER" /></> : <VerificationForm kind="CANDIDATE" />}
+  </main>;
+}
+
+export function VerificationAdminWorkspace() {
+  const [status, setStatus] = useState<Status>('PENDING');
+  const [records, setRecords] = useState<RecordView[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    try {
+      setRecords(await request<RecordView[]>(`admin/queue?status=${status}`));
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }, [status]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function review(event: FormEvent<HTMLFormElement>, record: RecordView) {
+    event.preventDefault();
+    const decision = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
+    const reason = new FormData(event.currentTarget).get('reason');
+    if (!decision) return;
+    setBusy(true);
+    setError('');
+    try {
+      await request(`admin/${record.id}/${decision}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }),
+      });
+      await refresh();
+    } catch (error) {
+      setError(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function documentLink(id: string) {
+    setError('');
+    try {
+      const { url } = await request<{ url: string }>(`admin/${id}/document`);
+      window.location.assign(url);
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }
+
+  return <main className="space-y-5 p-6">
+    <h1 className="text-2xl font-semibold">Duyệt xác minh hợp đồng</h1>
+    <PendingScans />
+    <label className="block max-w-xs">Trạng thái<select className={inputClass} value={status} onChange={(event) => { setRecords([]); setStatus(event.target.value as Status); }}>
+      {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select></label>
+    {error && <p role="alert" className="text-red-700">{error}</p>}
+    {!records.length && <p>Không có hồ sơ trong danh sách này.</p>}
+    {records.map((record) => <section key={record.id} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+      <h2 className="font-semibold">{record.legalName} · {kindLabels[record.kind]}</h2>
+      <p className="break-all text-sm text-slate-600">{record.scopeKey} · Người nộp {record.submittedById}</p>
+      {record.registration && <p>Mã doanh nghiệp {record.registration}</p>}
+      {record.authority && <p>{record.authority === 'DELEGATE' ? 'Được ủy quyền' : 'Người đại diện'}{record.expiresAt && ` · Hết hạn ${new Date(record.expiresAt).toLocaleDateString('vi-VN')}`}</p>}
+      {record.reason && <p>{record.reason}</p>}
+      <button type="button" className="text-blue-700 underline" onClick={() => void documentLink(record.id)}>Tải tài liệu để đối chiếu</button>
+      {(record.status === 'PENDING' || record.status === 'APPROVED') && <form className="space-y-2" onSubmit={(event) => void review(event, record)}>
+        <label className="block">Lý do khi từ chối hoặc thu hồi<input className={inputClass} name="reason" maxLength={500} /></label>
+        <div className="flex flex-wrap gap-2">
+          {record.status === 'PENDING' ? <>
+            <button className={buttonClass} value="APPROVED" disabled={busy}>Duyệt</button>
+            <button className={buttonClass} value="REJECTED" disabled={busy}>Từ chối</button>
+          </> : <button className={buttonClass} value="REVOKED" disabled={busy}>Thu hồi</button>}
+        </div>
+      </form>}
+    </section>)}
+  </main>;
+}
+
+type PendingScan = {
+  id: string; contractId: string; contractNumber: string; performedByUserId: string;
+  candidateName: string; signerName: string; companyName: string;
+  pageCount: number;
+};
+
+function PendingScans() {
+  const [scans, setScans] = useState<PendingScan[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      setScans(await request<PendingScan[]>('admin/scans/pending', undefined, 'contracts'));
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function openPage(scan: PendingScan, page: number) {
+    setError('');
+    try {
+      const file = await request<Blob>(`admin/scans/${scan.id}/${scan.contractId}/${page}`, undefined, 'contracts', 'blob');
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${scan.contractNumber}-${page}.${file.type === 'application/pdf' ? 'pdf' : file.type.split('/')[1] || 'bin'}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }
+
+  async function decide(event: FormEvent<HTMLFormElement>, scan: PendingScan) {
+    event.preventDefault();
+    const choice = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
+    const reason = new FormData(event.currentTarget).get('reason');
+    if (!choice) return;
+    setError('');
+    setBusy(true);
+    try {
+      await request(`admin/scans/${scan.id}/decision`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approved: choice === 'approve', reason }),
+      }, 'contracts');
+      await refresh();
+    } catch (error) {
+      setError(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+    <h2 className="text-lg font-semibold">Bản scan chờ đối chiếu</h2>
+    {error && <p role="alert" className="text-red-700">{error}</p>}
+    {!scans.length && <p>Không có bản scan chờ duyệt.</p>}
+    {scans.map((scan) => <div key={scan.id} className="space-y-2 border-t pt-3">
+      <p className="font-semibold">{scan.contractNumber} · {scan.companyName}</p>
+      <p>Đối chiếu chữ ký của {scan.candidateName} và {scan.signerName} trên bản scan.</p>
+      <div className="flex flex-wrap gap-3">
+        {Array.from({ length: scan.pageCount }, (_, index) => index + 1).map((page) =>
+          <button className="text-blue-700 underline" key={page} onClick={() => void openPage(scan, page)}>Tải trang {page}</button>,
+        )}
+      </div>
+      <form className="space-y-2" onSubmit={(event) => void decide(event, scan)}>
+        <label className="block">Lý do khi từ chối<input className={inputClass} name="reason" maxLength={500} /></label>
+        <div className="flex gap-2">
+          <button className={buttonClass} value="approve" disabled={busy}>Xác nhận đúng người ký</button>
+          <button className={buttonClass} value="reject" disabled={busy}>Từ chối</button>
+        </div>
+      </form>
+    </div>)}
+  </section>;
+}

@@ -99,6 +99,36 @@ export class ContractsController {
     });
   }
 
+  @Get('admin/scans/pending')
+  @Roles('ADMIN')
+  listPendingScans() {
+    return this.contractsService.listPendingScans();
+  }
+
+  @Post('admin/scans/:reviewId/decision')
+  @Roles('ADMIN')
+  reviewSignedScan(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body('approved') approved: unknown,
+    @Body('reason') reason: unknown,
+  ) {
+    if (typeof approved !== 'boolean') throw new BadRequestException('Quyết định duyệt không hợp lệ.');
+    return this.contractsService.reviewSignedScan(user.id, reviewId, approved, reason);
+  }
+
+  @Get('admin/scans/:reviewId/:contractId/:pageNumber')
+  @Roles('ADMIN')
+  viewPendingScan(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Param('contractId', ParseUUIDPipe) contractId: string,
+    @Param('pageNumber', ParseIntPipe) pageNumber: number,
+    @Res() res: Response,
+  ) {
+    return this.contractsService.streamScanPage(user.id, contractId, pageNumber, res, reviewId);
+  }
+
   @Get('admin/:id/forensics')
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: Get in-depth contract forensic investigation dossier' })
@@ -271,6 +301,15 @@ export class ContractsController {
     @Res() res: Response,
   ) {
     return this.contractsService.streamScanPage(user.id, id, pageNumber, res);
+  }
+
+  @Get(':id/signing-readiness')
+  @Roles('CANDIDATE', 'RECRUITER')
+  signingReadiness(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.contractsService.signingReadiness(user.id, id);
   }
 
   @Post(':id/request-otp')

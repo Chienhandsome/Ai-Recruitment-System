@@ -139,7 +139,12 @@ export class SupabaseStorageService implements OnModuleInit {
         return false;
       }
 
-      const bucketExists = buckets?.some((b) => b.name === bucketName);
+      const existingBucket = buckets?.find((bucket) => bucket.name === bucketName);
+      if (existingBucket?.public) {
+        this.logger.error(`Bucket '${bucketName}' must be private.`);
+        return false;
+      }
+      const bucketExists = Boolean(existingBucket);
 
       if (!bucketExists) {
         this.logger.log(
@@ -182,6 +187,7 @@ export class SupabaseStorageService implements OnModuleInit {
     maxFileSizeMb?: number;
     allowedMimeTypes?: string[];
     upsert?: boolean;
+    requirePrivateBucket?: boolean;
   }): Promise<UploadResult> {
     if (!this.supabaseClient) {
       throw new BadRequestException(
@@ -211,11 +217,10 @@ export class SupabaseStorageService implements OnModuleInit {
     }
 
     const targetPath = this.sanitizeObjectPath(params.objectPath);
-    await this.ensurePrivateBucket(
-      params.bucket,
-      maxMb,
-      params.allowedMimeTypes,
-    );
+    const bucketReady = await this.ensurePrivateBucket(params.bucket, maxMb, params.allowedMimeTypes);
+    if (!bucketReady && params.requirePrivateBucket) {
+      throw new BadRequestException('Private storage bucket is unavailable.');
+    }
 
     const { data, error } = await this.supabaseClient.storage
       .from(params.bucket)
@@ -385,7 +390,7 @@ export class SupabaseStorageService implements OnModuleInit {
     };
   }
 
-  async removeResume(objectPath: string): Promise<RemoveResult> {
+  async removeResume(objectPath: string, bucket = this.bucketName): Promise<RemoveResult> {
     if (!this.supabaseClient) {
       throw new BadRequestException(
         'Supabase storage client is not configured.',
@@ -395,7 +400,7 @@ export class SupabaseStorageService implements OnModuleInit {
     const sanitizedPath = this.sanitizeObjectPath(objectPath);
 
     const { error } = await this.supabaseClient.storage
-      .from(this.bucketName)
+      .from(bucket)
       .remove([sanitizedPath]);
 
     if (error) {
@@ -406,7 +411,7 @@ export class SupabaseStorageService implements OnModuleInit {
     }
 
     return {
-      bucket: this.bucketName,
+      bucket,
       objectPath: sanitizedPath,
       deleted: true,
     };

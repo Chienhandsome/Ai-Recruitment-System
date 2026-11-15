@@ -21,6 +21,7 @@ describe('ContractsService concurrency & transaction safety', () => {
     currency: 'VND',
     startDate: new Date('2026-12-01T00:00:00Z'),
     version: 1,
+    updatedAt: new Date('2026-11-15T00:00:00Z'),
     candidateSignatureUrl: null as string | null,
     candidateSignedAt: null as Date | null,
     candidateSignerIp: null as string | null,
@@ -56,7 +57,7 @@ describe('ContractsService concurrency & transaction safety', () => {
     },
   };
 
-  function buildServiceHarness() {
+  function buildServiceHarness(verification?: ConstructorParameters<typeof ContractsService>[5]) {
     let contractRow = { ...baseContract };
     let otpRow = {
       id: 'otp-cand-1',
@@ -64,6 +65,7 @@ describe('ContractsService concurrency & transaction safety', () => {
       userId: 'cand-user-1',
       email: 'cand@example.com',
       otpCode: '123456',
+      verificationKey: null as string | null,
       attempts: 0,
       isUsed: false,
       expiresAt: new Date(Date.now() + 300_000),
@@ -110,6 +112,7 @@ describe('ContractsService concurrency & transaction safety', () => {
         return [{ id: 'locked' }];
       }),
       contract: {
+        findUniqueOrThrow: jest.fn(async () => ({ ...contractRow })),
         findUnique: jest.fn(async () => ({ ...contractRow })),
         update: jest.fn(async ({ data }: any) => {
           contractRow = { ...contractRow, ...data };
@@ -142,6 +145,7 @@ describe('ContractsService concurrency & transaction safety', () => {
         }),
       },
       contractHistory: {
+        findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'hist-1' }),
       },
       application: {
@@ -202,6 +206,7 @@ describe('ContractsService concurrency & transaction safety', () => {
       notifications,
       emailService,
       supabaseStorage,
+      verification,
     );
 
     return {
@@ -211,6 +216,7 @@ describe('ContractsService concurrency & transaction safety', () => {
       objectBucketStore,
       queryRawCalls,
       getState: () => ({ contractRow, otpRow, appRows, jobRow }),
+      mutateOtp: (patch: Partial<typeof otpRow>) => { otpRow = { ...otpRow, ...patch }; },
       mutateContract: (patch: Partial<typeof baseContract>) => {
         contractRow = { ...contractRow, ...patch };
       },
@@ -224,6 +230,86 @@ describe('ContractsService concurrency & transaction safety', () => {
       },
     };
   }
+
+  describe('verification required', () => {
+    const original = process.env.CONTRACT_VERIFICATION_REQUIRED;
+    const evidence = {
+      candidateId: 'candidate-verification', candidateName: 'Ứng viên',
+      companyId: 'company-verification', companyName: 'Công ty',
+      signerId: 'signer-verification', signerName: 'Người ký', signerUserId: 'rec-user-1',
+    };
+
+    beforeEach(() => { process.env.CONTRACT_VERIFICATION_REQUIRED = 'true'; });
+    afterEach(() => {
+      if (original === undefined) delete process.env.CONTRACT_VERIFICATION_REQUIRED;
+      else process.env.CONTRACT_VERIFICATION_REQUIRED = original;
+    });
+
+    it('requires evidence before issuing an OTP', async () => {
+      const signingEvidence = jest.fn().mockRejectedValue(new ConflictException('Chưa xác minh'));
+      const { service } = buildServiceHarness({ signingEvidence } as any);
+      await expect(service.requestContractOtp('cand-user-1', 'contract-1')).rejects.toThrow('Chưa xác minh');
+    });
+
+    it('does not consume an OTP issued for obsolete verification evidence', async () => {
+      const signingEvidence = jest.fn().mockResolvedValue(evidence);
+      const { service, getState } = buildServiceHarness({ signingEvidence } as any);
+      await expect(service.eSignContract(
+        'cand-user-1', 'contract-1', { signatureDataUrl: 'signature', otpCode: '123456' },
+        { ip: '127.0.0.1', userAgent: 'test' },
+      )).rejects.toThrow('Hồ sơ xác minh đã thay đổi');
+      expect(getState().otpRow.isUsed).toBe(false);
+    });
+
+    it('completes electronic signing when both parties use the same verified terms', async () => {
+      const signingEvidence = jest.fn().mockResolvedValue(evidence);
+      const { service, getState, mutateOtp } = buildServiceHarness({ signingEvidence } as any);
+      const termsKey = service['signingTermsKey'](baseContract as any);
+      const verificationKey = JSON.stringify([termsKey, evidence]);
+      const dto = { signatureDataUrl: 'signature', otpCode: '123456' };
+      const meta = { ip: '127.0.0.1', userAgent: 'test' };
+      mutateOtp({ verificationKey });
+      await service.eSignContract('cand-user-1', 'contract-1', dto, meta);
+      expect(getState().contractRow.status).toBe(ContractStatus.APPROVED);
+      mutateOtp({ isUsed: false, verificationKey, id: 'otp-rec-1', userId: 'rec-user-1', email: 'hr@example.com' });
+      await service.eSignContract('rec-user-1', 'contract-1', dto, meta);
+      expect(getState().contractRow.status).toBe(ContractStatus.SIGNED);
+      expect(getState().contractRow.auditCertificate).toMatchObject({ verification: evidence, termsKey });
+    });
+
+    it('marks the contract signed only after an admin approves the current scan', async () => {
+      const signingEvidence = jest.fn().mockResolvedValue(evidence);
+      const { service, prisma, getState } = buildServiceHarness({ signingEvidence } as any);
+      prisma.contractHistory.findUnique = jest.fn().mockResolvedValue({
+        id: 'hist-1', contractId: 'contract-1', action: 'SCAN_PENDING_REVIEW', performedByUserId: 'rec-user-1',
+        snapshot: {
+          certificate: { sha256Hash: 'seal', manualScan: { signedPdfUrl: '/page/1' } },
+          evidence, version: baseContract.version, updatedAt: baseContract.updatedAt.toISOString(),
+        },
+      });
+      prisma.contractHistory.updateMany = jest.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+      await expect(service.reviewSignedScan('admin-1', 'hist-1', true)).resolves.toEqual({ approved: true });
+      expect(getState().contractRow.status).toBe(ContractStatus.SIGNED);
+      expect(prisma.application.update).toHaveBeenCalledTimes(1);
+      await expect(service.reviewSignedScan('admin-1', 'hist-1', true)).rejects.toThrow('đã được xử lý');
+      expect(prisma.application.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('queues a stored scan without finalizing the hire', async () => {
+      const signingEvidence = jest.fn().mockResolvedValue(evidence);
+      const { service, prisma, getState } = buildServiceHarness({ signingEvidence } as any);
+      const buffer = Buffer.from('%PDF-1.5');
+      const result = await service.uploadSignedContractFiles('rec-user-1', 'contract-1', [
+        { mimetype: 'application/pdf', buffer, size: buffer.length, originalname: 'contract.pdf' } as Express.Multer.File,
+      ]);
+      expect(result).toEqual({ pendingReview: true, reviewId: 'hist-1' });
+      expect(prisma.contractHistory.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ action: 'SCAN_PENDING_REVIEW', performedByUserId: 'rec-user-1' }),
+      }));
+      expect(getState().contractRow.status).toBe(ContractStatus.APPROVED);
+      expect(prisma.application.update).not.toHaveBeenCalled();
+    });
+  });
 
   it('rolls back OTP consumption if contract signing transaction fails', async () => {
     const { service, prisma, getState } = buildServiceHarness();

@@ -482,6 +482,7 @@ export class EntitlementsService {
 
   /**
    * Activate paid package. Entitlement is always per-user (recruiter), not company.
+   * When `tx` is omitted, runs expire+create inside its own Prisma transaction.
    */
   async activateFromPaidOrder(params: {
     userId: string;
@@ -490,62 +491,62 @@ export class EntitlementsService {
     audience: PackageAudience;
     featuresSnapshot?: PackageFeaturesSnapshot;
     durationDaysSnapshot?: number | null;
+    tx?: Prisma.TransactionClient;
   }) {
-    // Idempotent: webhook + check-status may both try to activate the same order.
-    const existingForOrder = await this.prisma.packageEntitlement.findUnique({
-      where: { orderId: params.orderId },
-      include: { package: { select: packageSelect } },
-    });
-    if (existingForOrder) {
-      return existingForOrder;
-    }
+    const runActivation = async (client: Prisma.TransactionClient) => {
+      // Idempotent: webhook + check-status may both try to activate the same order.
+      const existingForOrder = await client.packageEntitlement.findUnique({
+        where: { orderId: params.orderId },
+        include: { package: { select: packageSelect } },
+      });
+      if (existingForOrder) {
+        return existingForOrder;
+      }
 
-    const pkg = await this.prisma.servicePackage.findFirst({
-      where: {
-        id: params.packageId,
-        audience: params.audience,
-        isActive: true,
-      },
-      select: packageSelect,
-    });
-    if (!pkg) {
-      throw new BadRequestException('Gói dịch vụ không hợp lệ.');
-    }
-    if (
-      pkg.code === PACKAGE_CODES.HR_FREE ||
-      pkg.code === PACKAGE_CODES.CANDIDATE_FREE ||
-      pkg.priceVnd <= 0
-    ) {
-      throw new BadRequestException('Không thể thanh toán gói Free.');
-    }
-
-    const durationDays =
-      params.durationDaysSnapshot ?? pkg.durationDays ?? null;
-    if (!durationDays || durationDays <= 0) {
-      throw new BadRequestException('Gói trả phí phải có thời hạn.');
-    }
-
-    const snapshot = params.featuresSnapshot ?? snapshotFromPackage(pkg);
-    const startsAt = new Date();
-    const endsAt = new Date(startsAt);
-    endsAt.setDate(endsAt.getDate() + durationDays);
-
-    await this.prisma.packageEntitlement.updateMany({
-      where: {
-        userId: params.userId,
-        status: EntitlementStatus.ACTIVE,
-        package: {
+      const pkg = await client.servicePackage.findFirst({
+        where: {
+          id: params.packageId,
           audience: params.audience,
-          code: {
-            notIn: [PACKAGE_CODES.HR_FREE, PACKAGE_CODES.CANDIDATE_FREE],
+        },
+        select: packageSelect,
+      });
+      if (!pkg) {
+        throw new BadRequestException('Gói dịch vụ không hợp lệ.');
+      }
+      if (
+        pkg.code === PACKAGE_CODES.HR_FREE ||
+        pkg.code === PACKAGE_CODES.CANDIDATE_FREE ||
+        pkg.priceVnd <= 0
+      ) {
+        throw new BadRequestException('Không thể thanh toán gói Free.');
+      }
+
+      const durationDays =
+        params.durationDaysSnapshot ?? pkg.durationDays ?? null;
+      if (!durationDays || durationDays <= 0) {
+        throw new BadRequestException('Gói trả phí phải có thời hạn.');
+      }
+
+      const snapshot = params.featuresSnapshot ?? snapshotFromPackage(pkg);
+      const startsAt = new Date();
+      const endsAt = new Date(startsAt);
+      endsAt.setDate(endsAt.getDate() + durationDays);
+
+      await client.packageEntitlement.updateMany({
+        where: {
+          userId: params.userId,
+          status: EntitlementStatus.ACTIVE,
+          package: {
+            audience: params.audience,
+            code: {
+              notIn: [PACKAGE_CODES.HR_FREE, PACKAGE_CODES.CANDIDATE_FREE],
+            },
           },
         },
-      },
-      data: { status: EntitlementStatus.EXPIRED },
-    });
+        data: { status: EntitlementStatus.EXPIRED },
+      });
 
-    try {
-      return await this.prisma.packageEntitlement.create({
+      return client.packageEntitlement.create({
         data: {
           userId: params.userId,
           companyId: null,
@@ -571,6 +572,15 @@ export class EntitlementsService {
         },
         include: { package: { select: packageSelect } },
       });
+    };
+
+    try {
+      if (params.tx) {
+        return await runActivation(params.tx);
+      }
+      return await this.prisma.$transaction(async (innerTx) =>
+        runActivation(innerTx),
+      );
     } catch (err) {
       // Concurrent activate for the same orderId (P2002).
       if (

@@ -11,6 +11,8 @@ def build_result(
     parser_version: str,
     raw_text_hash: str,
     extraction_duration_ms: int,
+    extraction_warnings: list[str] | None = None,
+    extraction_metadata: dict[str, object] | None = None,
 ) -> ResumeExtractionResult:
     return ResumeExtractionResult.model_validate(
         {
@@ -20,5 +22,7 @@ def build_result(
             "parser_version": parser_version,
             "raw_text_hash": raw_text_hash,
             "extraction_duration_ms": extraction_duration_ms,
+            "extraction_warnings": extraction_warnings or [],
+            "extraction_metadata": extraction_metadata,
         }
     )

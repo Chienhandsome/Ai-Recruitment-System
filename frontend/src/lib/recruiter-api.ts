@@ -294,14 +294,10 @@ export async function updateRecruiterProfile(
 export async function getRecruiterJobs(
   token: string,
   params?: { page?: number; limit?: number; status?: string; search?: string },
+  options?: { signal?: AbortSignal },
 ): Promise<JobsResponse> {
-  const fallback: JobsResponse = {
-    data: [],
-    meta: { total: 0, page: params?.page || 1, limit: params?.limit || 10, totalPages: 0 },
-  };
-
   if (!token || !token.trim()) {
-    return fallback;
+    throw new RecruiterApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 401);
   }
 
   const query = new URLSearchParams();
@@ -310,28 +306,23 @@ export async function getRecruiterJobs(
   if (params?.status) query.append('status', params.status);
   if (params?.search) query.append('search', params.search);
 
-  try {
-    const res = await fetch(`${API_URL}/jobs?${query.toString()}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      next: { revalidate: 0 },
-    });
+  const res = await fetch(`${API_URL}/jobs?${query.toString()}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    signal: options?.signal,
+    next: { revalidate: 0 },
+  });
 
-    if (res.status === 401 || res.status === 403) {
-      return fallback;
-    }
-
-    if (!res.ok) {
-      const errDetail = await res.text().catch(() => '');
-      throw new Error(`Failed to fetch recruiter jobs (${res.status}): ${errDetail}`);
-    }
-
-    return await res.json();
-  } catch (error) {
-    console.warn('Failed to fetch recruiter jobs:', error);
-    return fallback;
+  if (!res.ok) {
+    const fallback =
+      res.status === 401 || res.status === 403
+        ? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.'
+        : `Không thể tải danh sách tin tuyển dụng (${res.status}).`;
+    throw new RecruiterApiError(await readRecruiterApiError(res, fallback), res.status);
   }
+
+  return await res.json();
 }
 
 export async function createRecruiterJob(

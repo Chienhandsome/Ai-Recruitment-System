@@ -92,9 +92,73 @@ export class BillingService {
   }
 
   async getMyStatus(userId: string, audience: PackageAudience) {
-    // Safety net: if PayOS webhook/return sync missed, activate on next billing load.
+    // Safety net: repair orphaned PAID orders and activate missed PayOS orders.
+    await this.healPaidOrdersForUser(userId);
     await this.syncPendingPayosOrdersForUser(userId);
     return this.entitlements.getEntitlementStatus(userId, audience);
+  }
+
+  /**
+   * Recover any PAID order whose entitlement row was never created.
+   */
+  async healPaidOrdersForUser(userId: string) {
+    const orphaned = await this.prisma.packageOrder.findMany({
+      where: {
+        userId,
+        status: PackageOrderStatus.PAID,
+        entitlement: { is: null },
+      },
+      include: { package: true },
+      orderBy: { paidAt: 'desc' },
+      take: 5,
+    });
+
+    let healed = 0;
+    for (const order of orphaned) {
+      try {
+        await this.ensureEntitlementForOrder(order);
+        healed += 1;
+        this.logger.warn(
+          `Recovered missing entitlement for PAID order ${order.orderCode}`,
+        );
+      } catch (err) {
+        this.logger.error(
+          `Failed to recover entitlement for PAID order ${order.orderCode}: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
+    }
+    return healed;
+  }
+
+  private async ensureEntitlementForOrder(
+    order: any,
+    tx?: Prisma.TransactionClient,
+    fallbackOrder?: any,
+  ) {
+    const pkg = order.package ?? fallbackOrder?.package;
+    if (!pkg) return;
+
+    const featuresSnapshot =
+      (order.featuresSnapshot as unknown as ReturnType<
+        typeof snapshotFromPackage
+      >) ??
+      (fallbackOrder?.featuresSnapshot as unknown as ReturnType<
+        typeof snapshotFromPackage
+      >) ??
+      snapshotFromPackage(pkg);
+
+    await this.entitlements.activateFromPaidOrder({
+      userId: order.userId,
+      packageId: order.packageId,
+      orderId: order.id,
+      audience: pkg.audience,
+      featuresSnapshot,
+      durationDaysSnapshot:
+        order.durationDaysSnapshot ?? fallbackOrder?.durationDaysSnapshot,
+      tx,
+    });
   }
 
   /**
@@ -307,9 +371,14 @@ export class BillingService {
   ) {
     const paidAt = new Date();
 
-    // Atomic + idempotent: webhook and return-URL check-status can race.
+    // Atomic + idempotent: lock order row and activate entitlement in the SAME transaction.
     const { updatedOrder, alreadyPaid } = await this.prisma.$transaction(
       async (tx) => {
+        if ((tx as any).$queryRaw) {
+          await (tx as any)
+            .$queryRaw`SELECT id FROM package_orders WHERE id = ${order.id} FOR UPDATE`;
+        }
+
         const current = await tx.packageOrder.findUnique({
           where: { id: order.id },
           include: { package: true },
@@ -317,77 +386,60 @@ export class BillingService {
         if (!current) {
           throw new NotFoundException('Không tìm thấy đơn hàng.');
         }
-        if (current.status === PackageOrderStatus.PAID) {
-          return { updatedOrder: current, alreadyPaid: true };
-        }
 
-        const updated = await tx.packageOrder.update({
-          where: { id: current.id },
-          data: {
-            status: PackageOrderStatus.PAID,
-            paidAt,
-            paymentProvider: provider,
-          },
-          include: { package: true },
-        });
+        let updated = current;
+        const wasPaid = current.status === PackageOrderStatus.PAID;
 
-        const pendingTx = await tx.paymentTransaction.findFirst({
-          where: {
-            orderId: current.id,
-            status: PaymentTransactionStatus.PENDING,
-          },
-          orderBy: { createdAt: 'desc' },
-        });
-
-        if (pendingTx) {
-          await tx.paymentTransaction.update({
-            where: { id: pendingTx.id },
+        if (!wasPaid) {
+          updated = await tx.packageOrder.update({
+            where: { id: current.id },
             data: {
-              provider,
-              providerTxnId,
-              status: PaymentTransactionStatus.SUCCESS,
+              status: PackageOrderStatus.PAID,
               paidAt,
-              rawPayload: (rawPayload ?? {}) as Prisma.InputJsonValue,
+              paymentProvider: provider,
             },
+            include: { package: true },
           });
-        } else {
-          await tx.paymentTransaction.create({
-            data: {
+
+          const pendingTx = await tx.paymentTransaction.findFirst({
+            where: {
               orderId: current.id,
-              provider,
-              providerTxnId,
-              amountVnd: current.amountVnd,
-              status: PaymentTransactionStatus.SUCCESS,
-              paidAt,
-              rawPayload: (rawPayload ?? {}) as Prisma.InputJsonValue,
+              status: PaymentTransactionStatus.PENDING,
             },
+            orderBy: { createdAt: 'desc' },
           });
+
+          if (pendingTx) {
+            await tx.paymentTransaction.update({
+              where: { id: pendingTx.id },
+              data: {
+                provider,
+                providerTxnId,
+                status: PaymentTransactionStatus.SUCCESS,
+                paidAt,
+                rawPayload: (rawPayload ?? {}) as Prisma.InputJsonValue,
+              },
+            });
+          } else {
+            await tx.paymentTransaction.create({
+              data: {
+                orderId: current.id,
+                provider,
+                providerTxnId,
+                amountVnd: current.amountVnd,
+                status: PaymentTransactionStatus.SUCCESS,
+                paidAt,
+                rawPayload: (rawPayload ?? {}) as Prisma.InputJsonValue,
+              },
+            });
+          }
         }
 
-        return { updatedOrder: updated, alreadyPaid: false };
+        await this.ensureEntitlementForOrder(updated, tx, order);
+
+        return { updatedOrder: updated, alreadyPaid: wasPaid };
       },
     );
-
-    const audience = updatedOrder.package.audience;
-    const featuresSnapshot =
-      (updatedOrder.featuresSnapshot as unknown as ReturnType<
-        typeof snapshotFromPackage
-      >) ??
-      (order.featuresSnapshot as unknown as ReturnType<
-        typeof snapshotFromPackage
-      >) ??
-      snapshotFromPackage(updatedOrder.package);
-
-    // activateFromPaidOrder is itself idempotent per orderId.
-    await this.entitlements.activateFromPaidOrder({
-      userId: updatedOrder.userId,
-      packageId: updatedOrder.packageId,
-      orderId: updatedOrder.id,
-      audience,
-      featuresSnapshot,
-      durationDaysSnapshot:
-        updatedOrder.durationDaysSnapshot ?? order.durationDaysSnapshot,
-    });
 
     if (alreadyPaid) {
       this.logger.log(
@@ -415,6 +467,7 @@ export class BillingService {
     const audience = order.package.audience;
 
     if (order.status === PackageOrderStatus.PAID) {
+      await this.ensureEntitlementForOrder(order);
       const entitlement = await this.entitlements.getEntitlementStatus(
         userId,
         audience,
@@ -514,17 +567,21 @@ export class BillingService {
       body?.success === true ||
       webhookData?.desc?.toLowerCase?.() === 'thành công';
 
-    if (isSuccess && order.status !== PackageOrderStatus.PAID) {
-      const provider =
-        ((PaymentProvider as any).PAYOS as PaymentProvider) ??
-        PaymentProvider.MOCK;
-      await this.completePaidOrder(
-        order,
-        provider,
-        String(webhookData?.paymentLinkId ?? webhookData?.reference ?? order.orderCode),
-        webhookData,
-      );
-      this.logger.log(`PayOS webhook: Order ${order.orderCode} successfully paid and entitlement activated.`);
+    if (isSuccess) {
+      if (order.status !== PackageOrderStatus.PAID) {
+        const provider =
+          ((PaymentProvider as any).PAYOS as PaymentProvider) ??
+          PaymentProvider.MOCK;
+        await this.completePaidOrder(
+          order,
+          provider,
+          String(webhookData?.paymentLinkId ?? webhookData?.reference ?? order.orderCode),
+          webhookData,
+        );
+        this.logger.log(`PayOS webhook: Order ${order.orderCode} successfully paid and entitlement activated.`);
+      } else {
+        await this.ensureEntitlementForOrder(order);
+      }
     }
 
     return { success: true };
@@ -544,6 +601,7 @@ export class BillingService {
     }
 
     const buildPaidResponse = async (paidOrder: typeof order) => {
+      await this.ensureEntitlementForOrder(paidOrder);
       const entitlement = await this.entitlements.getEntitlementStatus(
         userId,
         paidOrder.package.audience,

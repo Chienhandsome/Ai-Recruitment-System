@@ -189,11 +189,20 @@ class VerifyOtpRequest(OtpRequest):
 class AnswerRequest(BaseModel):
     text: str = Field(min_length=1, max_length=8_000)
     question_number: int | None = Field(default=None, ge=1)
+    turn_id: str | None = Field(default=None, max_length=120)
 
     @field_validator("text", mode="before")
     @classmethod
     def normalize(cls, value: Any) -> Any:
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("turn_id", mode="before")
+    @classmethod
+    def normalize_turn_id(cls, value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        cleaned = value.strip()
+        return cleaned or None
 
 
 class TerminateRequest(BaseModel):
@@ -217,9 +226,11 @@ class LlmQuestion(BaseModel):
 
 
 class Turn(BaseModel):
+    turn_id: str | None = None
     question: Question
     transcript: str
     answered_at: datetime
+    response_snapshot: dict[str, Any] | None = None
 
 
 class SecurityEvent(BaseModel):
@@ -238,6 +249,7 @@ class VideoAsset(BaseModel):
 
 class OnlineInterview(BaseModel):
     _otp_lock = PrivateAttr(default_factory=Lock)
+    _persisted_version: int | None = PrivateAttr(default=None)
     id: str
     recruitment_application_id: str
     candidate: CandidateSnapshot
@@ -268,11 +280,15 @@ class OnlineInterview(BaseModel):
     callback_last_attempt_at: datetime | None = None
     callback_delivered_at: datetime | None = None
     callback_last_error: str | None = None
+    version: int = 0
 
 
 class OnlineStore:
     def __init__(self) -> None:
         self.items: dict[str, OnlineInterview] = {}
+        self._lock = Lock()
+        self._interview_locks: dict[str, Lock] = {}
+        self.db_path = DATABASE_PATH
         self.supabase = create_supabase_client() if supabase_is_configured() else None
         self.using_supabase = self.supabase is not None
         if not self.using_supabase and os.getenv("RENDER", "").lower() == "true":
@@ -280,44 +296,161 @@ class OnlineStore:
         if self.using_supabase:
             self.connection = None
             try:
-                response = self.supabase.table("online_interviews").select("id,payload").execute()
-                for record in response.data or []:
-                    self.items[str(record["id"])] = OnlineInterview.model_validate(record["payload"])
+                self.list_all()
             except Exception as exc:
                 raise RuntimeError("Không thể tải dữ liệu từ Supabase. Hãy chạy migration SQL trước.") from exc
             logger.info("Interview persistence: Supabase Postgres")
             return
-        DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(DATABASE_PATH, check_same_thread=False)
-        self.connection.execute("CREATE TABLE IF NOT EXISTS online_interviews (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
-        self.connection.commit()
-        for interview_id, payload in self.connection.execute("SELECT id, payload FROM online_interviews"):
-            self.items[interview_id] = OnlineInterview.model_validate_json(payload)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.connection = sqlite3.connect(self.db_path, check_same_thread=False, timeout=10.0)
+        with self._lock:
+            self.connection.execute("CREATE TABLE IF NOT EXISTS online_interviews (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+            self.connection.commit()
+        self.list_all()
         logger.warning("Interview persistence: local SQLite fallback. Configure Supabase before deployment.")
 
-    def save(self, interview: OnlineInterview) -> None:
+    def _lock_for(self, interview_id: str) -> Lock:
+        with self._lock:
+            lock = self._interview_locks.get(interview_id)
+            if lock is None:
+                lock = Lock()
+                self._interview_locks[interview_id] = lock
+            return lock
+
+    def _hydrate(self, payload: dict[str, Any] | str) -> OnlineInterview:
+        interview = (
+            OnlineInterview.model_validate_json(payload)
+            if isinstance(payload, str)
+            else OnlineInterview.model_validate(payload)
+        )
+        interview._persisted_version = interview.version
+        interview._otp_lock = self._lock_for(interview.id)
         self.items[interview.id] = interview
+        return interview
+
+    def list_all(self) -> list[OnlineInterview]:
         if self.using_supabase:
-            self.supabase.table("online_interviews").upsert(
-                {"id": interview.id, "payload": interview.model_dump(mode="json")}, on_conflict="id"
-            ).execute()
-            return
-        payload = interview.model_dump_json()
+            response = self.supabase.table("online_interviews").select("id,payload").execute()
+            return [self._hydrate(record["payload"]) for record in (response.data or [])]
         assert self.connection is not None
-        self.connection.execute("INSERT OR REPLACE INTO online_interviews (id, payload) VALUES (?, ?)", (interview.id, payload))
-        self.connection.commit()
+        with self._lock:
+            rows = self.connection.execute("SELECT payload FROM online_interviews").fetchall()
+        return [self._hydrate(payload) for (payload,) in rows]
+
+    def save(self, interview: OnlineInterview) -> None:
+        expected_version = interview._persisted_version
+        next_version = 1 if expected_version is None else expected_version + 1
+        previous_version = interview.version
+        interview.version = next_version
+        try:
+            if self.using_supabase:
+                payload_dict = interview.model_dump(mode="json")
+                if expected_version is None:
+                    try:
+                        self.supabase.table("online_interviews").insert({"id": interview.id, "payload": payload_dict}).execute()
+                    except Exception as exc:
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Phiên phỏng vấn đã tồn tại hoặc vừa bị cập nhật đồng thời",
+                        ) from exc
+                else:
+                    resp = (
+                        self.supabase.table("online_interviews")
+                        .update({"payload": payload_dict})
+                        .eq("id", interview.id)
+                        .eq("payload->>version", str(expected_version))
+                        .execute()
+                    )
+                    if not (resp.data or []) and expected_version == 0:
+                        resp = (
+                            self.supabase.table("online_interviews")
+                            .update({"payload": payload_dict})
+                            .eq("id", interview.id)
+                            .is_("payload->>version", "null")
+                            .execute()
+                        )
+                    if not (resp.data or []):
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Phiên phỏng vấn vừa được cập nhật ở yêu cầu khác, vui lòng đồng bộ lại",
+                        )
+            else:
+                payload_json = interview.model_dump_json()
+                assert self.connection is not None
+                with self._lock:
+                    if expected_version is None:
+                        try:
+                            self.connection.execute(
+                                "INSERT INTO online_interviews (id, payload) VALUES (?, ?)",
+                                (interview.id, payload_json),
+                            )
+                            self.connection.commit()
+                        except sqlite3.IntegrityError as exc:
+                            self.connection.rollback()
+                            raise HTTPException(
+                                status_code=409,
+                                detail="Phiên phỏng vấn đã tồn tại hoặc vừa bị cập nhật đồng thời",
+                            ) from exc
+                    else:
+                        cursor = self.connection.execute(
+                            "UPDATE online_interviews SET payload = ? WHERE id = ? AND COALESCE(CAST(json_extract(payload, '$.version') AS INTEGER), 0) = ?",
+                            (payload_json, interview.id, expected_version),
+                        )
+                        self.connection.commit()
+                        if cursor.rowcount != 1:
+                            raise HTTPException(
+                                status_code=409,
+                                detail="Phiên phỏng vấn vừa được cập nhật ở yêu cầu khác, vui lòng đồng bộ lại",
+                            )
+        except Exception:
+            interview.version = previous_version
+            raise
+        interview._persisted_version = next_version
+        interview._otp_lock = self._lock_for(interview.id)
+        self.items[interview.id] = interview
 
     def get(self, interview_id: str) -> OnlineInterview:
-        try:
-            return self.items[interview_id]
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail="Không tìm thấy cuộc phỏng vấn") from exc
+        if self.using_supabase:
+            response = self.supabase.table("online_interviews").select("id,payload").eq("id", interview_id).limit(1).execute()
+            records = response.data or []
+            if not records:
+                raise HTTPException(status_code=404, detail="Không tìm thấy cuộc phỏng vấn")
+            return self._hydrate(records[0]["payload"])
+        assert self.connection is not None
+        with self._lock:
+            row = self.connection.execute(
+                "SELECT payload FROM online_interviews WHERE id = ?",
+                (interview_id,),
+            ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy cuộc phỏng vấn")
+        return self._hydrate(row[0])
 
     def find_by_launch_token(self, token: str) -> OnlineInterview:
         token_hash = digest(token, "INTERVIEW_LAUNCH_TOKEN_SECRET")
-        for item in self.items.values():
-            if hmac.compare_digest(item.launch_token_hash, token_hash):
-                return item
+        if self.using_supabase:
+            response = (
+                self.supabase.table("online_interviews")
+                .select("id,payload")
+                .eq("payload->>launch_token_hash", token_hash)
+                .limit(1)
+                .execute()
+            )
+            for record in response.data or []:
+                candidate = self._hydrate(record["payload"])
+                if hmac.compare_digest(candidate.launch_token_hash, token_hash):
+                    return candidate
+            raise HTTPException(status_code=404, detail="Link phỏng vấn không hợp lệ")
+        assert self.connection is not None
+        with self._lock:
+            row = self.connection.execute(
+                "SELECT payload FROM online_interviews WHERE json_extract(payload, '$.launch_token_hash') = ? LIMIT 1",
+                (token_hash,),
+            ).fetchone()
+        if row is not None:
+            candidate = self._hydrate(row[0])
+            if hmac.compare_digest(candidate.launch_token_hash, token_hash):
+                return candidate
         raise HTTPException(status_code=404, detail="Link phỏng vấn không hợp lệ")
 
 
@@ -544,7 +677,7 @@ async def deliver_due_callbacks() -> None:
     current = now()
     due = [
         interview
-        for interview in store.items.values()
+        for interview in store.list_all()
         if interview.callback_status == "PENDING"
         and interview.callback_next_attempt_at
         and interview.callback_next_attempt_at <= current
@@ -556,26 +689,34 @@ async def deliver_due_callbacks() -> None:
             and interview.completed_at is not None
             and current < interview.completed_at + timedelta(seconds=CALLBACK_MEDIA_GRACE_SECONDS)
         )
-        if waiting_for_media:
-            interview.callback_next_attempt_at = current + timedelta(seconds=5)
-            store.save(interview)
-            continue
-        await deliver_callback(interview)
+        try:
+            if waiting_for_media:
+                interview.callback_next_attempt_at = current + timedelta(seconds=5)
+                store.save(interview)
+                continue
+            await deliver_callback(interview)
+        except HTTPException as exc:
+            if exc.status_code != 409:
+                raise
 
 
 async def monitor_heartbeats() -> None:
     while True:
         cutoff = now() - timedelta(seconds=30)
-        for interview in store.items.values():
-            expire_if_needed(interview)
-            if interview.status == "IN_PROGRESS" and interview.last_heartbeat_at and interview.last_heartbeat_at < cutoff:
-                interview.status = "TERMINATED"
-                interview.termination_reason = "NETWORK_LOSS"
-                interview.completed_at = now()
-                interview.active_question = None
-                interview.events.append(SecurityEvent(type="NETWORK_LOSS", happened_at=now()))
-                mark_callback_pending(interview)
-                store.save(interview)
+        for interview in store.list_all():
+            try:
+                expire_if_needed(interview)
+                if interview.status == "IN_PROGRESS" and interview.last_heartbeat_at and interview.last_heartbeat_at < cutoff:
+                    interview.status = "TERMINATED"
+                    interview.termination_reason = "NETWORK_LOSS"
+                    interview.completed_at = now()
+                    interview.active_question = None
+                    interview.events.append(SecurityEvent(type="NETWORK_LOSS", happened_at=now()))
+                    mark_callback_pending(interview)
+                    store.save(interview)
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
         await deliver_due_callbacks()
         await asyncio.sleep(5)
 
@@ -1172,6 +1313,7 @@ def inspect_launch(launch_token: str) -> dict[str, Any]:
 def request_otp(launch_token: str, request: OtpRequest) -> dict[str, str]:
     interview = store.find_by_launch_token(launch_token)
     with interview._otp_lock:
+        interview = store.get(interview.id)
         return issue_otp(interview, request)
 
 
@@ -1198,6 +1340,7 @@ def issue_otp(interview: OnlineInterview, request: OtpRequest) -> dict[str, str]
 def verify_otp(launch_token: str, request: VerifyOtpRequest) -> dict[str, Any]:
     interview = store.find_by_launch_token(launch_token)
     with interview._otp_lock:
+        interview = store.get(interview.id)
         return verify_interview_otp(interview, request)
 
 
@@ -1280,19 +1423,62 @@ async def synthesize_question(request: Request, body: SynthesisRequest) -> Respo
     return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
+@router.get("/v1/participant/state")
+def participant_state(request: Request) -> dict[str, Any]:
+    interview = participant_from_request(request)
+    return {
+        "status": interview.status,
+        "question": interview.active_question.model_dump(mode="json") if interview.active_question else None,
+        "prepare_seconds": 5,
+        "answer_seconds": 60,
+        "answered_questions": [turn.question.number for turn in interview.turns],
+        "uploaded_videos": [video.id for video in interview.videos],
+    }
+
+
 @router.post("/v1/participant/answers")
 def submit_answer(request: Request, body: AnswerRequest) -> dict[str, Any]:
     interview = participant_from_request(request)
-    if interview.status != "IN_PROGRESS" or not interview.active_question: raise HTTPException(status_code=409, detail="Không có câu hỏi đang chờ trả lời")
+    if body.turn_id:
+        existing_turn = next((turn for turn in interview.turns if turn.turn_id == body.turn_id), None)
+        if existing_turn is not None:
+            if existing_turn.response_snapshot is not None:
+                return existing_turn.response_snapshot
+            next_q = next(
+                (turn.question for turn in interview.turns if turn.question.number == existing_turn.question.number + 1),
+                interview.active_question,
+            )
+            return {
+                "status": interview.status,
+                "question": next_q.model_dump(mode="json") if next_q else None,
+                "prepare_seconds": 5,
+                "answer_seconds": 60,
+            }
+    if interview.status != "IN_PROGRESS" or not interview.active_question:
+        raise HTTPException(status_code=409, detail="Không có câu hỏi đang chờ trả lời")
     if body.question_number is not None and body.question_number != interview.active_question.number:
         raise HTTPException(status_code=409, detail="Câu trả lời không thuộc câu hỏi hiện tại")
-    interview.turns.append(Turn(question=interview.active_question, transcript=body.text, answered_at=now()))
-    interview.active_question = next_question(interview)
+    turn = Turn(
+        turn_id=body.turn_id,
+        question=interview.active_question,
+        transcript=body.text,
+        answered_at=now(),
+    )
+    interview.turns.append(turn)
+    upcoming_question = next_question(interview)
+    interview.active_question = upcoming_question
     if interview.active_question is None:
         interview.status, interview.completed_at = "COMPLETED", now()
         mark_callback_pending(interview)
+    snapshot = {
+        "status": interview.status,
+        "question": upcoming_question.model_dump(mode="json") if upcoming_question else None,
+        "prepare_seconds": 5,
+        "answer_seconds": 60,
+    }
+    turn.response_snapshot = snapshot
     store.save(interview)
-    return {"status": interview.status, "question": interview.active_question, "prepare_seconds": 5, "answer_seconds": 60}
+    return snapshot
 
 
 @router.post("/v1/participant/terminate")

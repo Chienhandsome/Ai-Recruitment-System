@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { ApplicationStage, OfferStatus, Prisma } from '@prisma/client';
 import { OffersService } from './offers.service';
 import { PrismaService } from '../../database/prisma.service';
@@ -23,6 +23,7 @@ describe('OffersService', () => {
         upsert: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       candidateProfile: {
         findUnique: jest.fn(),
@@ -231,11 +232,12 @@ describe('OffersService', () => {
         },
       };
 
-      prisma.offer.findUnique.mockResolvedValue(mockOffer);
-      prisma.offer.update.mockResolvedValue({
-        ...mockOffer,
-        status: OfferStatus.ACCEPTED,
-      });
+      prisma.offer.findUnique
+        .mockResolvedValueOnce(mockOffer)
+        .mockResolvedValueOnce({
+          ...mockOffer,
+          status: OfferStatus.ACCEPTED,
+        });
 
       const result = await service.acceptOffer('cand-user-1', 'offer-1');
 
@@ -282,11 +284,12 @@ describe('OffersService', () => {
         },
       };
 
-      prisma.offer.findUnique.mockResolvedValue(mockOffer);
-      prisma.offer.update.mockResolvedValue({
-        ...mockOffer,
-        status: OfferStatus.DECLINED,
-      });
+      prisma.offer.findUnique
+        .mockResolvedValueOnce(mockOffer)
+        .mockResolvedValueOnce({
+          ...mockOffer,
+          status: OfferStatus.DECLINED,
+        });
 
       const result = await service.declineOffer('cand-user-1', 'offer-1', {
         reason: 'SALARY_NOT_MATCH',
@@ -323,12 +326,13 @@ describe('OffersService', () => {
         },
       };
 
-      prisma.offer.findUnique.mockResolvedValue(mockOffer);
       prisma.application.findFirst.mockResolvedValue({ id: 'app-1' });
-      prisma.offer.update.mockResolvedValue({
-        ...mockOffer,
-        status: OfferStatus.CANCELLED,
-      });
+      prisma.offer.findUnique
+        .mockResolvedValueOnce(mockOffer)
+        .mockResolvedValueOnce({
+          ...mockOffer,
+          status: OfferStatus.CANCELLED,
+        });
 
       const result = await service.revokeOffer('rec-user-1', 'offer-1', 'Ngân sách thay đổi');
 
@@ -362,6 +366,59 @@ describe('OffersService', () => {
       await expect(
         service.revokeOffer('rec-user-1', 'offer-1', 'Lý do nào đó'),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('concurrent status guards (PENDING compare-and-swap)', () => {
+    it('does not update application or create history if acceptOffer loses PENDING race', async () => {
+      const futureDate = new Date(Date.now() + 86400_000);
+      prisma.offer.findUnique.mockResolvedValue({
+        id: 'offer-1',
+        applicationId: 'app-1',
+        status: OfferStatus.PENDING,
+        expiresAt: futureDate,
+        application: {
+          id: 'app-1',
+          candidate: { userId: 'cand-user-1', user: { fullName: 'A' } },
+          job: { title: 'Dev', recruiter: { userId: 'rec-user-1' } },
+        },
+      });
+      prisma.offer.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      await expect(
+        service.acceptOffer('cand-user-1', 'offer-1'),
+      ).rejects.toThrow(ConflictException);
+
+      expect(prisma.application.update).not.toHaveBeenCalled();
+      expect(prisma.applicationStatusHistory.create).not.toHaveBeenCalled();
+    });
+
+    it('does not update application or create history if declineOffer or revokeOffer loses PENDING race', async () => {
+      const mockOffer = {
+        id: 'offer-1',
+        applicationId: 'app-1',
+        status: OfferStatus.PENDING,
+        application: {
+          id: 'app-1',
+          candidate: { userId: 'cand-user-1', user: { fullName: 'A' } },
+          job: { title: 'Dev', recruiter: { userId: 'rec-user-1' } },
+        },
+      };
+      prisma.offer.findUnique.mockResolvedValue(mockOffer);
+      prisma.application.findFirst.mockResolvedValue({ id: 'app-1' });
+
+      prisma.offer.updateMany.mockResolvedValueOnce({ count: 0 });
+      await expect(
+        service.declineOffer('cand-user-1', 'offer-1', { reason: 'OTHER' }),
+      ).rejects.toThrow(ConflictException);
+
+      prisma.offer.updateMany.mockResolvedValueOnce({ count: 0 });
+      await expect(
+        service.revokeOffer('rec-user-1', 'offer-1', 'Cancelled'),
+      ).rejects.toThrow(ConflictException);
+
+      expect(prisma.application.update).not.toHaveBeenCalled();
+      expect(prisma.applicationStatusHistory.create).not.toHaveBeenCalled();
     });
   });
 });

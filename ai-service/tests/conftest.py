@@ -1,6 +1,7 @@
 # pyrefly: ignore [missing-import]
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 from unittest.mock import MagicMock
 # pyrefly: ignore [missing-import]
@@ -15,7 +16,17 @@ from app.main import app
 # pyrefly: ignore [missing-import]
 from app.schemas.matching import EvaluationRequest
 
-DATA_DIR = Path(r"d:\DATN\Du_lieu_gia_AI_Service_Tuyen_dung")
+DEFAULT_DATA_DIR = Path(r"d:\DATN\Du_lieu_gia_AI_Service_Tuyen_dung")
+DATA_DIR = Path(os.getenv("AI_TEST_DATA_DIR", str(DEFAULT_DATA_DIR)))
+
+
+def _load_optional_dataset(filename: str):
+    file_path = DATA_DIR / filename
+    if not file_path.exists():
+        pytest.skip(
+            f"External AI test dataset not found at {file_path} (set AI_TEST_DATA_DIR to run dataset tests)"
+        )
+    return json.loads(file_path.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(autouse=True)
@@ -34,14 +45,12 @@ def raw_mock_tables():
 
 @pytest.fixture(scope="session")
 def raw_evaluation_requests():
-    file_path = DATA_DIR / "evaluation_requests.json"
-    return json.loads(file_path.read_text(encoding="utf-8"))
+    return _load_optional_dataset("evaluation_requests.json")
 
 
 @pytest.fixture(scope="session")
 def raw_expected_ranges():
-    file_path = DATA_DIR / "expected_score_ranges.json"
-    return json.loads(file_path.read_text(encoding="utf-8"))
+    return _load_optional_dataset("expected_score_ranges.json")
 
 
 @pytest.fixture

@@ -188,3 +188,5 @@ class ResumeExtractionResult(ResumeExtractionPayload):
     parser_version: Optional[str] = None
     raw_text_hash: Optional[str] = None
     extraction_duration_ms: Optional[int] = Field(default=None, ge=0)
+    extraction_warnings: list[str] = Field(default_factory=list)
+    extraction_metadata: Optional[dict[str, object]] = None

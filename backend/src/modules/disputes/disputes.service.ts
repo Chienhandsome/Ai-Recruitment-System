@@ -752,125 +752,155 @@ export class DisputesService {
    * Candidate or Recruiter formally acknowledges and accepts the Admin verdict
    */
   async acknowledgeDispute(userId: string, disputeId: string, dto: AcknowledgeDisputeDto) {
-    const dispute = await this.prisma.dispute.findUnique({
-      where: { id: disputeId },
-      include: {
-        application: {
-          include: {
-            job: {
-              select: {
-                id: true,
-                title: true,
-                recruiter: {
-                  select: {
-                    userId: true,
-                    user: { select: { fullName: true } },
+    const {
+      result,
+      dispute,
+      willBothAcknowledge,
+      isCandidate,
+      isRecruiter,
+      actorName,
+    } = await this.prisma.$transaction(async (tx) => {
+      if ((tx as any).$queryRaw) {
+        await (tx as any)
+          .$queryRaw`SELECT id FROM disputes WHERE id = ${disputeId} FOR UPDATE`;
+      }
+
+      const lockedDispute = await tx.dispute.findUnique({
+        where: { id: disputeId },
+        include: {
+          application: {
+            include: {
+              job: {
+                select: {
+                  id: true,
+                  title: true,
+                  recruiter: {
+                    select: {
+                      userId: true,
+                      user: { select: { fullName: true } },
+                    },
                   },
                 },
               },
+              candidate: { select: { userId: true, fullName: true } },
             },
-            candidate: { select: { userId: true, fullName: true } },
           },
         },
-      },
-    });
+      });
 
-    if (!dispute) {
-      throw new NotFoundException('Khiếu nại không tồn tại.');
-    }
-
-    if (dispute.status !== DisputeStatus.RESOLVED && dispute.status !== DisputeStatus.DISMISSED) {
-      throw new BadRequestException('Chỉ có thể xác nhận khi Ban Quản Trị đã ban hành kết luận giải quyết hoặc bác bỏ khiếu nại.');
-    }
-
-    const isCandidate = dispute.application?.candidate?.userId === userId;
-    const isRecruiter = dispute.application?.job?.recruiter?.userId === userId;
-
-    if (!isCandidate && !isRecruiter) {
-      throw new ForbiddenException('Bạn không phải là bên liên quan để xác nhận phán quyết này.');
-    }
-
-    const now = new Date();
-    const existingTimeline = Array.isArray(dispute.timeline) ? (dispute.timeline as any[]) : [];
-    const updatedData: Record<string, any> = {};
-    let ackMessage = '';
-    let actorRole = '';
-    let actorName = '';
-
-    if (isCandidate) {
-      if (dispute.candidateAcknowledgedAt) {
-        throw new BadRequestException('Bạn đã xác nhận đồng thuận với phán quyết này trước đó.');
+      if (!lockedDispute) {
+        throw new NotFoundException('Khiếu nại không tồn tại.');
       }
-      actorRole = 'CANDIDATE';
-      actorName = dispute.application.candidate.fullName || 'Ứng viên';
-      ackMessage = dto.note
-        ? `Ứng viên ${actorName} đã xác nhận đồng thuận với phán quyết. Ghi chú cam kết: "${dto.note}"`
-        : `Ứng viên ${actorName} đã chính thức xác nhận đồng thuận và cam kết tuân thủ phán quyết của Ban Quản Trị.`;
 
-      updatedData.candidateAcknowledgedAt = now;
-      updatedData.candidateAcknowledgeNote = dto.note || 'Đã xác nhận đồng thuận với phán quyết của BQT.';
-    } else if (isRecruiter) {
-      if (dispute.recruiterAcknowledgedAt) {
-        throw new BadRequestException('Doanh nghiệp đã xác nhận chấp hành phán quyết này trước đó.');
+      if (
+        lockedDispute.status !== DisputeStatus.RESOLVED &&
+        lockedDispute.status !== DisputeStatus.DISMISSED
+      ) {
+        throw new BadRequestException(
+          'Chỉ có thể xác nhận khi Ban Quản Trị đã ban hành kết luận giải quyết hoặc bác bỏ khiếu nại.',
+        );
       }
-      actorRole = 'RECRUITER';
-      actorName = dispute.application.job.recruiter?.user?.fullName || 'Nhà tuyển dụng';
-      ackMessage = dto.note
-        ? `Nhà tuyển dụng (${actorName}) đã xác nhận chấp hành phán quyết. Ghi chú cam kết: "${dto.note}"`
-        : `Nhà tuyển dụng (${actorName}) đã chính thức xác nhận chấp hành toàn bộ kết luận và chế tài của Ban Quản Trị.`;
 
-      updatedData.recruiterAcknowledgedAt = now;
-      updatedData.recruiterAcknowledgeNote = dto.note || 'Đã xác nhận chấp hành phán quyết và chế tài của BQT.';
-    }
+      const cand = lockedDispute.application?.candidate?.userId === userId;
+      const rec = lockedDispute.application?.job?.recruiter?.userId === userId;
 
-    const ackTimelineEntry = {
-      id: randomUUID(),
-      senderId: userId,
-      senderName: actorName,
-      senderRole: actorRole,
-      type: 'ACKNOWLEDGEMENT',
-      message: ackMessage,
-      evidenceUrls: [],
-      createdAt: now.toISOString(),
-    };
+      if (!cand && !rec) {
+        throw new ForbiddenException('Bạn không phải là bên liên quan để xác nhận phán quyết này.');
+      }
 
-    const newTimeline = [...existingTimeline, ackTimelineEntry];
+      const now = new Date();
+      const existingTimeline = Array.isArray(lockedDispute.timeline)
+        ? [...(lockedDispute.timeline as any[])]
+        : [];
+      const updatedData: Record<string, any> = {};
+      let ackMessage = '';
+      let actorRole = '';
+      let name = '';
 
-    // Check if BOTH parties have now acknowledged!
-    const willBothAcknowledge =
-      (isCandidate && !!dispute.recruiterAcknowledgedAt) ||
-      (isRecruiter && !!dispute.candidateAcknowledgedAt);
+      if (cand) {
+        if (lockedDispute.candidateAcknowledgedAt) {
+          throw new BadRequestException('Bạn đã xác nhận đồng thuận với phán quyết này trước đó.');
+        }
+        actorRole = 'CANDIDATE';
+        name = lockedDispute.application.candidate.fullName || 'Ứng viên';
+        ackMessage = dto.note
+          ? `Ứng viên ${name} đã xác nhận đồng thuận với phán quyết. Ghi chú cam kết: "${dto.note}"`
+          : `Ứng viên ${name} đã chính thức xác nhận đồng thuận và cam kết tuân thủ phán quyết của Ban Quản Trị.`;
 
-    if (willBothAcknowledge) {
-      updatedData.status = DisputeStatus.CLOSED;
-      updatedData.closedAt = now;
+        updatedData.candidateAcknowledgedAt = now;
+        updatedData.candidateAcknowledgeNote = dto.note || 'Đã xác nhận đồng thuận với phán quyết của BQT.';
+      } else if (rec) {
+        if (lockedDispute.recruiterAcknowledgedAt) {
+          throw new BadRequestException('Doanh nghiệp đã xác nhận chấp hành phán quyết này trước đó.');
+        }
+        actorRole = 'RECRUITER';
+        name = lockedDispute.application.job.recruiter?.user?.fullName || 'Nhà tuyển dụng';
+        ackMessage = dto.note
+          ? `Nhà tuyển dụng (${name}) đã xác nhận chấp hành phán quyết. Ghi chú cam kết: "${dto.note}"`
+          : `Nhà tuyển dụng (${name}) đã chính thức xác nhận chấp hành toàn bộ kết luận và chế tài của Ban Quản Trị.`;
 
-      const autoClosureEntry = {
+        updatedData.recruiterAcknowledgedAt = now;
+        updatedData.recruiterAcknowledgeNote = dto.note || 'Đã xác nhận chấp hành phán quyết và chế tài của BQT.';
+      }
+
+      const ackTimelineEntry = {
         id: randomUUID(),
-        senderId: 'SYSTEM',
-        senderName: 'Hệ Thống Trọng Tài Tự Động',
-        senderRole: 'ADMIN',
-        type: 'SYSTEM_CLOSURE',
-        message: 'Cả hai bên (Ứng viên & Nhà tuyển dụng) đã hoàn tất xác nhận đồng thuận với phán quyết. Vụ việc chính thức được đóng hồ sơ và lưu trữ vĩnh viễn.',
+        senderId: userId,
+        senderName: name,
+        senderRole: actorRole,
+        type: 'ACKNOWLEDGEMENT',
+        message: ackMessage,
         evidenceUrls: [],
-        createdAt: new Date(now.getTime() + 1000).toISOString(),
+        createdAt: now.toISOString(),
       };
-      newTimeline.push(autoClosureEntry);
-    }
 
-    updatedData.timeline = newTimeline as unknown as Prisma.InputJsonValue;
+      const newTimeline = [...existingTimeline, ackTimelineEntry];
 
-    const result = await this.prisma.dispute.update({
-      where: { id: disputeId },
-      data: updatedData,
-      include: {
-        application: {
-          include: {
-            job: { select: { title: true } },
-            candidate: { select: { fullName: true } },
+      // Check against the freshly locked dispute record if BOTH parties have now acknowledged
+      const bothAcked =
+        (cand && !!lockedDispute.recruiterAcknowledgedAt) ||
+        (rec && !!lockedDispute.candidateAcknowledgedAt);
+
+      if (bothAcked) {
+        updatedData.status = DisputeStatus.CLOSED;
+        updatedData.closedAt = now;
+
+        const autoClosureEntry = {
+          id: randomUUID(),
+          senderId: 'SYSTEM',
+          senderName: 'Hệ Thống Trọng Tài Tự Động',
+          senderRole: 'ADMIN',
+          type: 'SYSTEM_CLOSURE',
+          message: 'Cả hai bên (Ứng viên & Nhà tuyển dụng) đã hoàn tất xác nhận đồng thuận với phán quyết. Vụ việc chính thức được đóng hồ sơ và lưu trữ vĩnh viễn.',
+          evidenceUrls: [],
+          createdAt: new Date(now.getTime() + 1000).toISOString(),
+        };
+        newTimeline.push(autoClosureEntry);
+      }
+
+      updatedData.timeline = newTimeline as unknown as Prisma.InputJsonValue;
+
+      const updated = await tx.dispute.update({
+        where: { id: disputeId },
+        data: updatedData,
+        include: {
+          application: {
+            include: {
+              job: { select: { title: true } },
+              candidate: { select: { fullName: true } },
+            },
           },
         },
-      },
+      });
+
+      return {
+        result: updated,
+        dispute: lockedDispute,
+        willBothAcknowledge: bothAcked,
+        isCandidate: cand,
+        isRecruiter: rec,
+        actorName: name,
+      };
     });
 
     // Notify the other party

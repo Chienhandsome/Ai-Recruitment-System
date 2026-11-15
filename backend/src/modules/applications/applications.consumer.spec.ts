@@ -49,7 +49,7 @@ describe('ApplicationsConsumer experience-level persistence', () => {
         other_score: 80,
         strengths: [],
         gaps: [],
-        matched_skills: [{ name: 'GitHub', source: 'Suy luận từ dự án: Zolo', requires_interview_verification: true }],
+        matched_skills: [{ name: 'GitHub', source: 'Suy luận từ dự án: Zolo', transfer_credit: 0.75, requires_interview_verification: true }],
         missing_skills: [{ name: 'Dart', source: null }],
         missing_required_skills: [],
         evidence: [{
@@ -64,7 +64,11 @@ describe('ApplicationsConsumer experience-level persistence', () => {
         mandatory_ratio: 0.7,
         base_score: 81.4,
         mandatory_score_cap: 74,
+        mandatory_score_floor: null,
         score_adjustment: -7.4,
+        late_interaction_score: 83.2,
+        late_interaction_alignments: [{ requirement: 'NestJS', evidence: 'Built NestJS API', similarity: 0.83 }],
+        inflation_flag_details: [{ type: 'executive_scope', severity: 'WARNING', message: 'Check scope' }],
         score_breakdown: {
           skills: {
             earned_points: 31,
@@ -151,7 +155,7 @@ describe('ApplicationsConsumer experience-level persistence', () => {
         levelGap: 1,
         levelEligible: false,
         levelConfidence: 0.9,
-        matchedSkills: [{ name: 'GitHub', isMandatory: false, source: 'Suy luận từ dự án: Zolo', requires_interview_verification: true }],
+        matchedSkills: [{ name: 'GitHub', isMandatory: false, source: 'Suy luận từ dự án: Zolo', transfer_credit: 0.75, requires_interview_verification: true }],
         missingSkills: [{ name: 'Dart', isMandatory: false, source: null }],
         evidence: [{ skillName: 'GitHub', source: 'Suy luận từ dự án: Zolo', evidenceText: 'Project context', requires_interview_verification: true }],
         inputSnapshot: expect.objectContaining({
@@ -161,11 +165,16 @@ describe('ApplicationsConsumer experience-level persistence', () => {
           pillar_explanations: expect.objectContaining({
             skills: expect.objectContaining({ summary: 'Skills' }),
           }),
+          other_score: 80,
           domain_compatibility: 0.95,
           mandatory_ratio: 0.7,
           base_score: 81.4,
           mandatory_score_cap: 74,
+          mandatory_score_floor: null,
           score_adjustment: -7.4,
+          late_interaction_score: 83.2,
+          late_interaction_alignments: [{ requirement: 'NestJS', evidence: 'Built NestJS API', similarity: 0.83 }],
+          inflation_flag_details: [{ type: 'executive_scope', severity: 'WARNING', message: 'Check scope' }],
           evidence_confidence: 0.8,
         }),
         levelEvidence: {
@@ -417,6 +426,92 @@ describe('ApplicationsConsumer experience-level persistence', () => {
       expect.objectContaining({
         recipientUserId: 'rec-user-1',
         type: 'MATCHING_COMPLETED',
+      }),
+    );
+  });
+
+  it('persists UNKNOWN mandatory_status (never PASS) and Decision A/B/C metadata into inputSnapshot', async () => {
+    const tx = {
+      aiMatchingResult: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        create: jest.fn().mockResolvedValue({ id: 'result-unknown' }),
+      },
+      application: {
+        update: jest
+          .fn()
+          .mockResolvedValue({ id: 'application-2', evaluationAttempts: 1 }),
+        findUnique: jest.fn().mockResolvedValue({
+          candidate: { userId: 'cand-user-2', fullName: 'Tran Thi B' },
+          job: {
+            title: 'Staff Nurse',
+            recruiter: { userId: 'rec-user-2' },
+          },
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      applicationStatusHistory: { create: jest.fn() },
+    };
+    const prisma = {
+      $transaction: jest.fn(
+        async (callback: (client: typeof tx) => Promise<unknown>) =>
+          callback(tx),
+      ),
+    };
+    const consumer = new ApplicationsConsumer(
+      prisma as never,
+      { subscribe: jest.fn() } as never,
+      { markForRetry: jest.fn() } as never,
+    );
+
+    await consumer.handleMessage({
+      applicationId: 'application-2',
+      status: 'COMPLETED',
+      result: {
+        overall_score: 48.2,
+        raw_competency_score: 64.5,
+        mandatory_score_cap: 49.9,
+        experience_waiver_applied: false,
+        missing_data_fields: ['educations', 'work_experiences.start_date'],
+      },
+    });
+
+    await consumer.handleMessage({
+      applicationId: 'application-3',
+      status: 'COMPLETED',
+      result: {
+        overall_score: 52.0,
+        mandatory_status: 'UNKNOWN',
+        raw_competency_score: 68.0,
+        missing_data_fields: ['languages.proficiency'],
+      },
+    });
+
+    expect(tx.aiMatchingResult.create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          applicationId: 'application-2',
+          inputSnapshot: expect.objectContaining({
+            mandatory_status: 'UNKNOWN',
+            raw_competency_score: 64.5,
+            mandatory_score_cap: 49.9,
+            experience_waiver_applied: false,
+            missing_data_fields: ['educations', 'work_experiences.start_date'],
+          }),
+        }),
+      }),
+    );
+    expect(tx.aiMatchingResult.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          applicationId: 'application-3',
+          inputSnapshot: expect.objectContaining({
+            mandatory_status: 'UNKNOWN',
+            raw_competency_score: 68.0,
+            missing_data_fields: ['languages.proficiency'],
+          }),
+        }),
       }),
     );
   });

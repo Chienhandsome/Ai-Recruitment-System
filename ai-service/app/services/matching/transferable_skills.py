@@ -13,8 +13,13 @@ Covers all 10-15 major economic sectors with:
 
 from dataclasses import dataclass
 from enum import Enum
+import logging
 import re
 from typing import Dict, List, Optional, Set, Tuple
+
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class TransferDirection(str, Enum):
@@ -339,6 +344,12 @@ class DirectedSkillTransferEngine:
                 return cluster_name, family
         return None, None
 
+    _BOUNDARY_PATTERN_CACHE: Dict[str, re.Pattern] = {}
+    _GO_RE = re.compile(r"(?:\b|_)(?:go|golang)(?:\b|_)")
+    _ARM_RE = re.compile(r"(?:\b|_)(?:arm|arm cortex)(?:\b|_)")
+    _FAST_RE = re.compile(r"(?:\b|_)(?:phần mềm fast|kế toán fast|fast accounting|fast)(?:\b|_)")
+    _VAS_RE = re.compile(r"(?:\b|_)(?:chuẩn mực vas|vas|chuẩn vas)(?:\b|_)")
+
     def _token_boundary_matches(self, token: str, text: str) -> bool:
         """Boundary-safe matching to avoid false positives with short keywords."""
         t = token.lower().strip()
@@ -349,29 +360,35 @@ class DirectedSkillTransferEngine:
         if t == s:
             return True
 
+        if t not in s:
+            return False
+
         # Specific exclusions
         if t == "go":
             if "go-to-market" in s or "good" in s or "category" in s or "django" in s or "mongo" in s:
                 return False
-            return bool(re.search(r"(?:\b|_)(?:go|golang)(?:\b|_)", s))
+            return bool(self._GO_RE.search(s))
 
         if t == "arm":
             if "farm" in s or "charm" in s or "pharma" in s or "alarm" in s:
                 return False
-            return bool(re.search(r"(?:\b|_)(?:arm|arm cortex)(?:\b|_)", s))
+            return bool(self._ARM_RE.search(s))
 
         if t == "fast":
             if "fast food" in s or "fast fashion" in s or "fast-paced" in s or "fast delivery" in s:
                 return False
-            return bool(re.search(r"(?:\b|_)(?:phần mềm fast|kế toán fast|fast accounting|fast)(?:\b|_)", s))
+            return bool(self._FAST_RE.search(s))
 
         if t == "vas":
             if "canvas" in s or "vessel" in s:
                 return False
-            return bool(re.search(r"(?:\b|_)(?:chuẩn mực vas|vas|chuẩn vas)(?:\b|_)", s))
+            return bool(self._VAS_RE.search(s))
 
-        pattern = rf"(?:^|[\s,;()\[\]/_.-]){re.escape(t)}(?:$|[\s,;()\[\]/_.-])"
-        return bool(re.search(pattern, s))
+        pat = self._BOUNDARY_PATTERN_CACHE.get(t)
+        if pat is None:
+            pat = re.compile(rf"(?:^|[\s,;()\[\]/_.-]){re.escape(t)}(?:$|[\s,;()\[\]/_.-])")
+            self._BOUNDARY_PATTERN_CACHE[t] = pat
+        return bool(pat.search(s))
 
     def _canonical_key(self, skill_name: str) -> str:
         """Normalizes skill name for key lookup."""
@@ -451,6 +468,59 @@ class DirectedSkillTransferEngine:
         tgt_key = self._canonical_key(s_tgt)
         cand_key = self._canonical_key(s_cand)
 
+        def _norm_sql_ci(k: str) -> str:
+            if k in ("postgres", "psql"):
+                return "postgresql"
+            return k
+
+        r_c = _norm_sql_ci(tgt_key)
+        c_c = _norm_sql_ci(cand_key)
+
+        non_sub_blocks: Dict[Tuple[str, str], float] = {
+            ("html", "javascript"): 0.30,
+            ("css", "javascript"): 0.30,
+            ("html/css", "javascript"): 0.30,
+            ("seo", "performance marketing"): 0.35,
+            ("financial accounting", "tax accounting"): 0.35,
+            ("ui design", "ux research"): 0.35,
+            ("sales", "business development"): 0.35,
+            ("retail sales", "business development"): 0.35,
+        }
+        if (s_cand, s_tgt) in non_sub_blocks or (c_c, r_c) in non_sub_blocks:
+            cap_val = non_sub_blocks.get((s_cand, s_tgt), non_sub_blocks.get((c_c, r_c), 0.35))
+            return (
+                False,
+                cap_val,
+                TransferDirection.GENERAL,
+                "Kỹ năng liên quan nhưng không thay thế trực tiếp cho yêu cầu cốt lõi",
+            )
+
+        homologous_peers: Dict[frozenset, float] = {
+            frozenset(("postgresql", "mysql")): 0.88,
+            frozenset(("postgresql", "mariadb")): 0.86,
+            frozenset(("mysql", "mariadb")): 0.90,
+            frozenset(("gitlab ci", "github actions")): 0.86,
+        }
+        pair_f = frozenset((r_c, c_c))
+        if r_c != c_c and pair_f in homologous_peers:
+            return (
+                True,
+                homologous_peers[pair_f],
+                TransferDirection.PEER,
+                "Cặp công nghệ tương đồng cùng phân khúc nghiệp vụ",
+            )
+
+        # 0.5 ESCO Multi-Industry Subsumption Hierarchy (Specific Child -> General Parent Concept)
+        from app.services.matching.knowledge_graph import skill_kg
+        sub_ok, sub_credit, sub_expl = skill_kg.get_subsumption_match(target_skill, candidate_skill)
+        if sub_ok:
+            return (
+                True,
+                sub_credit,
+                TransferDirection.DOWNWARD,
+                sub_expl,
+            )
+
         # 1. Explicit directed rules
         if (tgt_key, cand_key) in self._directed_rules:
             credit, direction, note = self._directed_rules[(tgt_key, cand_key)]
@@ -504,17 +574,23 @@ class DirectedSkillTransferEngine:
                     )
 
             # Fast Vector Pre-Filter:
-            # Check fast embedding similarity first. If similarity < 0.68, skills are too dissimilar to justify LLM call.
             from app.services.matching.semantic import semantic_matcher
             raw_sim = float(
                 semantic_matcher.compute_similarity(target_skill.strip(), candidate_skill.strip())
             )
-            if raw_sim < 0.68:
+            llm_ready = False
+            if settings.llm_enabled:
+                from app.services.matching.llm_adjudicator import llm_adjudicator
+                llm_ready = llm_adjudicator.is_available
+
+            # Allow same-domain unseen / Is-A pairs (e.g. specific tool -> parent concept) to reach LLM when sim >= 0.30;
+            # otherwise require strong embedding similarity >= 0.68.
+            min_gate = 0.30 if llm_ready else 0.68
+            if raw_sim < min_gate:
                 return (False, 0.0, TransferDirection.PEER, "Không thuộc phân khúc kỹ năng chuyển giao")
 
-            # Try LLM Adjudicator for borderline / ambiguous unseen skills (raw_sim >= 0.68)
-            from app.services.matching.llm_adjudicator import llm_adjudicator
-            if llm_adjudicator.is_available:
+            # Try LLM Adjudicator for unseen or Is-A skills
+            if llm_ready:
                 llm_judgement = llm_adjudicator.judge_skill_transfer(
                     target_skill=target_skill,
                     candidate_skill=candidate_skill,
@@ -523,7 +599,10 @@ class DirectedSkillTransferEngine:
                 )
                 if llm_judgement is not None:
                     if llm_judgement.is_transferable and llm_judgement.transfer_credit > 0.0:
-                        direction, _ = self._infer_hierarchy_and_direction(s_tgt, s_cand)
+                        if llm_judgement.transfer_credit >= 0.90:
+                            direction = TransferDirection.DOWNWARD
+                        else:
+                            direction, _ = self._infer_hierarchy_and_direction(s_tgt, s_cand)
                         return (
                             True,
                             round(llm_judgement.transfer_credit, 2),
@@ -548,8 +627,13 @@ class DirectedSkillTransferEngine:
                     direction,
                     f"AI nhận diện chuyển giao tương đồng ngữ cảnh đa ngành (Độ khớp: {int(final_credit * 100)}%)"
                 )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning(
+                "[TransferableSkills] Semantic/LLM adjudication failed for '%s' -> '%s': %s",
+                candidate_skill,
+                target_skill,
+                exc,
+            )
 
         return (False, 0.0, TransferDirection.PEER, "Không thuộc phân khúc kỹ năng chuyển giao")
 
@@ -612,10 +696,13 @@ class DirectedSkillTransferEngine:
 
             source_years = float(calc_skill_years_fn(cs_name, cand_profile))
 
+            from app.services.matching.knowledge_graph import skill_kg
+            is_sub, _, _ = skill_kg.get_subsumption_match(target_skill, cs_name)
+
             # Multi-Industry Seniority Gate:
-            # Candidate must have at least 1.0 year in source skill to transfer it as an equivalent peer/tool.
-            # You cannot transfer an unmastered skill (e.g. 0.4 yr Spring Boot, 0.3 yr MISA, 0.3 yr Opera) to an alternate technology.
-            if source_years < 1.0:
+            # Candidate must have at least 1.0 year in source skill to transfer it as an equivalent peer/tool,
+            # EXCEPT strict ESCO Is-A subsumption (e.g. PostgreSQL -> SQL, MISA -> Accounting Software).
+            if source_years < 1.0 and not is_sub:
                 continue
 
             is_trans, credit, direction, explanation = self.check_transferable(

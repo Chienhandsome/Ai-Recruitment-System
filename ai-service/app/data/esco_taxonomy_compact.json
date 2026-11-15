@@ -1,106 +1,1639 @@
 {
   "_metadata": {
     "source": "European Commission ESCO (European Skills, Competences, and Occupations) & O*NET Open Taxonomy",
-    "description": "Standardized canonical hierarchical skill ontology clusters across 14 major economic sectors",
+    "description": "Canonical ESCO/O*NET skill clusters, hierarchical subdomain rules, and cross-domain compatibility matrix",
     "version": "4.0.0"
   },
   "domains": {
     "IT": {
       "name": "Information & Communication Technology",
       "canonical_skills": [
-        "javascript", "typescript", "python", "java", "c#", "golang", "c++", "rust", "php",
-        "react", "next.js", "vue", "nuxt.js", "angular", "svelte", "tailwind css", "html5", "css3",
-        "node.js", "nestjs", "express.js", "fastapi", "django", "spring boot", ".net core",
-        "sql", "postgresql", "mysql", "mongodb", "redis", "elasticsearch",
-        "docker", "kubernetes", "aws", "azure", "gcp", "ci/cd",
-        "machine learning", "deep learning", "pytorch", "tensorflow", "nlp", "computer vision", "llm"
+        "javascript",
+        "typescript",
+        "python",
+        "java",
+        "c#",
+        "golang",
+        "c++",
+        "rust",
+        "php",
+        "react",
+        "next.js",
+        "vue",
+        "nuxt.js",
+        "angular",
+        "svelte",
+        "tailwind css",
+        "html5",
+        "css3",
+        "node.js",
+        "nestjs",
+        "express.js",
+        "fastapi",
+        "django",
+        "spring boot",
+        ".net core",
+        "sql",
+        "postgresql",
+        "mysql",
+        "mongodb",
+        "redis",
+        "elasticsearch",
+        "docker",
+        "kubernetes",
+        "aws",
+        "azure",
+        "gcp",
+        "ci/cd",
+        "machine learning",
+        "deep learning",
+        "pytorch",
+        "tensorflow",
+        "nlp",
+        "computer vision",
+        "llm",
+        "linux",
+        "nginx",
+        "github actions",
+        "gitlab ci",
+        "jenkins",
+        "terraform",
+        "ansible",
+        "prometheus",
+        "grafana",
+        "helm"
       ]
     },
     "Marketing": {
       "name": "Marketing, Growth & Communications",
       "canonical_skills": [
-        "digital marketing", "performance marketing", "facebook ads", "google ads", "tiktok ads",
-        "seo", "content marketing", "google analytics", "brand marketing", "social media marketing"
+        "digital marketing",
+        "performance marketing",
+        "facebook ads",
+        "google ads",
+        "tiktok ads",
+        "seo",
+        "content marketing",
+        "google analytics",
+        "brand marketing",
+        "social media marketing"
       ]
     },
     "Finance": {
       "name": "Finance, Accounting & Banking",
       "canonical_skills": [
-        "corporate accounting", "tax accounting", "auditing", "financial analysis", "financial modeling",
-        "ifrs", "vas", "misa", "credit risk assessment", "internal control"
+        "corporate accounting",
+        "tax accounting",
+        "auditing",
+        "financial analysis",
+        "financial modeling",
+        "ifrs",
+        "vas",
+        "misa",
+        "credit risk assessment",
+        "internal control",
+        "excel",
+        "power bi",
+        "tableau"
       ]
     },
     "Sales": {
       "name": "Sales & Business Development",
       "canonical_skills": [
-        "b2b sales", "b2c sales", "telesales", "crm", "key account management", "lead generation"
+        "b2b sales",
+        "b2c sales",
+        "telesales",
+        "crm",
+        "key account management",
+        "lead generation"
       ]
     },
     "HR": {
       "name": "Human Resources & Talent Management",
       "canonical_skills": [
-        "talent acquisition", "compensation & benefits", "hrbp", "learning & development", "performance management"
+        "talent acquisition",
+        "compensation & benefits",
+        "hrbp",
+        "learning & development",
+        "performance management"
       ]
     },
     "Logistics": {
       "name": "Logistics, Trade & Supply Chain",
       "canonical_skills": [
-        "customs clearance", "freight forwarding", "warehouse management", "procurement", "incoterms", "supply chain management"
+        "customs clearance",
+        "freight forwarding",
+        "warehouse management",
+        "procurement",
+        "incoterms",
+        "supply chain management"
       ]
     },
     "Construction": {
       "name": "Construction & Civil Architecture",
       "canonical_skills": [
-        "autocad", "revit bim", "site supervision", "structural engineering", "quantity surveying", "project management construction"
+        "autocad",
+        "revit bim",
+        "site supervision",
+        "structural engineering",
+        "quantity surveying",
+        "project management construction"
       ]
     },
     "Manufacturing": {
       "name": "Manufacturing & Industrial Automation",
       "canonical_skills": [
-        "plc programming", "lean manufacturing", "qa/qc manufacturing", "cnc machining", "scada", "six sigma"
+        "plc programming",
+        "lean manufacturing",
+        "qa/qc manufacturing",
+        "cnc machining",
+        "scada",
+        "six sigma"
       ]
     },
     "Healthcare": {
       "name": "Healthcare, Medicine & Pharmacy",
       "canonical_skills": [
-        "clinical pharmacy", "gdp/gsp standards", "medical sales", "nursing care", "patient management"
+        "clinical pharmacy",
+        "gdp/gsp standards",
+        "medical sales",
+        "nursing care",
+        "patient management"
       ]
     },
     "Education": {
       "name": "Education, ESL & Academic Training",
       "canonical_skills": [
-        "ielts teaching", "curriculum development", "tesol", "academic counseling", "e-learning management"
+        "ielts teaching",
+        "curriculum development",
+        "tesol",
+        "academic counseling",
+        "e-learning management"
       ]
     },
     "Hospitality": {
       "name": "Hospitality, Tourism & F&B",
       "canonical_skills": [
-        "hotel operations", "food & beverage", "tour operations", "front office management", "event planning"
+        "hotel operations",
+        "food & beverage",
+        "tour operations",
+        "front office management",
+        "event planning"
       ]
     },
     "Legal": {
       "name": "Legal, Compliance & Corporate Governance",
       "canonical_skills": [
-        "corporate law", "contract drafting", "regulatory compliance", "intellectual property", "litigation"
+        "corporate law",
+        "contract drafting",
+        "regulatory compliance",
+        "intellectual property",
+        "litigation"
       ]
     },
     "CustomerService": {
       "name": "Customer Service & Contact Center",
       "canonical_skills": [
-        "customer support", "call center operations", "complaint resolution", "omnichannel support"
+        "customer support",
+        "call center operations",
+        "complaint resolution",
+        "omnichannel support"
       ]
     },
     "RealEstate": {
       "name": "Real Estate & Property Management",
       "canonical_skills": [
-        "real estate brokerage", "property management", "real estate valuation", "leasing operations"
+        "real estate brokerage",
+        "property management",
+        "real estate valuation",
+        "leasing operations"
       ]
     },
     "Design": {
       "name": "Design & Creative Arts",
       "canonical_skills": [
-        "ui/ux design", "graphic design", "3d modeling", "motion design", "design system"
+        "ui/ux design",
+        "graphic design",
+        "3d modeling",
+        "motion design",
+        "design system"
       ]
     }
+  },
+  "subdomain_rules": [
+    {
+      "subdomain": "REAL_ESTATE_BROKERAGE",
+      "keywords": [
+        "bất động sản",
+        "địa ốc",
+        "nhà đất",
+        "sàn giao dịch",
+        "môi giới bất động sản",
+        "môi giới bđs",
+        "real estate broker",
+        "condotel",
+        "đất nền",
+        "novaland",
+        "vinhomes",
+        "căn hộ",
+        "biệt thự"
+      ]
+    },
+    {
+      "subdomain": "SALES_PHARMA_HEALTHCARE",
+      "require_any_parent": [
+        "area sales manager",
+        "asm",
+        "rsm",
+        "nsm",
+        "quản lý bán hàng",
+        "giám sát bán hàng",
+        "sales supervisor",
+        "sales manager",
+        "sales lead",
+        "sales director",
+        "b2b sales",
+        "enterprise b2b",
+        "enterprise sales",
+        "account executive",
+        "key account manager",
+        "business development manager",
+        "business development lead",
+        "quản lý kinh doanh",
+        "trưởng phòng kinh doanh",
+        "kênh phân phối",
+        "nhà phân phối",
+        "npp",
+        "horeca",
+        "foodservice",
+        "sell-in",
+        "sell-out",
+        "điểm bán lẻ",
+        "tổng thầu phân phối",
+        "commercial negotiation",
+        "key accounts",
+        "sales team management",
+        "territory leadership",
+        "solution selling",
+        "sales pipeline"
+      ],
+      "keywords": [
+        "pharma",
+        "dược",
+        "thuốc",
+        "trình dược",
+        "bệnh viện",
+        "kênh etc",
+        "kênh otc",
+        "nhà thuốc"
+      ]
+    },
+    {
+      "subdomain": "SALES_FMCG_CONSUMER",
+      "require_any_parent": [
+        "area sales manager",
+        "asm",
+        "rsm",
+        "nsm",
+        "quản lý bán hàng",
+        "giám sát bán hàng",
+        "sales supervisor",
+        "sales manager",
+        "sales lead",
+        "sales director",
+        "b2b sales",
+        "enterprise b2b",
+        "enterprise sales",
+        "account executive",
+        "key account manager",
+        "business development manager",
+        "business development lead",
+        "quản lý kinh doanh",
+        "trưởng phòng kinh doanh",
+        "kênh phân phối",
+        "nhà phân phối",
+        "npp",
+        "horeca",
+        "foodservice",
+        "sell-in",
+        "sell-out",
+        "điểm bán lẻ",
+        "tổng thầu phân phối",
+        "commercial negotiation",
+        "key accounts",
+        "sales team management",
+        "territory leadership",
+        "solution selling",
+        "sales pipeline"
+      ],
+      "keywords": [
+        "fmcg",
+        "thực phẩm",
+        "đồ uống",
+        "f&b",
+        "bánh kẹo",
+        "gia vị",
+        "hóa mỹ phẩm",
+        "tiêu dùng nhanh",
+        "sauce",
+        "nước mắm",
+        "mì ăn liền",
+        "nước ngọt"
+      ]
+    },
+    {
+      "subdomain": "SALES_B2B_ENTERPRISE",
+      "require_any_parent": [
+        "area sales manager",
+        "asm",
+        "rsm",
+        "nsm",
+        "quản lý bán hàng",
+        "giám sát bán hàng",
+        "sales supervisor",
+        "sales manager",
+        "sales lead",
+        "sales director",
+        "b2b sales",
+        "enterprise b2b",
+        "enterprise sales",
+        "account executive",
+        "key account manager",
+        "business development manager",
+        "business development lead",
+        "quản lý kinh doanh",
+        "trưởng phòng kinh doanh",
+        "kênh phân phối",
+        "nhà phân phối",
+        "npp",
+        "horeca",
+        "foodservice",
+        "sell-in",
+        "sell-out",
+        "điểm bán lẻ",
+        "tổng thầu phân phối",
+        "commercial negotiation",
+        "key accounts",
+        "sales team management",
+        "territory leadership",
+        "solution selling",
+        "sales pipeline"
+      ],
+      "keywords": [
+        "b2b",
+        "enterprise",
+        "doanh nghiệp",
+        "khách hàng doanh nghiệp",
+        "giải pháp b2b",
+        "thiết bị",
+        "account executive",
+        "solution selling",
+        "crm"
+      ]
+    },
+    {
+      "subdomain": "SALES_DISTRIBUTION_CHANNELS",
+      "require_any_parent": [
+        "area sales manager",
+        "asm",
+        "rsm",
+        "nsm",
+        "quản lý bán hàng",
+        "giám sát bán hàng",
+        "sales supervisor",
+        "sales manager",
+        "sales lead",
+        "sales director",
+        "b2b sales",
+        "enterprise b2b",
+        "enterprise sales",
+        "account executive",
+        "key account manager",
+        "business development manager",
+        "business development lead",
+        "quản lý kinh doanh",
+        "trưởng phòng kinh doanh",
+        "kênh phân phối",
+        "nhà phân phối",
+        "npp",
+        "horeca",
+        "foodservice",
+        "sell-in",
+        "sell-out",
+        "điểm bán lẻ",
+        "tổng thầu phân phối",
+        "commercial negotiation",
+        "key accounts",
+        "sales team management",
+        "territory leadership",
+        "solution selling",
+        "sales pipeline"
+      ],
+      "keywords": [],
+      "is_parent_fallback": true
+    },
+    {
+      "subdomain": "SALES_FMCG_CONSUMER",
+      "require_all_groups": [
+        [
+          "fmcg",
+          "tiêu dùng nhanh"
+        ],
+        [
+          "sales",
+          "bán hàng",
+          "kinh doanh",
+          "thị trường",
+          "phân phối"
+        ]
+      ]
+    },
+    {
+      "subdomain": "SALES_PHARMA_HEALTHCARE",
+      "keywords": [
+        "trình dược viên",
+        "trình dược y tế",
+        "sales pharma",
+        "quản lý trình dược"
+      ]
+    },
+    {
+      "subdomain": "DESIGN_UI_UX",
+      "keywords": [
+        "figma",
+        "ui/ux",
+        "design system",
+        "wireframe",
+        "wireframing",
+        "prototyping",
+        "product design",
+        "ux design",
+        "ui design",
+        "ui designer",
+        "ux designer",
+        "product designer",
+        "user research",
+        "ux research",
+        "usability testing",
+        "interaction design"
+      ]
+    },
+    {
+      "subdomain": "DESIGN_3D_GAME_ART",
+      "keywords": [
+        "3d artist",
+        "blender",
+        "maya",
+        "3d animation",
+        "game art",
+        "concept art"
+      ]
+    },
+    {
+      "subdomain": "DESIGN_GRAPHIC_BRANDING",
+      "keywords": [
+        "graphic designer",
+        "graphic design",
+        "illustrator",
+        "photoshop",
+        "thiết kế đồ họa",
+        "in ấn",
+        "branding",
+        "art director"
+      ]
+    },
+    {
+      "subdomain": "HR_RECRUITMENT_TALENT",
+      "keywords": [
+        "tuyển dụng",
+        "recruiter",
+        "headhunt",
+        "talent acquisition",
+        "sourcing",
+        "hrbp",
+        "hr business partner",
+        "hr manager",
+        "hr lead",
+        "hr director",
+        "hr consultant",
+        "hr specialist",
+        "employer branding",
+        "onboarding"
+      ]
+    },
+    {
+      "subdomain": "HR_COMPENSATION_BENEFITS",
+      "keywords": [
+        "c&b",
+        "lương thưởng",
+        "phúc lợi",
+        "bảo hiểm xã hội",
+        "payroll",
+        "compensation",
+        "labor law",
+        "luật lao động"
+      ]
+    },
+    {
+      "subdomain": "HR_GENERAL_OPERATIONS",
+      "keywords": [
+        "hành chính nhân sự",
+        "hr generalist",
+        "văn hóa doanh nghiệp",
+        "employee relations",
+        "human resources",
+        "performance management"
+      ]
+    },
+    {
+      "subdomain": "FIN_INVESTMENT_BANKING",
+      "keywords": [
+        "chứng khoán",
+        "định giá cổ phiếu",
+        "equity research",
+        "equity analyst",
+        "cfa",
+        "quỹ đầu tư",
+        "investment banking",
+        "investment associate",
+        "investment analyst",
+        "private equity",
+        "venture capital",
+        "portfolio manager",
+        "bloomberg",
+        "m&a",
+        "thẩm định đầu tư",
+        "dcf modeling",
+        "lbo valuation",
+        "stock picking"
+      ]
+    },
+    {
+      "subdomain": "FIN_AP_AR_OPERATIONS",
+      "keywords": [
+        "accounts payable",
+        "accounts receivable",
+        "ap specialist",
+        "ar specialist",
+        "invoice processing",
+        "3-way matching"
+      ]
+    },
+    {
+      "subdomain": "FIN_AUDIT_INTERNAL_CONTROL",
+      "keywords": [
+        "kiểm toán",
+        "auditing",
+        "external audit",
+        "big 4",
+        "soát xét",
+        "internal audit",
+        "kiểm soát nội bộ"
+      ]
+    },
+    {
+      "subdomain": "FIN_TAX_ACCOUNTING",
+      "keywords": [
+        "kế toán",
+        "quyết toán thuế",
+        "báo cáo thuế",
+        "hạch toán",
+        "kế toán misa",
+        "misa sme",
+        "sổ sách kế toán",
+        "thuế tndn",
+        "tax accountant",
+        "general accountant",
+        "financial accountant",
+        "senior accountant",
+        "chief accountant",
+        "kế toán trưởng",
+        "cpa việt nam",
+        "chứng chỉ cpa",
+        "general ledger",
+        "financial reporting",
+        "tax compliance",
+        "corporate income tax",
+        "account reconciliation",
+        "sap fico",
+        "vas"
+      ]
+    },
+    {
+      "subdomain": "FIN_RETAIL_BANKING",
+      "keywords": [
+        "ngân hàng bán lẻ",
+        "thẩm định tín dụng",
+        "credit risk",
+        "teller",
+        "giao dịch viên",
+        "tín dụng ngân hàng",
+        "hồ sơ vay tín chấp",
+        "tín dụng thế chấp"
+      ]
+    },
+    {
+      "subdomain": "LOG_WAREHOUSE_WMS",
+      "keywords": [
+        "kho bãi",
+        "wms",
+        "quản lý kho",
+        "inventory",
+        "inventory management",
+        "kho vận",
+        "warehouse",
+        "warehouse management",
+        "fulfillment",
+        "supply chain",
+        "supply chain planning",
+        "demand forecasting",
+        "logistics",
+        "3pl"
+      ]
+    },
+    {
+      "subdomain": "LOG_CUSTOMS_FORWARDING",
+      "keywords": [
+        "xuất nhập khẩu",
+        "hải quan",
+        "forwarding",
+        "import export",
+        "freight",
+        "incoterms",
+        "customs clearance",
+        "bill of lading"
+      ]
+    },
+    {
+      "subdomain": "LOG_FLEET_TRANSPORT",
+      "keywords": [
+        "đội xe",
+        "fleet",
+        "vận tải",
+        "giao nhận",
+        "last mile",
+        "tài xế",
+        "tms"
+      ]
+    },
+    {
+      "subdomain": "MFG_AUTOMATION_PLC",
+      "keywords": [
+        "plc",
+        "scada",
+        "tự động hóa",
+        "kỹ sư điện tự động",
+        "automation engineer",
+        "automation & quality",
+        "industrial automation",
+        "hmi"
+      ]
+    },
+    {
+      "subdomain": "MFG_QUALITY_CONTROL",
+      "keywords": [
+        "qa/qc",
+        "quản lý chất lượng",
+        "iso 9001",
+        "kiểm soát chất lượng",
+        "qc nhà máy",
+        "lean manufacturing",
+        "six sigma",
+        "kaizen",
+        "fmea",
+        "spc",
+        "iatf 16949"
+      ]
+    },
+    {
+      "subdomain": "MFG_PLANT_OPERATIONS",
+      "keywords": [
+        "quản đốc",
+        "sản xuất nhà máy",
+        "dây chuyền sản xuất",
+        "plant manager",
+        "lean 5s",
+        "preventive maintenance",
+        "bảo trì nhà máy"
+      ]
+    },
+    {
+      "subdomain": "HOSP_HOTEL_RESORT",
+      "keywords": [
+        "khách sạn",
+        "hotel manager",
+        "hotel",
+        "resort",
+        "tiền sảnh",
+        "front office",
+        "front desk",
+        "buồng phòng",
+        "housekeeping",
+        "guest experience",
+        "guest relations",
+        "opera pms",
+        "concierge",
+        "night audit",
+        "hospitality"
+      ]
+    },
+    {
+      "subdomain": "HOSP_FB_RESTAURANT",
+      "keywords": [
+        "nhà hàng",
+        "bếp trưởng",
+        "executive chef",
+        "sous chef",
+        "culinary",
+        "barista",
+        "phục vụ bàn",
+        "quản lý nhà hàng",
+        "restaurant manager"
+      ]
+    },
+    {
+      "subdomain": "MKT_MOBILE_GAMING_UA",
+      "keywords": [
+        "app install",
+        "cpi",
+        "appsflyer",
+        "adjust",
+        "skadnetwork",
+        "unity ads",
+        "game marketing",
+        "mobile game marketing",
+        "game ua"
+      ],
+      "require_all_groups": [
+        [
+          "game",
+          "gaming"
+        ],
+        [
+          "marketing",
+          "ua",
+          "acquisition",
+          "user acquisition",
+          "ads",
+          "publisher",
+          "phát hành"
+        ]
+      ]
+    },
+    {
+      "subdomain": "MKT_B2B_SAAS",
+      "keywords": [
+        "b2b marketing",
+        "b2b saas",
+        "lead gen",
+        "mql",
+        "sql lead",
+        "hubspot"
+      ]
+    },
+    {
+      "subdomain": "MKT_AGENCY_SERVICES",
+      "keywords": [
+        "agency",
+        "media planner",
+        "tài khoản khách hàng",
+        "nhãn hàng",
+        "media executive"
+      ]
+    },
+    {
+      "subdomain": "MKT_ECOMMERCE_D2C",
+      "keywords": [
+        "performance marketing",
+        "performance marketer",
+        "digital marketing",
+        "digital marketer",
+        "growth marketing",
+        "growth marketer",
+        "user acquisition",
+        "paid media",
+        "paid ads",
+        "google ads",
+        "meta ads",
+        "facebook ads",
+        "tiktok ads",
+        "roas",
+        "sem",
+        "ppc",
+        "seo",
+        "ga4",
+        "google analytics",
+        "e-commerce",
+        "ecommerce",
+        "d2c",
+        "shopee",
+        "tiktok shop",
+        "shopify",
+        "lazada",
+        "bán lẻ trực tuyến",
+        "giỏ hàng"
+      ]
+    },
+    {
+      "subdomain": "MKT_SOCIAL_CONTENT",
+      "keywords": [
+        "content writer",
+        "content marketing",
+        "fanpage",
+        "social media",
+        "post engagement",
+        "livestream",
+        "canva",
+        "copywriter",
+        "copywriting"
+      ]
+    },
+    {
+      "subdomain": "IT_AI_DATA_SCIENCE",
+      "keywords": [
+        "data analyst",
+        "bi engineer",
+        "business intelligence",
+        "power bi",
+        "tableau",
+        "data modeling",
+        "etl",
+        "data warehouse",
+        "bigquery",
+        "snowflake",
+        "dbt",
+        "airflow",
+        "looker",
+        "data analytics",
+        "data science",
+        "data scientist",
+        "data engineer",
+        "ai engineer",
+        "machine learning",
+        "deep learning",
+        "nlp",
+        "llm",
+        "pytorch",
+        "tensorflow"
+      ]
+    },
+    {
+      "subdomain": "IT_FULLSTACK_DEV",
+      "keywords": [
+        "fullstack",
+        "full stack",
+        "full-stack",
+        "web developer",
+        "lập trình web",
+        "kỹ sư phần mềm",
+        "software engineer",
+        "lập trình viên",
+        "thực tập sinh lập trình viên",
+        "thực tập sinh lập trình",
+        "thực tập sinh phần mềm"
+      ]
+    },
+    {
+      "subdomain": "IT_MOBILE_APP",
+      "keywords": [
+        "flutter",
+        "dart",
+        "react native",
+        "react-native",
+        "mobile developer",
+        "mobile app",
+        "lập trình mobile",
+        "lập trình di động",
+        "swiftui",
+        "jetpack compose",
+        "ios developer",
+        "android developer",
+        "lập trình ios",
+        "lập trình android",
+        "swift",
+        "kotlin",
+        "xcode",
+        "objective-c",
+        "cocoapods"
+      ],
+      "regex_patterns": [
+        "\\b(?:ios|android)\\s+(?:developer|engineer|dev|app|application|sdk)\\b"
+      ]
+    },
+    {
+      "subdomain": "IT_FRONTEND_WEB",
+      "keywords": [
+        "react",
+        "vue",
+        "nextjs",
+        "next.js",
+        "angular",
+        "frontend",
+        "front-end",
+        "html/css",
+        "tailwind",
+        "ui developer"
+      ]
+    },
+    {
+      "subdomain": "IT_BACKEND_SYSTEMS",
+      "keywords": [
+        "java",
+        "spring",
+        "spring boot",
+        "backend",
+        "back-end",
+        "microservices",
+        "postgresql",
+        "kafka",
+        "redis",
+        "golang",
+        "nodejs",
+        "node.js",
+        "rest api"
+      ]
+    },
+    {
+      "subdomain": "IT_DEVOPS_CLOUD",
+      "keywords": [
+        "devops",
+        "kubernetes",
+        "docker",
+        "ci/cd",
+        "aws",
+        "terraform",
+        "cloud architect",
+        "sysadmin",
+        "sre"
+      ]
+    },
+    {
+      "subdomain": "IT_EMBEDDED_FIRMWARE",
+      "keywords": [
+        "embedded",
+        "firmware",
+        "iot",
+        "microcontroller",
+        "stm32",
+        "arm cortex",
+        "rtos",
+        "c/c++",
+        "phần cứng"
+      ]
+    },
+    {
+      "subdomain": "EDU_ACADEMIC_ESL",
+      "keywords": [
+        "academic english",
+        "celta",
+        "tesol",
+        "tiếng anh học thuật",
+        "giáo viên tiếng anh",
+        "english teacher",
+        "esl teacher",
+        "ielts instructor",
+        "ielts teacher"
+      ]
+    },
+    {
+      "subdomain": "EDU_EARLY_CHILDHOOD_K12",
+      "keywords": [
+        "mầm non",
+        "montessori",
+        "tiểu học",
+        "k12",
+        "giáo viên tiểu học"
+      ]
+    },
+    {
+      "subdomain": "EDU_CORPORATE_TRAINING",
+      "keywords": [
+        "đào tạo nội bộ",
+        "corporate trainer",
+        "instructional design",
+        "l&d"
+      ]
+    },
+    {
+      "subdomain": "MED_CLINICAL_DOCTOR",
+      "keywords": [
+        "bác sĩ",
+        "chẩn đoán lâm sàng",
+        "khám chữa bệnh",
+        "doctor",
+        "medical practitioner",
+        "physician"
+      ]
+    },
+    {
+      "subdomain": "MED_PHARMACEUTICAL",
+      "keywords": [
+        "dược sĩ",
+        "dược lâm sàng",
+        "pharmacist",
+        "clinical pharmacist"
+      ]
+    },
+    {
+      "subdomain": "MED_NURSING_CARE",
+      "keywords": [
+        "điều dưỡng",
+        "y tá",
+        "chăm sóc bệnh nhân",
+        "nursing",
+        "registered nurse"
+      ]
+    },
+    {
+      "subdomain": "LAW_CORPORATE_LEGAL",
+      "keywords": [
+        "luật sư",
+        "hợp đồng thương mại",
+        "pháp chế doanh nghiệp",
+        "corporate legal",
+        "m&a legal",
+        "legal counsel"
+      ]
+    },
+    {
+      "subdomain": "LAW_INTELLECTUAL_PROPERTY",
+      "keywords": [
+        "sở hữu trí tuệ",
+        "patent",
+        "bản quyền",
+        "trademark",
+        "ip attorney"
+      ]
+    },
+    {
+      "subdomain": "LAW_REGULATORY_COMPLIANCE",
+      "keywords": [
+        "pháp chế tuân thủ",
+        "regulatory compliance",
+        "legal compliance",
+        "pháp lý rủi ro"
+      ]
+    },
+    {
+      "subdomain": "REAL_CIVIL_CONSTRUCTION",
+      "keywords": [
+        "kỹ sư xây dựng",
+        "chỉ huy trưởng",
+        "thi công công trình",
+        "civil engineer",
+        "autocad xây dựng",
+        "structural engineer"
+      ]
+    },
+    {
+      "subdomain": "AGRI_CROP_FARMING",
+      "keywords": [
+        "trồng trọt",
+        "nông nghiệp công nghệ cao",
+        "nhà màng",
+        "thổ nhưỡng",
+        "cây trồng",
+        "agritech",
+        "agronomist"
+      ]
+    },
+    {
+      "subdomain": "AGRI_LIVESTOCK_VET",
+      "keywords": [
+        "chăn nuôi",
+        "thú y",
+        "thức ăn chăn nuôi",
+        "gia súc",
+        "gia cầm",
+        "veterinary",
+        "veterinarian"
+      ]
+    },
+    {
+      "subdomain": "CS_CUSTOMER_CARE",
+      "keywords": [
+        "cskh",
+        "chăm sóc khách hàng",
+        "call center",
+        "tổng đài",
+        "customer support",
+        "customer service"
+      ]
+    },
+    {
+      "subdomain": "CS_TECH_HELPDESK",
+      "keywords": [
+        "it support",
+        "helpdesk",
+        "hỗ trợ kỹ thuật",
+        "cài đặt phần cứng"
+      ]
+    }
+  ],
+  "domain_compatibility": {
+    "general_compatibility": 0.85,
+    "cross_family_default": 0.15,
+    "intra_family_default": 0.65,
+    "cross_family_rules": [
+      {
+        "a": "MFG_AUTOMATION",
+        "b": "IT_EMBEDDED",
+        "score": 0.65
+      },
+      {
+        "a": "MFG_",
+        "b": "REAL_CIVIL",
+        "score": 0.5
+      },
+      {
+        "a": "DESIGN_UI_UX",
+        "b": [
+          "IT_FRONTEND",
+          "IT_FULLSTACK"
+        ],
+        "score": 0.55
+      },
+      {
+        "a": "IT_BACKEND",
+        "b": "DESIGN_UI_UX",
+        "score": 0.4
+      },
+      {
+        "a": "SALES_FMCG",
+        "b": "MED_PHARMACEUTICAL",
+        "score": 0.75
+      },
+      {
+        "a": "SALES_",
+        "b": "MKT_",
+        "score": 0.65
+      },
+      {
+        "a": "SALES_",
+        "b": "HOSP_",
+        "score": 0.6
+      },
+      {
+        "a": "HOSP_",
+        "b": "CS_",
+        "score": 0.6
+      },
+      {
+        "a": "HR_",
+        "b": [
+          "EDU_CORPORATE",
+          "LAW_CORPORATE"
+        ],
+        "score": 0.55
+      },
+      {
+        "a": "LOG_",
+        "b": [
+          "MFG_",
+          "SALES_"
+        ],
+        "score": 0.55
+      },
+      {
+        "a": "SALES_",
+        "b": "REAL_",
+        "score": 0.35
+      }
+    ],
+    "intra_family_rules": {
+      "IT": {
+        "default": 0.55,
+        "ordered_rules": [
+          {
+            "any_has": "FULLSTACK",
+            "and_any_has": "EMBEDDED",
+            "score": 0.48
+          },
+          {
+            "pair": [
+              "FULLSTACK",
+              "BACKEND"
+            ],
+            "score": 0.95
+          },
+          {
+            "pair": [
+              "FULLSTACK",
+              "FRONTEND"
+            ],
+            "score": 0.95
+          },
+          {
+            "pair": [
+              "FULLSTACK",
+              "MOBILE"
+            ],
+            "score": 0.95
+          },
+          {
+            "any_has": "FULLSTACK",
+            "score": 0.7
+          },
+          {
+            "pair": [
+              "MOBILE",
+              "FRONTEND"
+            ],
+            "score": 0.95
+          },
+          {
+            "pair": [
+              "MOBILE",
+              "BACKEND"
+            ],
+            "score": 0.85
+          },
+          {
+            "pair": [
+              "FRONTEND",
+              "BACKEND"
+            ],
+            "score": 0.85
+          },
+          {
+            "pair": [
+              "DEVOPS",
+              "BACKEND"
+            ],
+            "score": 0.85
+          },
+          {
+            "pair": [
+              "AI",
+              "BACKEND"
+            ],
+            "score": 0.8
+          },
+          {
+            "pair": [
+              "DEVOPS",
+              "AI"
+            ],
+            "score": 0.5
+          },
+          {
+            "any_has": "EMBEDDED",
+            "score": 0.48
+          }
+        ]
+      },
+      "MKT": {
+        "default": 0.85,
+        "ordered_rules": [
+          {
+            "pair": [
+              "AGENCY",
+              "ECOMMERCE"
+            ],
+            "score": 0.9
+          },
+          {
+            "pair": [
+              "B2B",
+              "ECOMMERCE"
+            ],
+            "score": 0.85
+          },
+          {
+            "any_has": "CONTENT",
+            "score": 0.55
+          },
+          {
+            "any_has": "GAMING",
+            "score": 0.55
+          }
+        ]
+      },
+      "FIN": {
+        "default": 0.75,
+        "ordered_rules": [
+          {
+            "pair": [
+              "TAX",
+              "AUDIT"
+            ],
+            "score": 0.85
+          },
+          {
+            "pair": [
+              "TAX",
+              "AP_AR"
+            ],
+            "score": 0.7
+          },
+          {
+            "pair": [
+              "TAX",
+              "INVESTMENT"
+            ],
+            "score": 0.35
+          },
+          {
+            "pair": [
+              "TAX",
+              "RETAIL"
+            ],
+            "score": 0.35
+          },
+          {
+            "pair": [
+              "RETAIL",
+              "INVESTMENT"
+            ],
+            "score": 0.5
+          }
+        ]
+      },
+      "MED": {
+        "default": 0.65,
+        "ordered_rules": [
+          {
+            "pair": [
+              "CLINICAL",
+              "PHARMACEUTICAL"
+            ],
+            "score": 0.6
+          },
+          {
+            "pair": [
+              "CLINICAL",
+              "NURSING"
+            ],
+            "score": 0.65
+          }
+        ]
+      },
+      "LOG": {
+        "default": 0.85,
+        "ordered_rules": [
+          {
+            "pair": [
+              "WAREHOUSE",
+              "CUSTOMS"
+            ],
+            "score": 0.9
+          },
+          {
+            "pair": [
+              "FLEET",
+              "WAREHOUSE"
+            ],
+            "score": 0.85
+          }
+        ]
+      },
+      "HR": {
+        "default": 0.88,
+        "ordered_rules": []
+      },
+      "LAW": {
+        "default": 0.65,
+        "ordered_rules": [
+          {
+            "pair": [
+              "CORPORATE",
+              "INTELLECTUAL"
+            ],
+            "score": 0.7
+          },
+          {
+            "pair": [
+              "CORPORATE",
+              "REGULATORY"
+            ],
+            "score": 0.8
+          }
+        ]
+      },
+      "MFG": {
+        "default": 0.9,
+        "ordered_rules": []
+      },
+      "HOSP": {
+        "default": 0.65,
+        "ordered_rules": [
+          {
+            "pair": [
+              "HOTEL",
+              "FB"
+            ],
+            "score": 0.75
+          }
+        ]
+      },
+      "REAL": {
+        "default": 0.65,
+        "ordered_rules": [
+          {
+            "pair": [
+              "PROPERTY",
+              "CIVIL"
+            ],
+            "score": 0.45
+          }
+        ]
+      },
+      "AGRI": {
+        "default": 0.65,
+        "ordered_rules": [
+          {
+            "pair": [
+              "CROP",
+              "LIVESTOCK"
+            ],
+            "score": 0.55
+          }
+        ]
+      },
+      "CS": {
+        "default": 0.65,
+        "ordered_rules": [
+          {
+            "pair": [
+              "CUSTOMER",
+              "TECH"
+            ],
+            "score": 0.65
+          }
+        ]
+      },
+      "SALES": {
+        "default": 0.85,
+        "ordered_rules": [
+          {
+            "pair": [
+              "FMCG",
+              "DISTRIBUTION"
+            ],
+            "score": 0.95
+          },
+          {
+            "pair": [
+              "FMCG",
+              "PHARMA"
+            ],
+            "score": 0.75
+          },
+          {
+            "pair": [
+              "DISTRIBUTION",
+              "PHARMA"
+            ],
+            "score": 0.8
+          },
+          {
+            "pair": [
+              "B2B",
+              "FMCG"
+            ],
+            "score": 0.7
+          }
+        ]
+      }
+    }
+  },
+  "discrete_entities": [
+    ".net",
+    ".net core",
+    "angular",
+    "ansible",
+    "asp.net",
+    "autocad",
+    "aws",
+    "azure",
+    "bootstrap",
+    "bravo",
+    "c#",
+    "c++",
+    "ci/cd",
+    "css3",
+    "django",
+    "docker",
+    "dotnet",
+    "dynamics 365",
+    "elasticsearch",
+    "excel",
+    "express.js",
+    "ezcloud",
+    "facebook ads",
+    "fast",
+    "fastapi",
+    "fidelio",
+    "figma",
+    "flask",
+    "gcp",
+    "github actions",
+    "gitlab ci",
+    "go",
+    "golang",
+    "google ads",
+    "google analytics",
+    "grafana",
+    "graphql",
+    "helm",
+    "html5",
+    "hubspot",
+    "illustrator",
+    "incoterms",
+    "java",
+    "javascript",
+    "jenkins",
+    "k8s",
+    "kafka",
+    "kotlin",
+    "kubernetes",
+    "laravel",
+    "linux",
+    "misa",
+    "mongodb",
+    "mysql",
+    "nestjs",
+    "next.js",
+    "nginx",
+    "node.js",
+    "nuxt.js",
+    "opera",
+    "opera pms",
+    "oracle erp",
+    "photoshop",
+    "php",
+    "plc programming",
+    "postgresql",
+    "power bi",
+    "prometheus",
+    "python",
+    "pytorch",
+    "rabbitmq",
+    "react",
+    "redis",
+    "revit bim",
+    "ruby",
+    "rust",
+    "salesforce",
+    "sap",
+    "sap fico",
+    "scada",
+    "sketch",
+    "smile",
+    "smile pms",
+    "solidworks",
+    "spring",
+    "spring boot",
+    "sql server",
+    "svelte",
+    "swift",
+    "tableau",
+    "tailwind",
+    "tailwind css",
+    "tensorflow",
+    "terraform",
+    "tiktok ads",
+    "tms",
+    "typescript",
+    "vcis",
+    "vnaccs",
+    "vue",
+    "wms"
+  ],
+  "subsumption_hierarchy": {
+    "sql": ["postgresql", "postgres", "mysql", "mariadb", "sql server", "mssql", "oracle", "sqlite", "t-sql", "pl/sql"],
+    "nosql": ["mongodb", "redis", "dynamodb", "cassandra", "couchdb", "elasticsearch"],
+    "database": ["sql", "nosql", "postgresql", "mysql", "mariadb", "sql server", "oracle", "sqlite", "mongodb", "redis", "elasticsearch"],
+    "cloud": ["aws", "amazon web services", "azure", "microsoft azure", "gcp", "google cloud", "google cloud platform"],
+    "ci/cd": ["github actions", "gitlab ci", "jenkins", "circleci", "azure devops", "argo cd"],
+    "containerization": ["docker", "podman", "containerd", "kubernetes", "k8s"],
+    "container orchestration": ["kubernetes", "k8s", "helm", "docker swarm"],
+    "javascript": ["typescript", "react", "next.js", "vue", "nuxt.js", "angular", "svelte", "node.js", "express.js", "nestjs"],
+    "python": ["fastapi", "django", "flask", "pytorch", "tensorflow", "pandas", "scikit-learn"],
+    "java": ["spring", "spring boot"],
+    "c#": [".net", ".net core", "asp.net", "asp.net core"],
+    "deep learning": ["pytorch", "tensorflow", "keras"],
+    "machine learning": ["deep learning", "pytorch", "tensorflow", "scikit-learn", "xgboost"],
+    "performance marketing": ["facebook ads", "meta ads", "google ads", "tiktok ads", "google pmax"],
+    "paid media": ["facebook ads", "meta ads", "google ads", "tiktok ads"],
+    "digital marketing": ["performance marketing", "seo", "content marketing", "social media marketing", "google analytics"],
+    "accounting software": ["misa", "fast", "bravo", "sap fico", "oracle erp", "quickbooks", "xero"],
+    "phần mềm kế toán": ["misa", "fast", "bravo", "sap fico", "oracle erp"],
+    "erp": ["sap", "sap fico", "oracle erp", "odoo", "microsoft dynamics"],
+    "data visualization": ["power bi", "tableau", "looker"],
+    "bi": ["power bi", "tableau", "looker"],
+    "crm": ["salesforce", "hubspot", "zoho crm", "microsoft dynamics"],
+    "sales": ["b2b sales", "b2c sales", "key account management", "telesales"],
+    "customs clearance": ["vnaccs", "vcis", "ecus5"],
+    "khai báo hải quan": ["vnaccs", "vcis", "ecus5"],
+    "warehouse management": ["wms", "sap wm"],
+    "supply chain management": ["wms", "tms", "incoterms", "procurement"],
+    "pms": ["opera", "opera pms", "smile", "smile pms", "fidelio"],
+    "hotel management system": ["opera", "opera pms", "smile", "smile pms", "fidelio"],
+    "ui design": ["figma", "sketch", "adobe xd"],
+    "graphic design": ["photoshop", "adobe photoshop", "illustrator", "adobe illustrator", "canva"],
+    "cad": ["autocad", "solidworks", "revit bim", "catia"],
+    "bim": ["revit", "revit bim", "navisworks"],
+    "industrial automation": ["plc programming", "scada"]
   }
 }

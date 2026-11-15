@@ -1,9 +1,15 @@
 'use client';
 
+import { jobModerationStatusLabels, recruiterJobStatusActions } from './jobs/recruiter-jobs-state';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Plus, Search, Eye, Pencil, ChevronLeft, ChevronRight, TrendingUp, Calendar, Clock, AlertTriangle, Users, MoreHorizontal } from 'lucide-react';
 import type { JobsResponse, JobPostingData } from '@/lib/recruiter-api';
 import { updateRecruiterJob, getRecruiterJobs } from '@/lib/recruiter-api';
+import {
+  createJobsRequestTracker,
+  formatJobsLoadError,
+  isAbortError,
+} from './jobs/recruiter-jobs-state';
 import { CreateJobWizard } from './CreateJobWizard';
 import { JobDetailView } from './JobDetailView';
 import { AdjustJobQuotaModal } from './jobs/AdjustJobQuotaModal';
@@ -33,6 +39,7 @@ export function JobsWorkspace({
 }: JobsWorkspaceProps) {
   const [data, setData] = useState<JobsResponse | null>(initialData);
   const [loading, setLoading] = useState(!initialData);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [isWizardOpen, setIsWizardOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>(initialStatus);
@@ -43,6 +50,14 @@ export function JobsWorkspace({
   const [adjustQuotaJob, setAdjustQuotaJob] = useState<JobPostingData | null>(null);
   const [extendExpiryJob, setExtendExpiryJob] = useState<JobPostingData | null>(null);
   const isFirstMount = useRef(true);
+  const requestTrackerRef = useRef(createJobsRequestTracker());
+
+  useEffect(() => {
+    const tracker = requestTrackerRef.current;
+    return () => {
+      tracker.abortCurrent();
+    };
+  }, []);
 
   useEffect(() => {
     if (externalJobId !== undefined) {
@@ -63,6 +78,8 @@ export function JobsWorkspace({
   const tabs = [
     { id: 'ALL', label: 'Tất cả' },
     { id: 'DRAFT', label: 'Bản nháp' },
+    { id: 'PENDING_REVIEW', label: 'Chờ duyệt' },
+    { id: 'CHANGES_REQUESTED', label: 'Cần chỉnh sửa' },
     { id: 'PUBLISHED', label: 'Đang mở' },
     { id: 'PAUSED', label: 'Tạm dừng' },
     { id: 'CLOSED', label: 'Đã đóng' },
@@ -71,19 +88,35 @@ export function JobsWorkspace({
   const loadJobs = useCallback(
     async (status: string, searchQuery: string, targetPage: number) => {
       if (!token) return;
+      const { requestId, signal } = requestTrackerRef.current.nextRequest();
       setLoading(true);
+      setLoadError(null);
       try {
-        const result = await getRecruiterJobs(token, {
-          page: targetPage,
-          limit: 10,
-          status: status === 'ALL' ? undefined : status,
-          search: searchQuery.trim() || undefined,
-        });
+        const result = await getRecruiterJobs(
+          token,
+          {
+            page: targetPage,
+            limit: 10,
+            status: status === 'ALL' ? undefined : status,
+            search: searchQuery.trim() || undefined,
+          },
+          { signal },
+        );
+        if (!requestTrackerRef.current.isCurrent(requestId, signal)) {
+          return;
+        }
         setData(result);
+        setLoadError(null);
       } catch (err) {
+        if (isAbortError(err) || !requestTrackerRef.current.isCurrent(requestId, signal)) {
+          return;
+        }
         console.error('Failed to load recruiter jobs:', err);
+        setLoadError(formatJobsLoadError(err));
       } finally {
-        setLoading(false);
+        if (requestTrackerRef.current.isCurrent(requestId, signal)) {
+          setLoading(false);
+        }
       }
     },
     [token],
@@ -117,7 +150,7 @@ export function JobsWorkspace({
       loadJobs(activeTab, search, page);
     } catch (err) {
       console.error('Failed to change status', err);
-      alert('Cập nhật trạng thái thất bại');
+      alert(err instanceof Error ? err.message : 'Cập nhật trạng thái thất bại');
     }
   };
 
@@ -191,11 +224,10 @@ export function JobsWorkspace({
                 setActiveTab(tab.id);
                 setPage(1);
               }}
-              className={`px-4 py-2 text-xs font-bold rounded-lg whitespace-nowrap transition-all ${
-                activeTab === tab.id
+              className={`px-4 py-2 text-xs font-bold rounded-lg whitespace-nowrap transition-all ${activeTab === tab.id
                   ? 'bg-[#2563EB] text-white shadow-md'
                   : 'text-[#1F2937] hover:text-[#2563EB] hover:bg-white/60'
-              }`}
+                }`}
             >
               {tab.label}
             </button>
@@ -226,7 +258,25 @@ export function JobsWorkspace({
       <div className="flex-1 overflow-auto p-6">
         {loading ? (
           <div className="flex justify-center items-center h-40">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#2563EB]"></div>
+          </div>
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="flex flex-col items-center justify-center h-64 rounded-2xl border border-red-200 bg-red-50/50 px-6 text-center"
+          >
+            <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center mb-4 border border-red-200 shadow-sm">
+              <AlertTriangle className="w-6 h-6 text-red-600" />
+            </div>
+            <h3 className="text-base font-bold text-[#1F2937]">Không thể tải danh sách bài đăng</h3>
+            <p className="text-xs text-slate-600 mt-1 max-w-md">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => loadJobs(activeTab, search, page)}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors"
+            >
+              Thử lại
+            </button>
           </div>
         ) : data?.data && data.data.length > 0 ? (
           <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm">
@@ -329,11 +379,10 @@ export function JobsWorkspace({
                       <td className="px-4 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <div>
                           <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold border ${
-                              isQuotaReached
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold border ${isQuotaReached
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                                 : 'bg-[#EFF6FF] text-[#2563EB] border-blue-200'
-                            }`}
+                              }`}
                           >
                             <Users className="w-3.5 h-3.5" />
                             {hired}/{target} {isQuotaReached ? '(Đã đủ)' : ''}
@@ -363,22 +412,10 @@ export function JobsWorkspace({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex flex-col gap-1">
-                          <select
-                            aria-label={`Trạng thái của ${job.title}`}
-                            value={job.status}
-                            onChange={(e) => handleStatusChange(job.id, e.target.value)}
-                            className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-                              job.status === 'PUBLISHED'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                : 'bg-slate-50 text-slate-700 border-slate-300'
-                            }`}
-                          >
-                            <option value="DRAFT">Bản nháp</option>
-                            <option value="PUBLISHED">Đang mở</option>
-                            <option value="PAUSED">Tạm dừng</option>
-                            <option value="CLOSED">Đã đóng</option>
-                            {job.status === 'ARCHIVED' && <option value="ARCHIVED">Đã lưu trữ</option>}
-                          </select>
+                          <span className="w-fit rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-700">
+                            {job.moderationLockedAt ? 'Admin đã khóa' : jobModerationStatusLabels[job.status] ?? job.status}
+                          </span>
+                          {job.moderationReason && <p className="max-w-56 whitespace-normal text-xs text-slate-600">{job.moderationReason}</p>}
                           {job.status === "PAUSED" &&
                             job.closeReason === "APPLICANT_CAP_REACHED" && (
                               <div className="mt-1 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold leading-snug text-amber-900">
@@ -409,7 +446,7 @@ export function JobsWorkspace({
                             <DropdownMenuItem onSelect={() => openJob('info')}>
                               <Eye aria-hidden="true" /> Xem chi tiết
                             </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => {
+                            <DropdownMenuItem disabled={job.status === "PENDING_REVIEW"} onSelect={() => {
                               setEditingJob(job);
                               setIsWizardOpen(true);
                             }}>
@@ -421,6 +458,11 @@ export function JobsWorkspace({
                             <DropdownMenuItem onSelect={() => setExtendExpiryJob(job)}>
                               <Clock aria-hidden="true" /> Gia hạn tin
                             </DropdownMenuItem>
+                            {recruiterJobStatusActions(job).map((action) => (
+                              <DropdownMenuItem key={action.status} onSelect={() => void handleStatusChange(job.id, action.status)}>
+                                {action.label}
+                              </DropdownMenuItem>
+                            ))}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </td>

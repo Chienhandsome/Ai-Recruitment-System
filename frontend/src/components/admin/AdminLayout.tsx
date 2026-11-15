@@ -28,6 +28,7 @@ const MENU_ITEMS = [
   { name: "Users", icon: Users, href: "/admin/users" },
   { name: "Gói HR", icon: CreditCard, href: "/admin/packages" },
   { name: "Điều khoản & Mẫu HĐ", icon: FileText, href: "/admin/policies" },
+  { name: "Duyệt xác minh", icon: ShieldAlert, href: "/admin/verification" },
   { name: "Quản lý hợp đồng", icon: ScrollText, href: "/admin/contracts" },
   { name: "Xử lý khiếu nại", icon: ShieldAlert, href: "/admin/disputes" },
 ];

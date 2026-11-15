@@ -28,6 +28,8 @@ enum DepartmentStatus {
 
 enum JobStatus {
   DRAFT
+  PENDING_REVIEW
+  CHANGES_REQUESTED
   PUBLISHED
   PAUSED
   CLOSED
@@ -507,6 +509,9 @@ model JobPosting {
   employmentType          EmploymentType       @default(FULL_TIME) @map("employment_type")
   experienceLevel         ExperienceLevel      @default(JUNIOR) @map("experience_level")
   status                  JobStatus            @default(DRAFT)
+  moderationApprovedAt    DateTime?            @map("moderation_approved_at")
+  moderationLockedAt      DateTime?            @map("moderation_locked_at")
+  moderationReason        String?              @map("moderation_reason")
   minSalary               Decimal?             @map("min_salary") @db.Decimal(12, 2)
   maxSalary               Decimal?             @map("max_salary") @db.Decimal(12, 2)
   currency                String               @default("VND")
@@ -543,6 +548,7 @@ model JobPosting {
   talentInvitations TalentInvitation[]
   jobSkills       JobSkill[]
   jobCertificates JobCertificate[]
+  jobLanguages    JobLanguage[]
   applications    Application[]
   jdFitAnalyses   CandidateJdFitAnalysis[]
 
@@ -632,6 +638,18 @@ model JobCertificate {
 
   @@unique([jobId, certificateName])
   @@map("job_certificates")
+}
+
+model JobLanguage {
+  id              String               @id @default(uuid())
+  jobId           String               @map("job_id")
+  job             JobPosting           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  language        String
+  proficiency     String?
+  requirementType SkillRequirementType @default(PREFERRED) @map("requirement_type")
+
+  @@unique([jobId, language])
+  @@map("job_languages")
 }
 
 model CandidateProfile {
@@ -803,6 +821,9 @@ model Education {
   schoolName         String           @map("school_name")
   major              String?
   degree             String?
+  gpa                Float?
+  gpaScale           Float?           @map("gpa_scale")
+  academicHonors     String?          @map("academic_honors")
   startDate          DateTime?        @map("start_date") @db.Date
   endDate            DateTime?        @map("end_date") @db.Date
   description        String?
@@ -1245,6 +1266,7 @@ model ContractHistory {
 }
 
 model ContractSigningOtp {
+  verificationKey String? @map("verification_key")
   id         String   @id @default(uuid())
   contractId String   @map("contract_id")
   contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
@@ -1552,4 +1574,38 @@ model TalentInvitation {
   @@index([candidateId, createdAt])
   @@index([status, expiresAt])
   @@map("talent_invitations")
+}
+enum VerificationKind {
+  CANDIDATE
+  COMPANY
+  SIGNER
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+}
+
+model ContractVerification {
+  id             String             @id @default(uuid())
+  kind           VerificationKind
+  status         VerificationStatus @default(PENDING)
+  scopeKey       String             @map("scope_key")
+  activeKey      String?            @unique @map("active_key")
+  submittedById  String             @map("submitted_by_id") @db.Uuid
+  legalName      String             @map("legal_name")
+  registration   String?
+  authority      String?
+  expiresAt      DateTime?          @map("expires_at")
+  objectPath     String             @map("object_path")
+  reviewedById   String?            @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?          @map("reviewed_at")
+  reason         String?
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  @@index([scopeKey, status, createdAt])
+  @@index([status, createdAt])
+  @@map("contract_verifications")
 }

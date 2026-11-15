@@ -1,6 +1,7 @@
 # pyrefly: ignore [missing-import]
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 from unittest.mock import MagicMock
 # pyrefly: ignore [missing-import]
@@ -9,11 +10,29 @@ from fastapi.testclient import TestClient
 import pytest
 
 # pyrefly: ignore [missing-import]
+from app.core.config import settings
+# pyrefly: ignore [missing-import]
 from app.main import app
 # pyrefly: ignore [missing-import]
 from app.schemas.matching import EvaluationRequest
 
-DATA_DIR = Path(r"d:\DATN\Du_lieu_gia_AI_Service_Tuyen_dung")
+DEFAULT_DATA_DIR = Path(r"d:\DATN\Du_lieu_gia_AI_Service_Tuyen_dung")
+DATA_DIR = Path(os.getenv("AI_TEST_DATA_DIR", str(DEFAULT_DATA_DIR)))
+
+
+def _load_optional_dataset(filename: str):
+    file_path = DATA_DIR / filename
+    if not file_path.exists():
+        pytest.skip(
+            f"External AI test dataset not found at {file_path} (set AI_TEST_DATA_DIR to run dataset tests)"
+        )
+    return json.loads(file_path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def _disable_live_llm_by_default(monkeypatch):
+    """Keep offline unit/regression tests deterministic without live Gemini API calls."""
+    monkeypatch.setattr(settings, "llm_enabled", False)
 
 
 @pytest.fixture(scope="session")
@@ -26,14 +45,12 @@ def raw_mock_tables():
 
 @pytest.fixture(scope="session")
 def raw_evaluation_requests():
-    file_path = DATA_DIR / "evaluation_requests.json"
-    return json.loads(file_path.read_text(encoding="utf-8"))
+    return _load_optional_dataset("evaluation_requests.json")
 
 
 @pytest.fixture(scope="session")
 def raw_expected_ranges():
-    file_path = DATA_DIR / "expected_score_ranges.json"
-    return json.loads(file_path.read_text(encoding="utf-8"))
+    return _load_optional_dataset("expected_score_ranges.json")
 
 
 @pytest.fixture
@@ -92,8 +109,14 @@ def mock_semantic_matcher(monkeypatch):
         return max([fake_similarity(target, c) for c in candidates if c])
 
     from app.services.matching.semantic import semantic_matcher
+    monkeypatch.setattr(semantic_matcher, "initialize", lambda: None)
     monkeypatch.setattr(semantic_matcher, "compute_similarity", fake_similarity)
     monkeypatch.setattr(semantic_matcher, "compute_best_similarity", fake_best_similarity)
+    monkeypatch.setattr(
+        semantic_matcher,
+        "embed_batch",
+        lambda texts: __import__("numpy").zeros((len(texts), 1), dtype="float32"),
+    )
     monkeypatch.setattr(semantic_matcher, "prefetch", lambda texts: None)
     monkeypatch.setattr(semantic_matcher, "clear_cache", lambda: None)
     return semantic_matcher

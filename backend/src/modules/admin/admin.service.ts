@@ -1,6 +1,9 @@
+import { BadRequestException, ConflictException, Optional } from '@nestjs/common';
+import { EntitlementsService } from '../billing/entitlements.service';
+import { JobCacheService } from '../../infrastructure/cache/job-cache.service';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import { JobStatus, AccountStatus } from '@prisma/client';
+import { JobStatus, AccountStatus, ApplicationStage, Prisma } from '@prisma/client';
 import { invalidateUserRoleCache } from '../auth/guards/roles.guard';
 import { SupabaseAuthService } from '../auth/supabase-auth.service';
 
@@ -11,6 +14,8 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly supabaseAuthService: SupabaseAuthService,
+    private readonly entitlements: EntitlementsService,
+    @Optional() private readonly jobCache?: JobCacheService,
   ) {}
 
   async getDashboardStats() {
@@ -102,9 +107,12 @@ export class AdminService {
   // --- JOB MODERATION FOR ADMIN ---
 
   async getAdminJobs(status?: string, search?: string) {
-    const whereClause: any = {};
+    const whereClause: Prisma.JobPostingWhereInput = {};
 
     if (status && status !== 'ALL') {
+      if (!Object.values(JobStatus).includes(status as JobStatus)) {
+        throw new BadRequestException('Trạng thái tin không hợp lệ.');
+      }
       whereClause.status = status as JobStatus;
     }
 
@@ -135,7 +143,7 @@ export class AdminService {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: status === JobStatus.PENDING_REVIEW ? { updatedAt: 'asc' } : { createdAt: 'desc' },
       take: 100,
     });
 
@@ -153,25 +161,61 @@ export class AdminService {
       currency: j.currency,
       location: j.location,
       postedDate: j.createdAt,
+      description: j.description,
+      requirements: j.requirements,
+      benefits: j.benefits,
+      moderationReason: j.moderationReason,
+      moderationLockedAt: j.moderationLockedAt,
       skills: j.jobSkills.map((js) => js.skill.name),
     }));
   }
 
-  async updateJobStatus(id: string, status: JobStatus) {
-    const existing = await this.prisma.jobPosting.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundException('Không tìm thấy bài đăng tuyển dụng');
-    }
-
-    const updated = await this.prisma.jobPosting.update({
-      where: { id },
-      data: {
-        status,
-        ...(status === JobStatus.PUBLISHED ? { publishedAt: new Date() } : {}),
-        ...(status === JobStatus.CLOSED ? { closedAt: new Date() } : {}),
-      },
+  async updateJobStatus(id: string, status: JobStatus, reason?: string) {
+    const existing = await this.prisma.jobPosting.findUnique({
+      where: { id }, include: { recruiter: { select: { userId: true } } },
     });
-
+    if (!existing) throw new NotFoundException('Không tìm thấy bài đăng tuyển dụng.');
+    const note = reason?.trim();
+    const now = new Date();
+    let data: Prisma.JobPostingUpdateInput;
+    if (status === JobStatus.PUBLISHED) {
+      if (existing.status !== JobStatus.PENDING_REVIEW || existing.moderationLockedAt) {
+        throw new ConflictException('Chỉ duyệt tin đang chờ và không bị khóa.');
+      }
+      const hiredCount = await this.prisma.application.count({
+        where: { jobId: id, currentStage: ApplicationStage.HIRED },
+      });
+      if (hiredCount >= existing.targetHires) {
+        throw new ConflictException('Tin đã đủ chỉ tiêu. Recruiter cần điều chỉnh trước khi đăng.');
+      }
+      if (existing.expiryDate && existing.expiryDate <= now) {
+        throw new ConflictException('Tin đã hết hạn. Recruiter cần gia hạn trước khi đăng.');
+      }
+      await this.entitlements.assertCanPublishJob(existing.recruiter.userId, id);
+      data = {
+        status, publishedAt: existing.publishedAt ?? now, moderationApprovedAt: existing.moderationApprovedAt ?? now,
+        moderationLockedAt: null, moderationReason: null, closedAt: null, closeReason: null,
+      };
+    } else if (status === JobStatus.CHANGES_REQUESTED) {
+      if (existing.status !== JobStatus.PENDING_REVIEW) throw new ConflictException('Tin không còn chờ duyệt.');
+      if (!note) throw new BadRequestException('Hãy ghi lý do yêu cầu chỉnh sửa.');
+      data = { status, moderationReason: note, moderationApprovedAt: null };
+    } else if (status === JobStatus.PAUSED || status === JobStatus.CLOSED) {
+      if (!note) throw new BadRequestException('Hãy ghi lý do khóa tin.');
+      data = { status, moderationLockedAt: now, moderationReason: note, ...(status === JobStatus.CLOSED ? { closedAt: now } : {}) };
+    } else if (status === JobStatus.DRAFT && existing.moderationLockedAt) {
+      data = { status, moderationLockedAt: null, moderationApprovedAt: null, moderationReason: null };
+    } else {
+      throw new ConflictException('Không thể thực hiện thao tác với trạng thái tin hiện tại.');
+    }
+    const updated = await this.prisma.jobPosting.update({ where: { id, updatedAt: existing.updatedAt }, data })
+      .catch((error: unknown) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+          throw new ConflictException('Tin vừa thay đổi. Hãy tải lại danh sách rồi thử lại.');
+        }
+        throw error;
+      });
+    await this.jobCache?.invalidate();
     return updated;
   }
 

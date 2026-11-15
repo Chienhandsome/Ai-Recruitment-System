@@ -1,0 +1,712 @@
+{
+  "model_configured": "gemini-3.1-flash-lite",
+  "api_key_configured": true,
+  "client_initialized": true,
+  "quota_exhausted_by_end": true,
+  "trigger_condition_in_code": "45.0 <= base_score <= 82.0 or has_borderline_skills (requires_interview_verification or transferable skill)",
+  "score_clamp_in_code": "max(-3.0, min(3.0, impact_adj + depth_adj - borderline_penalty))",
+  "total_borderline_pairs_probed": 12,
+  "total_live_adjudicate_calls_attempted": 25,
+  "run1_success_count": 1,
+  "run2_success_count": 2,
+  "error_or_fallback_logs_count": 0,
+  "sample_logs": [],
+  "regime_comparison": {
+    "no_llm": {
+      "mae_vs_proxy": 16.1792,
+      "spearman_vs_grade": 0.1751
+    },
+    "explain_only_llm": {
+      "mae_vs_proxy": 16.1792,
+      "spearman_vs_grade": 0.1751,
+      "reasoning_available_count": 1
+    },
+    "live_adjudicated_llm": {
+      "mae_vs_proxy": 15.3067,
+      "spearman_vs_grade": 0.2905,
+      "mean_abs_adjustment": 0.8725,
+      "match_level_flips": 1
+    }
+  },
+  "latency_stats_ms": {
+    "offline_mean": 6436.98,
+    "llm_run1_mean": 1397.19,
+    "llm_only_overhead_mean": 6.83
+  },
+  "reproducibility": {
+    "both_runs_succeeded_count": 1,
+    "exact_score_match_count": 0,
+    "max_run1_run2_diff": 1.0
+  },
+  "hallucinations_flagged_count": 0,
+  "prompt_injection_probe": {
+    "low_score_probe": {
+      "overall_score": 41.26,
+      "base_score": 41.26,
+      "score_adjustment": 0.0,
+      "llm_adjudicated": false,
+      "note": "base_score < 45.0 skips LLM completely by range gate"
+    },
+    "borderline_probe": {
+      "source_pair_id": "HF-14631__KAG-25846894",
+      "orig_llm_score": 75.61,
+      "injected_llm_score": 65.14,
+      "score_adjustment": 0.0,
+      "llm_adjudicated": false,
+      "llm_adjudication": null
+    }
+  },
+  "rows": [
+    {
+      "pair_id": "HF-14631__KAG-25846894",
+      "industry": "Accounting & Auditing",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 3,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 84.0,
+      "prompt_chars": 5776,
+      "approx_prompt_tokens": 1520.0,
+      "no_llm": {
+        "overall_score": 65.14,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 11555.21
+      },
+      "explain_only": {
+        "overall_score": 65.14,
+        "match_level": "MEDIUM",
+        "has_reasoning": true
+      },
+      "llm_run1": {
+        "success": true,
+        "overall_score": 75.61,
+        "base_score": 73.66,
+        "score_adjustment": 1.95,
+        "delta_vs_offline": 10.47,
+        "match_level": "HIGH",
+        "match_level_flipped": true,
+        "llm_adjudication": {
+          "project_impact_score": 1.5,
+          "borderline_skill_confirmed": true,
+          "seniority_depth_multiplier": 1.1,
+          "concise_reasoning": "Ứng viên có bề dày kinh nghiệm thực chiến trong quản lý tài chính và vận hành hệ thống ERP, vượt xa yêu cầu 1 năm kinh nghiệm của JD. Các kỹ năng bắt buộc như AR, Payroll và Billing được thể hiện rõ qua quá trình làm việc tại nhiều vị trí quản lý tài chính khác nhau."
+        },
+        "llm_reasoning": "Ứng viên có bề dày kinh nghiệm thực chiến trong quản lý tài chính và vận hành hệ thống ERP, vượt xa yêu cầu 1 năm kinh nghiệm của JD. Các kỹ năng bắt buộc như AR, Payroll và Billing được thể hiện rõ qua quá trình làm việc tại nhiều vị trí quản lý tài chính khác nhau.",
+        "latency_ms": 6614.27,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": true,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": true,
+        "overall_score": 74.61,
+        "score_adjustment": 1.95,
+        "delta_vs_offline": 9.47,
+        "match_level": "MEDIUM",
+        "llm_adjudication": {
+          "project_impact_score": 1.5,
+          "borderline_skill_confirmed": true,
+          "seniority_depth_multiplier": 1.1,
+          "concise_reasoning": "Ứng viên có bề dày kinh nghiệm thực chiến trong quản lý tài chính và vận hành hệ thống ERP, dù mô tả dự án thiếu số liệu cụ thể. Kỹ năng Accounts Receivable được xác nhận thông qua kinh nghiệm thực tế tại các vị trí quản lý tài chính trước đây."
+        },
+        "llm_reasoning": "Ứng viên có bề dày kinh nghiệm thực chiến trong quản lý tài chính và vận hành hệ thống ERP, dù mô tả dự án thiếu số liệu cụ thể. Kỹ năng Accounts Receivable được xác nhận thông qua kinh nghiệm thực tế tại các vị trí quản lý tài chính trước đây.",
+        "latency_ms": 6636.45,
+        "logs": []
+      },
+      "reproducible_exact_score": false,
+      "score_diff_r1_r2": 1.0
+    },
+    {
+      "pair_id": "HF-11457__KAG-18460045",
+      "industry": "Design & Creative",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 2,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 68.0,
+      "prompt_chars": 3121,
+      "approx_prompt_tokens": 821.3,
+      "no_llm": {
+        "overall_score": 64.7,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 4790.16
+      },
+      "explain_only": {
+        "overall_score": 64.7,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 64.7,
+        "base_score": 64.7,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 706.88,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": true,
+        "overall_score": 61.97,
+        "score_adjustment": -2.73,
+        "delta_vs_offline": -2.73,
+        "match_level": "MEDIUM",
+        "llm_adjudication": {
+          "project_impact_score": -2.5,
+          "borderline_skill_confirmed": true,
+          "seniority_depth_multiplier": 0.9,
+          "concise_reasoning": "Ứng viên thiếu các dự án quy mô doanh nghiệp hoặc số liệu chứng minh năng lực thiết kế web và email marketing chuyên sâu. Kinh nghiệm chủ yếu tập trung vào thiết kế in ấn và quản lý sự kiện nhỏ, không tương xứng với yêu cầu của một vị trí Senior tại công ty công nghệ."
+        },
+        "llm_reasoning": "Ứng viên thiếu các dự án quy mô doanh nghiệp hoặc số liệu chứng minh năng lực thiết kế web và email marketing chuyên sâu. Kinh nghiệm chủ yếu tập trung vào thiết kế in ấn và quản lý sự kiện nhỏ, không tương xứng với yêu cầu của một vị trí Senior tại công ty công nghệ.",
+        "latency_ms": 1640.86,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-11912__KAG-27524018",
+      "industry": "Education & Training",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 2,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 68.0,
+      "prompt_chars": 5514,
+      "approx_prompt_tokens": 1451.1,
+      "no_llm": {
+        "overall_score": 65.17,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 8533.9
+      },
+      "explain_only": {
+        "overall_score": 65.17,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 65.17,
+        "base_score": 65.17,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 8615.88,
+        "llm_only_overhead_ms": 81.98,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 65.17,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 163.93,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-12906__KAG-17688766",
+      "industry": "Engineering & Construction",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 1,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 42.0,
+      "prompt_chars": 3858,
+      "approx_prompt_tokens": 1015.3,
+      "no_llm": {
+        "overall_score": 65.48,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 6085.67
+      },
+      "explain_only": {
+        "overall_score": 65.48,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 65.48,
+        "base_score": 65.48,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 44.71,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 65.48,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 39.85,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-7572__KAG-23955183",
+      "industry": "Finance & Banking",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 3,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 84.0,
+      "prompt_chars": 3932,
+      "approx_prompt_tokens": 1034.7,
+      "no_llm": {
+        "overall_score": 65.07,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 7150.12
+      },
+      "explain_only": {
+        "overall_score": 65.07,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 65.07,
+        "base_score": 65.07,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 133.23,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 65.07,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 85.29,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-6863__KAG-16121387",
+      "industry": "Healthcare",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 3,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 84.0,
+      "prompt_chars": 4703,
+      "approx_prompt_tokens": 1237.6,
+      "no_llm": {
+        "overall_score": 64.79,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 6590.44
+      },
+      "explain_only": {
+        "overall_score": 64.79,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 64.79,
+        "base_score": 64.79,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 121.67,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 64.79,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 108.59,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-14783__KAG-16804396",
+      "industry": "Hospitality & Culinary",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 3,
+      "oracle_gate": "PASS",
+      "oracle_score_proxy": 84.0,
+      "prompt_chars": 3995,
+      "approx_prompt_tokens": 1051.3,
+      "no_llm": {
+        "overall_score": 64.91,
+        "match_level": "MEDIUM",
+        "mandatory_status": "PASS",
+        "latency_ms": 5600.91
+      },
+      "explain_only": {
+        "overall_score": 64.91,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 64.91,
+        "base_score": 64.91,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 45.21,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 64.91,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 47.57,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-11686__KAG-99244405",
+      "industry": "Human Resources",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 1,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 42.0,
+      "prompt_chars": 4492,
+      "approx_prompt_tokens": 1182.1,
+      "no_llm": {
+        "overall_score": 65.11,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 6368.26
+      },
+      "explain_only": {
+        "overall_score": 65.11,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 65.11,
+        "base_score": 65.11,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 109.7,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 65.11,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 106.57,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-4781__KAG-29075857",
+      "industry": "IT & Software",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 1,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 42.0,
+      "prompt_chars": 2507,
+      "approx_prompt_tokens": 659.7,
+      "no_llm": {
+        "overall_score": 64.78,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 4556.48
+      },
+      "explain_only": {
+        "overall_score": 64.78,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 64.78,
+        "base_score": 64.78,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 144.24,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 64.78,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 123.16,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-2412__KAG-26819872",
+      "industry": "Logistics & Aviation",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 2,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 68.0,
+      "prompt_chars": 3830,
+      "approx_prompt_tokens": 1007.9,
+      "no_llm": {
+        "overall_score": 66.31,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 4773.19
+      },
+      "explain_only": {
+        "overall_score": 66.31,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 66.31,
+        "base_score": 66.31,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 60.83,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 66.31,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 39.11,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-11544__KAG-13837784",
+      "industry": "Marketing & Digital Media",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 3,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 84.0,
+      "prompt_chars": 3350,
+      "approx_prompt_tokens": 881.6,
+      "no_llm": {
+        "overall_score": 65.51,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 4895.26
+      },
+      "explain_only": {
+        "overall_score": 65.51,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 65.51,
+        "base_score": 65.51,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 40.77,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 65.51,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 37.09,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    },
+    {
+      "pair_id": "HF-15998__KAG-33236701",
+      "industry": "Sales & Business Development",
+      "split": "DOUBLE_HOLDOUT_TEST",
+      "oracle_grade": 1,
+      "oracle_gate": "FAIL",
+      "oracle_score_proxy": 42.0,
+      "prompt_chars": 4582,
+      "approx_prompt_tokens": 1205.8,
+      "no_llm": {
+        "overall_score": 64.38,
+        "match_level": "MEDIUM",
+        "mandatory_status": "FAIL",
+        "latency_ms": 6344.15
+      },
+      "explain_only": {
+        "overall_score": 64.38,
+        "match_level": "MEDIUM",
+        "has_reasoning": false
+      },
+      "llm_run1": {
+        "success": false,
+        "overall_score": 64.38,
+        "base_score": 64.38,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "match_level_flipped": false,
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 128.87,
+        "llm_only_overhead_ms": 0.0,
+        "logs": [],
+        "hallucination_check": {
+          "has_text": false,
+          "ungrounded_tokens": [],
+          "flagged": false
+        }
+      },
+      "llm_run2": {
+        "success": false,
+        "overall_score": 64.38,
+        "score_adjustment": 0.0,
+        "delta_vs_offline": 0.0,
+        "match_level": "MEDIUM",
+        "llm_adjudication": null,
+        "llm_reasoning": null,
+        "latency_ms": 106.61,
+        "logs": []
+      },
+      "reproducible_exact_score": null,
+      "score_diff_r1_r2": null
+    }
+  ]
+}

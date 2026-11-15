@@ -1,5 +1,6 @@
 "use client";
 
+import { jobModerationStatusLabels, recruiterJobStatusActions } from './jobs/recruiter-jobs-state';
 import React, { useState, useEffect } from "react";
 import {
   ArrowLeft, Edit, Trash2, CheckCircle2, Bot, MapPin, Briefcase,
@@ -36,13 +37,6 @@ import { toast } from "sonner";
 import { employmentTypeLabels, experienceLevelLabels, formatSalary, jobCloseReasonLabels } from "@/lib/job-display";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-const jobStatusLabels: Record<string, string> = {
-  PUBLISHED: "Đang mở",
-  DRAFT: "Bản nháp",
-  PAUSED: "Tạm dừng",
-  CLOSED: "Đã đóng",
-  ARCHIVED: "Đã lưu trữ",
-};
 
 interface JobDetailViewProps {
   jobId: string;
@@ -171,6 +165,7 @@ export function JobDetailView({
   const [activeTab, setActiveTab] = useState<"info" | "candidates">(initialSelectedAppId ? "candidates" : defaultTab);
   const [job, setJob] = useState<JobPostingData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedAppId, setSelectedAppId] = useState<string | null>(initialSelectedAppId || null);
 
   useEffect(() => {
@@ -214,6 +209,7 @@ export function JobDetailView({
 
   const fetchJobDetail = async () => {
     setLoading(true);
+    setErrorMessage(null);
     try {
       const [data, applications] = await Promise.all([
         getRecruiterJobDetail(token, jobId),
@@ -237,6 +233,10 @@ export function JobDetailView({
       }
     } catch (err) {
       console.error(err);
+      setJob(null);
+      setErrorMessage(
+        err instanceof Error ? err.message : "Không thể tải thông tin bài tuyển dụng.",
+      );
     } finally {
       setLoading(false);
     }
@@ -354,9 +354,25 @@ export function JobDetailView({
 
   if (!job) {
     return (
-      <div className="p-8 text-center text-slate-500">
-        Không tìm thấy thông tin bài tuyển dụng.
-        <button onClick={onBack} className="block mx-auto mt-4 text-[#2563EB] font-medium underline">Quay lại danh sách</button>
+      <div className="p-8 text-center font-sans text-[#1F2937]">
+        <p className="text-base font-semibold">Không tìm thấy thông tin bài tuyển dụng.</p>
+        {errorMessage && (
+          <p className="mt-2 inline-block rounded-lg border border-blue-200 bg-[#EFF6FF] px-3 py-1.5 text-sm text-[#1F2937]">
+            {errorMessage}
+          </p>
+        )}
+        <div className="mt-4 flex items-center justify-center gap-4">
+          <button
+            type="button"
+            onClick={fetchJobDetail}
+            className="rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-medium text-white hover:bg-[#3B82F6] transition-colors"
+          >
+            Thử lại
+          </button>
+          <button type="button" onClick={onBack} className="text-sm text-[#2563EB] font-medium underline">
+            Quay lại danh sách
+          </button>
+        </div>
       </div>
     );
   }
@@ -367,11 +383,12 @@ export function JobDetailView({
   const expiry = job.expiryDate ? new Date(job.expiryDate) : null;
   const closedForQuota = job.status === "CLOSED" && job.closeReason === "QUOTA_REACHED";
   const closedForExpiry = job.status === "CLOSED" && job.closeReason === "EXPIRED";
-  const canReopenByQuota = closedForQuota && (!expiry || !isPast(expiry));
-  const prioritizeExpiry = closedForExpiry || (closedForQuota && !canReopenByQuota);
+  const canReopen = !job.moderationLockedAt && !!job.moderationApprovedAt;
+  const canReopenByQuota = canReopen && closedForQuota && (!expiry || !isPast(expiry));
+  const prioritizeExpiry = canReopen && (closedForExpiry || (closedForQuota && !canReopenByQuota));
   const closeReason = job.status === "CLOSED" && job.closeReason ? jobCloseReasonLabels[job.closeReason] : null;
   const closeReasonText = closeReason && (closedForQuota ? `${closeReason} (${hired}/${quota})` : closeReason);
-  const statusLabel = jobStatusLabels[job.status] ?? "Chưa rõ trạng thái";
+  const statusLabel = jobModerationStatusLabels[job.status] ?? "Chưa rõ trạng thái";
   const experienceLabel = job.experienceLevel
     ? experienceLevelLabels[job.experienceLevel] ?? job.experienceLevel
     : "Chưa quy định";
@@ -391,19 +408,20 @@ export function JobDetailView({
               {job.jobCode}
             </span>
             <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${job.status === "PUBLISHED" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
-                job.status === "DRAFT" ? "bg-amber-50 text-amber-700 border-amber-200" :
-                  "bg-slate-100 text-slate-700 border-slate-300"
+              job.status === "DRAFT" ? "bg-amber-50 text-amber-700 border-amber-200" :
+                "bg-slate-100 text-slate-700 border-slate-300"
               }`}>
-              {statusLabel}{closeReasonText && ` · ${closeReasonText}`}
+              {job.moderationLockedAt ? 'Admin đã khóa' : statusLabel}{closeReasonText && ` · ${closeReasonText}`}
             </span>
           </div>
           <p className="text-xs text-slate-500 font-medium">
             Ngày tạo {format(new Date(job.createdAt), "dd/MM/yyyy")}
           </p>
-          {closedForQuota && !canReopenByQuota && (
+          {job.moderationReason && <p className="text-xs text-slate-600">{job.moderationReason}</p>}
+          {canReopen && closedForQuota && !canReopenByQuota && (
             <p className="text-xs text-slate-600">Hãy gia hạn trước khi điều chỉnh chỉ tiêu để mở lại.</p>
           )}
-          {closedForExpiry && hired >= quota && (
+          {canReopen && closedForExpiry && hired >= quota && (
             <p className="text-xs text-slate-600">Cần tăng chỉ tiêu để tin có thể mở lại sau khi gia hạn.</p>
           )}
         </div>
@@ -419,11 +437,6 @@ export function JobDetailView({
               className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700">
               <Calendar aria-hidden="true" className="size-4" /> Gia hạn tin
             </button>
-          ) : job.status === "DRAFT" ? (
-            <button type="button" onClick={() => handleStatusChange("PUBLISHED")}
-              className="inline-flex min-h-10 items-center rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700">
-              Xuất bản tin
-            </button>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -433,7 +446,7 @@ export function JobDetailView({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => onEdit(job)}>
+              <DropdownMenuItem disabled={job.status === "PENDING_REVIEW"} onSelect={() => onEdit(job)}>
                 <Edit aria-hidden="true" /> Chỉnh sửa tin
               </DropdownMenuItem>
               {!canReopenByQuota && (
@@ -446,12 +459,12 @@ export function JobDetailView({
                   <Calendar aria-hidden="true" /> Gia hạn tin
                 </DropdownMenuItem>
               )}
-              {job.status === "PUBLISHED" && (
-                <DropdownMenuItem onSelect={() => handleStatusChange("CLOSED")}>
-                  Đóng tin tuyển dụng
+              {recruiterJobStatusActions(job).map((action) => (
+                <DropdownMenuItem key={action.status} onSelect={() => void handleStatusChange(action.status)}>
+                  {action.label}
                 </DropdownMenuItem>
-              )}
-              {job.status === "DRAFT" && (
+              ))}
+              {job.status === "DRAFT" && !job.publishedAt && !job.moderationLockedAt && !(job._count?.applications) && (
                 <DropdownMenuItem onSelect={handleDelete} className="text-rose-700 focus:text-rose-700">
                   <Trash2 aria-hidden="true" /> Xóa tin nháp
                 </DropdownMenuItem>
@@ -468,8 +481,8 @@ export function JobDetailView({
           aria-pressed={activeTab === "info"}
           onClick={() => setActiveTab("info")}
           className={`flex-1 py-2.5 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-2 ${activeTab === "info"
-              ? "bg-[#2563EB] text-white shadow-md"
-              : "text-slate-600 hover:text-[#2563EB]"
+            ? "bg-[#2563EB] text-white shadow-md"
+            : "text-slate-600 hover:text-[#2563EB]"
             }`}
         >
           <FileText className="w-4 h-4" /> Chi tiết tin
@@ -479,8 +492,8 @@ export function JobDetailView({
           aria-pressed={activeTab === "candidates"}
           onClick={() => setActiveTab("candidates")}
           className={`flex-1 py-2.5 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-2 ${activeTab === "candidates"
-              ? "bg-[#2563EB] text-white shadow-md"
-              : "text-slate-600 hover:text-[#2563EB]"
+            ? "bg-[#2563EB] text-white shadow-md"
+            : "text-slate-600 hover:text-[#2563EB]"
             }`}
         >
           <Bot className="w-4 h-4" /> Đánh giá ứng viên ({job.applications?.length || 0})
@@ -489,65 +502,64 @@ export function JobDetailView({
 
       {/* TAB 1: Job Description Info */}
       {activeTab === "info" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-            {/* Main Info */}
-            <div className="lg:col-span-2 space-y-6">
+          {/* Main Info */}
+          <div className="lg:col-span-2 space-y-6">
 
-              {/* Headcount Quota & Expiry Tracker */}
-              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 bg-[#EFF6FF] text-[#2563EB] rounded-xl border border-blue-200">
-                      <Users className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="block text-xs font-semibold text-slate-600">Chỉ tiêu tuyển dụng</span>
-                      <h3 className="text-lg font-extrabold text-[#1F2937]">
-                        Đã tuyển {hired}/{quota} người
-                      </h3>
-                    </div>
+            {/* Headcount Quota & Expiry Tracker */}
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-[#EFF6FF] text-[#2563EB] rounded-xl border border-blue-200">
+                    <Users className="w-5 h-5" />
                   </div>
-
+                  <div>
+                    <span className="block text-xs font-semibold text-slate-600">Chỉ tiêu tuyển dụng</span>
+                    <h3 className="text-lg font-extrabold text-[#1F2937]">
+                      Đã tuyển {hired}/{quota} người
+                    </h3>
+                  </div>
                 </div>
 
-                {/* Progress bar */}
-                <div className="space-y-1.5">
-                  <div className="flex justify-between gap-2 text-xs font-semibold text-slate-600">
-                    <span>Tiến độ {progress}%</span>
-                    <span className={hired >= quota ? "text-emerald-600 font-extrabold" : "text-slate-600"}>
-                      {hired >= quota ? "Đã đủ chỉ tiêu" : `Còn ${quota - hired} vị trí`}
-                    </span>
-                  </div>
-                  <div aria-hidden="true" className="w-full bg-slate-100 h-3 rounded-full overflow-hidden p-0.5 border border-slate-200">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        hired >= quota ? "bg-emerald-500" : "bg-[#2563EB]"
+              </div>
+
+              {/* Progress bar */}
+              <div className="space-y-1.5">
+                <div className="flex justify-between gap-2 text-xs font-semibold text-slate-600">
+                  <span>Tiến độ {progress}%</span>
+                  <span className={hired >= quota ? "text-emerald-600 font-extrabold" : "text-slate-600"}>
+                    {hired >= quota ? "Đã đủ chỉ tiêu" : `Còn ${quota - hired} vị trí`}
+                  </span>
+                </div>
+                <div aria-hidden="true" className="w-full bg-slate-100 h-3 rounded-full overflow-hidden p-0.5 border border-slate-200">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${hired >= quota ? "bg-emerald-500" : "bg-[#2563EB]"
                       }`}
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Status details footer */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-                  <div className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
-                    <Clock className="w-4 h-4 text-slate-400 shrink-0" />
-                    <span className="text-slate-600">
-                      Hạn nộp · <strong>{expiry ? format(expiry, "dd/MM/yyyy") : "Không giới hạn"}</strong>
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span className="text-slate-600">
-                      Chính sách: <strong>{job.autoCloseOnQuota ? "Tự động đóng khi đủ chỉ tiêu" : "Giữ mở tuyển liên tục"}</strong>
-                    </span>
-                  </div>
+                    style={{ width: `${progress}%` }}
+                  />
                 </div>
               </div>
 
-              {/* Quick Metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-white p-4 rounded-xl border border-slate-200">
+              {/* Status details footer */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
+                <div className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span className="text-slate-600">
+                    Hạn nộp · <strong>{expiry ? format(expiry, "dd/MM/yyyy") : "Không giới hạn"}</strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span className="text-slate-600">
+                    Chính sách: <strong>{job.autoCloseOnQuota ? "Tự động đóng khi đủ chỉ tiêu" : "Giữ mở tuyển liên tục"}</strong>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-white p-4 rounded-xl border border-slate-200">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-[#EFF6FF] text-[#2563EB] rounded-lg">
                   <MapPin className="w-5 h-5" />
@@ -702,11 +714,29 @@ export function JobDetailView({
                       <span className="font-bold text-[#2563EB]">{job.educationWeight != null && !isNaN(Number(job.educationWeight)) ? Number(job.educationWeight) : 15}%</span>
                     </div>
                     <div className="bg-slate-50 p-2 rounded border border-slate-100 flex items-center justify-between">
-                      <span className="text-xs text-slate-500 font-bold">Ngoại ngữ / Chứng chỉ</span>
+                      <span className="text-xs text-slate-500 font-bold">Ngoại ngữ & Chứng chỉ</span>
                       <span className="font-bold text-[#2563EB]">{job.otherWeight != null && !isNaN(Number(job.otherWeight)) ? Number(job.otherWeight) : 15}%</span>
                     </div>
                   </div>
                 </div>
+
+                {((job.jobCertificates && job.jobCertificates.length > 0) || (job.jobLanguages && job.jobLanguages.length > 0)) && (
+                  <div className="pt-2 border-t border-blue-200/60 space-y-2">
+                    <span className="font-bold text-slate-700 block text-[11px] uppercase tracking-wider">Chứng chỉ & Ngoại ngữ yêu cầu:</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {job.jobCertificates?.map((cert, idx) => (
+                        <span key={`cert-${cert.id || idx}`} className="px-2 py-0.5 bg-[#EFF6FF] text-[#2563EB] border border-blue-200 rounded text-[11px] font-bold">
+                          📜 {cert.certificateName} ({cert.requirementType === "MANDATORY" ? "Bắt buộc" : "Ưu tiên"})
+                        </span>
+                      ))}
+                      {job.jobLanguages?.map((lang, idx) => (
+                        <span key={`lang-${lang.id || idx}`} className="px-2 py-0.5 bg-[#EFF6FF] text-[#1F2937] border border-blue-200 rounded text-[11px] font-bold">
+                          🌐 {lang.language}{lang.proficiency ? ` · ${lang.proficiency}` : ""} ({lang.requirementType === "MANDATORY" ? "Bắt buộc" : "Ưu tiên"})
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

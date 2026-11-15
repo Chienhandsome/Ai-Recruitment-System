@@ -35,6 +35,7 @@ describe('AiInterviewsService', () => {
         findFirst: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       aiInterviewCallbackEvent: {
         findUnique: jest.fn(),
@@ -199,7 +200,7 @@ describe('AiInterviewsService', () => {
 
     expect(result).toEqual({ accepted: true, duplicate: false });
     expect(prisma.aiInterviewCallbackEvent.create).toHaveBeenCalled();
-    expect(prisma.aiInterviewSession.update).toHaveBeenCalledWith(
+    expect(prisma.aiInterviewSession.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: AiInterviewStatus.COMPLETED }),
       }),

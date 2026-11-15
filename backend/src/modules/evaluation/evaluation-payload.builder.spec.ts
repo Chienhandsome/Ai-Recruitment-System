@@ -258,4 +258,59 @@ describe('EvaluationPayloadBuilder', () => {
       } as never),
     ).toBeNull();
   });
+
+  it('includes job required_languages and education GPA/honors in the evaluation payload', () => {
+    const richProfile = {
+      ...profile,
+      educations: [
+        {
+          id: 'edu-1',
+          schoolName: 'Bach Khoa University',
+          major: 'Computer Science',
+          degree: 'Bachelor',
+          gpa: 3.65,
+          gpaScale: 4.0,
+          academicHonors: 'Magna Cum Laude',
+          startDate: new Date('2019-09-01T00:00:00.000Z'),
+          endDate: new Date('2023-06-01T00:00:00.000Z'),
+          description: 'Honors CS track',
+          sourceText: 'B.S. CS, GPA 3.65/4.0',
+        },
+      ],
+    };
+    const richJob = {
+      ...job,
+      jobLanguages: [
+        {
+          id: 'lang-1',
+          language: 'English',
+          proficiency: 'IELTS 7.0',
+          requirementType: 'MANDATORY',
+        },
+      ],
+    };
+
+    const request = builder.buildEvaluationRequest({
+      applicationId: 'app-rich',
+      profile: richProfile as never,
+      resume: resume as never,
+      job: richJob as never,
+      capturedAt: new Date('2026-08-10T00:00:00.000Z'),
+    });
+
+    expect((request.candidate_profile.educations as Array<Record<string, unknown>>)[0]).toEqual(
+      expect.objectContaining({
+        gpa: 3.65,
+        gpa_scale: 4.0,
+        academic_honors: 'Magna Cum Laude',
+      }),
+    );
+    expect(request.job.required_languages).toEqual([
+      {
+        language: 'English',
+        proficiency: 'IELTS 7.0',
+        is_mandatory: true,
+      },
+    ]);
+  });
 });

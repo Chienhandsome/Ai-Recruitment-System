@@ -305,6 +305,54 @@ export class OffersService {
     return updated;
   }
 
+  private async claimPendingOffer(
+    tx: Prisma.TransactionClient,
+    offerId: string,
+    extraWhere: Prisma.OfferWhereInput,
+    data: Prisma.OfferUpdateManyMutationInput,
+    conflictMessage: string,
+    expiredMessage?: string,
+  ) {
+    if ((tx as any).$queryRaw) {
+      await (tx as any)
+        .$queryRaw`SELECT id FROM offers WHERE id = ${offerId} FOR UPDATE`;
+    }
+
+    const claimed = await tx.offer.updateMany({
+      where: {
+        id: offerId,
+        status: OfferStatus.PENDING,
+        ...extraWhere,
+      },
+      data,
+    });
+
+    if (claimed.count === 0) {
+      const current = await tx.offer.findUnique({
+        where: { id: offerId },
+        select: { status: true, expiresAt: true },
+      });
+      if (
+        expiredMessage &&
+        current?.status === OfferStatus.PENDING &&
+        new Date() > new Date(current.expiresAt)
+      ) {
+        throw new BadRequestException(expiredMessage);
+      }
+      throw new ConflictException(
+        current
+          ? `Offer đã ở trạng thái ${current.status}, không thể cập nhật.`
+          : conflictMessage,
+      );
+    }
+
+    const saved = await tx.offer.findUnique({ where: { id: offerId } });
+    if (!saved) {
+      throw new NotFoundException('Offer không tồn tại.');
+    }
+    return saved;
+  }
+
   async acceptOffer(candidateUserId: string, offerId: string) {
     const offer = await this.prisma.offer.findUnique({
       where: { id: offerId },
@@ -335,18 +383,23 @@ export class OffersService {
       throw new BadRequestException(`Offer đã ở trạng thái ${offer.status}, không thể chấp nhận lại.`);
     }
 
-    if (new Date() > new Date(offer.expiresAt)) {
+    const now = new Date();
+    if (now > new Date(offer.expiresAt)) {
       throw new BadRequestException('Thư mời nhận việc đã hết hạn phản hồi. Vui lòng liên hệ trực tiếp nhà tuyển dụng.');
     }
 
     const updatedOffer = await this.prisma.$transaction(async (tx) => {
-      const accepted = await tx.offer.update({
-        where: { id: offerId },
-        data: {
+      const accepted = await this.claimPendingOffer(
+        tx,
+        offerId,
+        { expiresAt: { gt: now } },
+        {
           status: OfferStatus.ACCEPTED,
-          candidateResponseAt: new Date(),
+          candidateResponseAt: now,
         },
-      });
+        'Offer đã được xử lý trước đó.',
+        'Thư mời nhận việc đã hết hạn phản hồi. Vui lòng liên hệ trực tiếp nhà tuyển dụng.',
+      );
 
       // Keep stage as OFFERED, mark hrDecision as ACCEPTED
       await tx.application.update({
@@ -374,7 +427,7 @@ export class OffersService {
         data: {
           status: InterviewProcessStatus.COMPLETED,
           currentRoundOrder: null,
-          completedAt: new Date(),
+          completedAt: now,
         },
       });
 
@@ -390,7 +443,7 @@ export class OffersService {
           applicationId: offer.applicationId,
           title: `Ứng viên đã chấp nhận Offer: ${offer.application.job.title}`,
           message: `Ứng viên ${offer.application.candidate.user?.fullName || 'Ứng viên'} đã đồng ý với Thư mời nhận việc (Offer). Vui lòng chuẩn bị và gửi Hợp đồng lao động để hoàn tất thủ tục tuyển dụng.`,
-          payload: { offerId: updatedOffer.accepted.id },
+          payload: { offerId: updatedOffer.accepted!.id },
         });
       }
     } catch (err) {
@@ -427,15 +480,18 @@ export class OffersService {
     }
 
     const updatedOffer = await this.prisma.$transaction(async (tx) => {
-      const declined = await tx.offer.update({
-        where: { id: offerId },
-        data: {
+      const declined = await this.claimPendingOffer(
+        tx,
+        offerId,
+        {},
+        {
           status: OfferStatus.DECLINED,
           candidateResponseAt: new Date(),
           declineReason: dto.reason || 'NOT_SPECIFIED',
           declineNote: dto.note || null,
         },
-      });
+        'Offer đã được xử lý trước đó.',
+      );
 
       await tx.application.update({
         where: { id: offer.applicationId },
@@ -496,7 +552,7 @@ export class OffersService {
           applicationId: offer.applicationId,
           title: `Ứng viên từ chối Offer: ${offer.application.job.title}`,
           message: `Ứng viên ${offer.application.candidate.user?.fullName || 'Ứng viên'} đã từ chối Thư mời nhận việc. Lý do: ${dto.reason || 'Không nêu'}.`,
-          payload: { offerId: updatedOffer.id, reason: dto.reason },
+          payload: { offerId: updatedOffer!.id, reason: dto.reason },
         });
       }
     } catch (err) {
@@ -536,13 +592,16 @@ export class OffersService {
     }
 
     const revokedOffer = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.offer.update({
-        where: { id: offerId },
-        data: {
+      const updated = await this.claimPendingOffer(
+        tx,
+        offerId,
+        {},
+        {
           status: OfferStatus.CANCELLED,
           declineReason: reason || 'RECRUITER_REVOKED',
         },
-      });
+        'Offer đã được xử lý trước đó.',
+      );
 
       await tx.application.update({
         where: { id: offer.applicationId },
@@ -572,7 +631,7 @@ export class OffersService {
           applicationId: offer.application.id,
           title: `Thu hồi thư mời nhận việc: ${offer.application.job.title}`,
           message: 'Nhà tuyển dụng đã thu hồi thư mời nhận việc cho vị trí này. Vui lòng liên hệ nhà tuyển dụng để biết thêm chi tiết.',
-          payload: { offerId: revokedOffer.id },
+          payload: { offerId: revokedOffer!.id },
         });
       } catch (err) {
         this.logger.warn(`Failed to notify candidate about offer revoke: ${err}`);

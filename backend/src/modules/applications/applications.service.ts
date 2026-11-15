@@ -781,11 +781,16 @@ export class ApplicationsService {
             jobCode: true,
             title: true,
             location: true,
+            requiredExperienceYears: true,
             levelRequirementMode: true,
             skillWeight: true,
             experienceWeight: true,
             educationWeight: true,
             otherWeight: true,
+            autoRejectThreshold: true,
+            rejectOnMissingMandatory: true,
+            jobCertificates: true,
+            jobLanguages: true,
           },
         },
         candidate: {
@@ -903,7 +908,21 @@ export class ApplicationsService {
     const latestAiResult = application.aiMatchingResults[0] ?? null;
     return {
       id: application.id,
-      job: this.serializeJob(application.job),
+      job: {
+        ...this.serializeJob(application.job),
+        certificates: (application.job.jobCertificates ?? []).map((certificate) => ({
+          id: certificate.id,
+          name: certificate.certificateName,
+          certificateName: certificate.certificateName,
+          requirementType: certificate.requirementType,
+        })),
+        languages: (application.job.jobLanguages ?? []).map((lang) => ({
+          id: lang.id,
+          language: lang.language,
+          proficiency: lang.proficiency,
+          requirementType: lang.requirementType,
+        })),
+      },
       candidate: {
         id: application.candidate.id,
         fullName:

@@ -38,5 +38,5 @@ def test_sensitive_field_independence(mock_semantic_matcher, valid_payload):
     assert res_a.skills_score == pytest.approx(res_b.skills_score, abs=1e-4)
     assert res_a.experience_score == pytest.approx(res_b.experience_score, abs=1e-4)
     assert res_a.education_score == pytest.approx(res_b.education_score, abs=1e-4)
-    assert res_a.project_score == pytest.approx(res_b.project_score, abs=1e-4)
+    assert res_a.other_score == pytest.approx(res_b.other_score, abs=1e-4)
     assert res_a.match_level == res_b.match_level

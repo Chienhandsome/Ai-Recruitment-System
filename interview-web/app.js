@@ -43,18 +43,37 @@ function offerRetry(message, label, action) {
   $('answerNow').hidden = false;
 }
 
-async function saveAnswer(question, text, video, uploadId) {
+async function completeInterview() {
+  end('Cảm ơn bạn. Bài phỏng vấn và toàn bộ video đã được nộp thành công. Bạn có thể đóng trang này.', 'completed');
+  sessionStorage.removeItem(`interview:${launch}`);
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+
+async function handleAnswerTransition(result) {
+  if (phase !== 'submitting') return;
+  if (result.status === 'COMPLETED') {
+    await completeInterview();
+    return;
+  }
+  phase = 'interview';
+  await showQuestion(result.question, result.prepare_seconds, result.answer_seconds);
+}
+
+async function saveAnswer(question, text, video, uploadId, turnId, videoUploaded = false) {
   if (!['submitting', 'retry'].includes(phase)) return;
   phase = 'submitting';
   $('answerNow').hidden = true;
-  $('status').textContent = 'Đang lưu video câu trả lời…';
-  try {
-    await uploadVideo(video, question, uploadId);
-  } catch (error) {
-    if (phase === 'submitting') {
-      offerRetry(error.message, 'Thử tải lại video', () => saveAnswer(question, text, video, uploadId));
+  if (!videoUploaded) {
+    $('status').textContent = 'Đang lưu video câu trả lời…';
+    try {
+      await uploadVideo(video, question, uploadId);
+      videoUploaded = true;
+    } catch (error) {
+      if (phase === 'submitting') {
+        offerRetry(error.message, 'Thử tải lại video', () => saveAnswer(question, text, video, uploadId, turnId, false));
+      }
+      return;
     }
-    return;
   }
 
   if (phase !== 'submitting') return;
@@ -63,19 +82,55 @@ async function saveAnswer(question, text, video, uploadId) {
     const result = await call('/v1/participant/answers', {
       method: 'POST',
       headers: auth(),
-      body: JSON.stringify({text, question_number: question.number}),
+      body: JSON.stringify({text, question_number: question.number, turn_id: turnId}),
     });
-    if (phase !== 'submitting') return;
-    if (result.status === 'COMPLETED') {
-      end('Cảm ơn bạn. Bài phỏng vấn và toàn bộ video đã được nộp thành công. Bạn có thể đóng trang này.', 'completed');
-      sessionStorage.removeItem(`interview:${launch}`);
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    } else {
-      phase = 'interview';
-      await showQuestion(result.question, result.prepare_seconds, result.answer_seconds);
-    }
+    await handleAnswerTransition(result);
   } catch (error) {
-    end(error.message);
+    if (phase !== 'submitting') return;
+    try {
+      const state = await call('/v1/participant/state', {method: 'GET', headers: auth()});
+      if (phase !== 'submitting') return;
+      if (state.status === 'COMPLETED') {
+        await completeInterview();
+        return;
+      }
+      if (Array.isArray(state.answered_questions) && state.answered_questions.includes(question.number) && state.question) {
+        await handleAnswerTransition(state);
+        return;
+      }
+    } catch {
+      // Fall through to retry UI preserving the recorded answer locally
+    }
+    if (phase === 'submitting') {
+      offerRetry(error.message, 'Thử nộp lại câu trả lời', () => saveAnswer(question, text, video, uploadId, turnId, videoUploaded));
+    }
+  }
+}
+
+async function transcribeAndSave(question, max, wav, blob, uploadId, turnId) {
+  if (!['submitting', 'retry'].includes(phase)) return;
+  phase = 'submitting';
+  $('answerNow').hidden = true;
+  try {
+    $('status').textContent = 'Speech-to-Text đang xử lý câu trả lời…';
+    const response = await fetch(api + '/v1/participant/speech/transcribe', {
+      method: 'POST',
+      headers: {...auth(), 'Content-Type': 'audio/wav', 'X-Interview-Question-Number': String(question.number)},
+      body: wav,
+    });
+    if (!response.ok) throw Error(await errorFrom(response));
+    const text = (await response.json()).text?.trim() || '';
+    if (phase !== 'submitting') return;
+    if (!text) {
+      offerRetry('Không nhận diện được lời nói từ bản ghi. Vui lòng kiểm tra microphone và trả lời lại câu này.', 'Ghi lại câu trả lời', () => answer(question, max));
+      return;
+    }
+    $('transcript').value = text;
+    await saveAnswer(question, text, blob, uploadId, turnId, false);
+  } catch (error) {
+    if (phase === 'submitting') {
+      offerRetry(error.message, 'Thử nhận diện lại giọng nói', () => transcribeAndSave(question, max, wav, blob, uploadId, turnId));
+    }
   }
 }
 
@@ -89,30 +144,13 @@ async function finish(question, max) {
     recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType || 'video/webm'}));
     recorder.stop();
   });
-  try {
-    $('status').textContent = 'Speech-to-Text đang xử lý câu trả lời…';
-    let text = '';
-    if (wav?.size) {
-      const response = await fetch(api + '/v1/participant/speech/transcribe', {
-        method: 'POST',
-        headers: {...auth(), 'Content-Type': 'audio/wav', 'X-Interview-Question-Number': String(question.number)},
-        body: wav,
-      });
-      if (!response.ok) throw Error(await errorFrom(response));
-      text = (await response.json()).text?.trim() || '';
-    }
-    const blob = await video;
-    if (phase !== 'submitting') return;
-    if (!text || !blob.size) {
-      offerRetry('Không nhận diện được lời nói hoặc bản ghi bị rỗng. Vui lòng kiểm tra thiết bị và trả lời lại câu này.', 'Ghi lại câu trả lời', () => answer(question, max));
-      return;
-    }
-    $('transcript').value = text;
-    await saveAnswer(question, text, blob, crypto.randomUUID());
-  } catch (error) {
-    await video;
-    if (phase === 'submitting') offerRetry(error.message, 'Ghi lại câu trả lời', () => answer(question, max));
+  const blob = await video;
+  if (phase !== 'submitting') return;
+  if (!wav?.size || !blob.size) {
+    offerRetry('Không nhận diện được lời nói hoặc bản ghi bị rỗng. Vui lòng kiểm tra thiết bị và trả lời lại câu này.', 'Ghi lại câu trả lời', () => answer(question, max));
+    return;
   }
+  await transcribeAndSave(question, max, wav, blob, crypto.randomUUID(), crypto.randomUUID());
 }
 
 function monitorInterviewFocus() {

@@ -32,7 +32,6 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
-    status: "DRAFT",
     departmentId: "",
     employmentType: "FULL_TIME",
     experienceLevel: "JUNIOR",
@@ -46,6 +45,7 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
     benefits: "",
     categoryId: "",
     certificates: [] as { certificateName: string; requirementType: string }[],
+    languages: [] as { language: string; proficiency: string; requirementType: string }[],
     selectedSkills: [] as { skillId: string; skillName: string; requirementType: string }[],
     workingModel: "ON_SITE",
     requiresProofOfWork: false,
@@ -87,7 +87,6 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
     if (initialJobData) {
       setFormData({
         title: initialJobData.title || "",
-        status: initialJobData.status || "DRAFT",
         departmentId: initialJobData.departmentId || "",
         categoryId: initialJobData.categoryId || "",
         employmentType: initialJobData.employmentType || "FULL_TIME",
@@ -103,6 +102,11 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
         certificates: initialJobData.jobCertificates?.map(c => ({
           certificateName: c.certificateName,
           requirementType: c.requirementType || "MANDATORY"
+        })) || [],
+        languages: (initialJobData.jobLanguages ?? initialJobData.languages)?.map(l => ({
+          language: l.language,
+          proficiency: l.proficiency || "",
+          requirementType: l.requirementType || "PREFERRED"
         })) || [],
         selectedSkills: initialJobData.jobSkills?.map(s => ({
           skillId: s.skillId,
@@ -161,6 +165,28 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
     }));
   };
 
+  const addLanguage = () => {
+    setFormData(prev => ({
+      ...prev,
+      languages: [...prev.languages, { language: "", proficiency: "", requirementType: "PREFERRED" }]
+    }));
+  };
+
+  const updateLanguage = (index: number, field: string, value: string) => {
+    setFormData(prev => {
+      const newLangs = [...prev.languages];
+      newLangs[index] = { ...newLangs[index], [field]: value };
+      return { ...prev, languages: newLangs };
+    });
+  };
+
+  const removeLanguage = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      languages: prev.languages.filter((_, i) => i !== index)
+    }));
+  };
+
   const handleNext = () => setStep(s => Math.min(s + 1, 3));
   const handlePrev = () => setStep(s => Math.max(s - 1, 1));
 
@@ -173,19 +199,6 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
       (suggestedMaxYears !== null && requiredYears > suggestedMaxYears));
 
   const handleSubmit = async () => {
-    // Block publish when skillWeight > 0 and no skills configured
-    if (
-      formData.status === "PUBLISHED" &&
-      Number(formData.skillWeight) > 0 &&
-      formData.selectedSkills.length === 0
-    ) {
-      alert(
-        "Vui lòng chọn ít nhất 1 kỹ năng yêu cầu trước khi đăng tuyển.\n\n" +
-        "AI cần kỹ năng cấu trúc để đánh giá chính xác ứng viên. " +
-        "Nếu không muốn đánh giá kỹ năng, hãy đặt trọng số Kỹ năng về 0% ở bước 3."
-      );
-      return;
-    }
     setLoading(true);
     try {
       const payload = {
@@ -199,6 +212,7 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
         autoCloseOnQuota: Boolean(formData.autoCloseOnQuota),
         autoShortlistThreshold: Number(formData.autoShortlistThreshold),
         autoRejectThreshold: formData.autoRejectThreshold ? Number(formData.autoRejectThreshold) : undefined,
+        rejectOnMissingMandatory: Boolean(formData.rejectOnMissingMandatory),
         skillWeight: Number(formData.skillWeight),
         experienceWeight: Number(formData.experienceWeight),
         educationWeight: Number(formData.educationWeight),
@@ -206,6 +220,7 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
         categoryId: formData.categoryId?.trim() ? formData.categoryId : undefined,
         skills: formData.selectedSkills.map(s => ({ skillId: s.skillId, requirementType: s.requirementType })),
         certificates: formData.certificates.filter(c => c.certificateName.trim().length > 0),
+        languages: formData.languages.filter(l => l.language.trim().length > 0),
       };
       if (initialJobData) {
         await updateRecruiterJob(token, initialJobData.id, payload);
@@ -253,14 +268,10 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
                 <input type="text" name="title" value={formData.title} onChange={handleChange} placeholder="VD: Senior Frontend Engineer" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937]" />
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-bold text-[#1F2937] mb-1">Trạng thái bài tuyển dụng</label>
-                  <select name="status" value={formData.status} onChange={handleChange} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937] font-semibold">
-                    <option value="DRAFT">Bản nháp (Draft)</option>
-                    <option value="PUBLISHED">Đang mở tuyển dụng (Published)</option>
-                    <option value="PAUSED">Tạm dừng (Paused)</option>
-                    <option value="CLOSED">Đóng tuyển dụng (Closed)</option>
-                  </select>
+                <div className="text-sm text-slate-600">
+                  {initialJobData?.moderationApprovedAt
+                    ? 'Lưu nội dung đã chỉnh sửa sẽ đưa tin về bản nháp để gửi duyệt lại.'
+                    : 'Sau khi lưu, hãy chọn Gửi duyệt trong danh sách tin.'}
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-[#1F2937] mb-1">Ngành nghề tuyển dụng (Job Category)</label>
@@ -604,6 +615,46 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
                   </div>
                 ))}
               </div>
+
+              {/* Required Languages section */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs font-bold text-[#1F2937]">Yêu cầu Ngoại ngữ (Languages)</label>
+                  <button type="button" onClick={addLanguage} className="text-xs font-bold text-[#2563EB] hover:underline flex items-center gap-1">
+                    <Plus className="w-3 h-3" /> Thêm ngoại ngữ
+                  </button>
+                </div>
+                {formData.languages.map((lang, index) => (
+                  <div key={index} className="flex items-center gap-2 mb-2">
+                    <input
+                      type="text"
+                      placeholder="Ngôn ngữ (VD: Tiếng Anh, Tiếng Nhật)"
+                      value={lang.language}
+                      onChange={(e) => updateLanguage(index, 'language', e.target.value)}
+                      className="flex-1 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937]"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Trình độ (VD: IELTS 6.5, N2)"
+                      value={lang.proficiency}
+                      onChange={(e) => updateLanguage(index, 'proficiency', e.target.value)}
+                      className="w-44 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937]"
+                    />
+                    <select
+                      value={lang.requirementType}
+                      onChange={(e) => updateLanguage(index, 'requirementType', e.target.value)}
+                      className="w-32 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937]"
+                    >
+                      <option value="MANDATORY">Bắt buộc</option>
+                      <option value="PREFERRED">Ưu tiên</option>
+                      <option value="NICE_TO_HAVE">Điểm cộng</option>
+                    </select>
+                    <button type="button" onClick={() => removeLanguage(index)} className="p-1.5 text-red-500 hover:bg-red-50 rounded-md transition-colors">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -629,7 +680,7 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
                     <h5 className="font-bold text-[#1F2937] text-sm">Ngưỡng điểm Đạt tiêu chuẩn</h5>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Ứng viên có điểm AI $\ge$ mức này sẽ được tự động xếp vào danh sách <strong>"Ứng viên Tiềm năng (Shortlisted)"</strong> để Nhà tuyển dụng ưu tiên xem xét trước.
+                    Ứng viên có điểm AI &ge; mức này sẽ được tự động xếp vào danh sách <strong>&ldquo;Ứng viên Tiềm năng (Shortlisted)&rdquo;</strong> để Nhà tuyển dụng ưu tiên xem xét trước.
                   </p>
                   <div>
                     <div className="flex justify-between items-center mb-1">
@@ -646,6 +697,36 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
                       className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#2563EB]" 
                     />
                   </div>
+
+                  <div>
+                    <div className="flex justify-between items-center mb-1">
+                      <label className="text-xs font-bold text-[#1F2937]">Ngưỡng Cảnh báo Điểm thấp (Low Fit Threshold)</label>
+                      <span className="text-sm font-extrabold text-rose-600">{formData.autoRejectThreshold} / 100 điểm</span>
+                    </div>
+                    <input
+                      type="range"
+                      name="autoRejectThreshold"
+                      min="15"
+                      max="65"
+                      value={formData.autoRejectThreshold}
+                      onChange={handleChange}
+                      className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#2563EB]"
+                    />
+                  </div>
+
+                  <label className="flex items-start gap-2.5 p-3 bg-[#EFF6FF] border border-blue-200 rounded-lg cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="rejectOnMissingMandatory"
+                      checked={formData.rejectOnMissingMandatory}
+                      onChange={handleChange}
+                      className="mt-0.5 w-4 h-4 text-[#2563EB] border-blue-300 rounded focus:ring-[#2563EB]"
+                    />
+                    <span className="text-xs text-[#1F2937] leading-relaxed">
+                      <strong className="block">Kích hoạt Cờ Cảnh báo Điều kiện Bắt buộc (Orthogonal Mandatory Gate)</strong>
+                      Đánh dấu cờ <strong>MANDATORY: CHƯA ĐẠT</strong> nếu ứng viên thiếu tiêu chí bắt buộc — vẫn giữ nguyên điểm đánh giá thực lực để HR xem xét.
+                    </span>
+                  </label>
                   
                   <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800">
                     💡 <strong>Nguyên tắc An toàn:</strong> AI không bao giờ tự động gửi thư từ chối hay tự loại ứng viên. Mọi CV nộp vào đều được lưu trữ để Nhà tuyển dụng đánh giá thủ công nếu muốn.

@@ -459,9 +459,12 @@ def test_m01_high_score_with_mandatory_fail():
         },
     }
     res = score_engine.calculate(match_metrics, req)
-    # Final score = calibrated with mandatory score cap (<= 85.0)
-    assert res["overall_score"] in (85.0, 85.5)
-    # Mandatory status MUST be FAIL regardless of high score!
+    # Dual-channel Decision B: raw competency reflects uncapped merit (85.5), overall capped at 59.9 for single non-skill gap
+    assert res["raw_competency_score"] in (85.0, 85.5)
+    assert res["mandatory_score_cap"] == 59.9
+    assert res["overall_score"] == 59.9
+    assert res["match_level"] != "HIGH"
+    # Mandatory status MUST be FAIL regardless of high raw score!
     assert res["mandatory_status"] == "FAIL"
     assert len(res["mandatory_failures"]) == 1
     assert res["mandatory_failures"][0]["type"] == "LANGUAGE"
@@ -528,8 +531,11 @@ def test_m03_weight_0_mandatory_true_missing():
         },
     }
     res = score_engine.calculate(match_metrics, req)
-    # Score is unaffected because weight=0 (1.0*50 + 1.0*30 + 1.0*20 + 0*0 = 100.0)
-    assert res["overall_score"] == 100.0
+    # Raw competency is unaffected (100.0), while Decision B caps overall_score <= 59.9 on mandatory FAIL
+    assert res["raw_competency_score"] == 100.0
+    assert res["mandatory_score_cap"] == 59.9
+    assert res["overall_score"] == 59.9
+    assert res["match_level"] != "HIGH"
     # Mandatory requirement was NOT ignored just because weight is 0!
     assert res["mandatory_status"] == "FAIL"
 

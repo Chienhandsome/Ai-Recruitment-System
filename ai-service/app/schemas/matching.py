@@ -62,6 +62,9 @@ class CandidateProject(BaseModel):
 class CandidateCertificate(BaseModel):
     certificate_name: str
     issuing_organization: Optional[str] = None
+    issue_date: Optional[str] = None
+    expiry_date: Optional[str] = None
+    credential_url: Optional[str] = None
 
 
 class CandidateSkill(BaseModel):
@@ -144,6 +147,9 @@ class JobPayload(BaseModel):
         ]
     ] = None
     level_requirement_mode: Literal["ADVISORY", "REQUIRED"] = "ADVISORY"
+    reject_on_missing_mandatory: bool = True
+    allow_experience_waiver: Optional[bool] = None
+    category_name: Optional[str] = None
     evaluation_date: Optional[str] = None
     description: Optional[str] = None
     requirements: Optional[str] = None
@@ -178,6 +184,7 @@ class SkillInfo(BaseModel):
     name: str
     isMandatory: Optional[bool] = False
     source: Optional[str] = None
+    transfer_credit: Optional[float] = None
     requires_interview_verification: Optional[bool] = False
 
 
@@ -247,7 +254,7 @@ class EvaluationResponse(BaseModel):
     experience_score: float
     education_score: float
     other_score: float
-    mandatory_status: str = "PASS"  # PASS, FAIL, NOT_APPLICABLE
+    mandatory_status: str = "PASS"  # PASS, CONDITIONAL_PASS, FAIL, UNKNOWN, NOT_APPLICABLE
     mandatory_failures: List[Dict[str, Any]] = Field(default_factory=list)
     score_breakdown: Optional[ScoreBreakdown] = None
     pillar_explanations: Optional[PillarExplanations] = None
@@ -262,10 +269,17 @@ class EvaluationResponse(BaseModel):
     domain_compatibility: float = 1.0
     mandatory_ratio: float = 1.0
     base_score: float = 0.0
+    raw_competency_score: Optional[float] = None
     mandatory_score_cap: Optional[float] = None
+    mandatory_score_floor: Optional[float] = None
     score_adjustment: float = 0.0
+    experience_waiver_applied: Optional[bool] = None
+    missing_data_fields: List[str] = Field(default_factory=list)
     temporal_recency_score: Optional[float] = 1.0
+    late_interaction_score: Optional[float] = None
+    late_interaction_alignments: List[Dict[str, Any]] = Field(default_factory=list)
     inflation_flags: List[str] = Field(default_factory=list)
+    inflation_flag_details: List[Dict[str, Any]] = Field(default_factory=list)
     career_velocity: Optional[Dict[str, Any]] = None
     summary: str
     experience_assessment: Optional[ExperienceLevelAssessment] = None

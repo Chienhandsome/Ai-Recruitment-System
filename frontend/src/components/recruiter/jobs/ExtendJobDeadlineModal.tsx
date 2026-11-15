@@ -34,6 +34,7 @@ export function ExtendJobDeadlineModal({
 
   const isClosed = job.status === "CLOSED";
   const wasClosedForExpiry = isClosed && job.closeReason === "EXPIRED";
+  const canAutoReopen = wasClosedForExpiry && !!job.moderationApprovedAt && !job.moderationLockedAt;
 
   const handleQuickAddDays = (days: number) => {
     const baseDate = currentExpiry && !isExpired ? currentExpiry : new Date();
@@ -58,7 +59,7 @@ export function ExtendJobDeadlineModal({
     try {
       const updated = await extendJobExpiry(token, job.id, {
         expiryDate,
-        reopenIfClosed,
+        reopenIfClosed: canAutoReopen && reopenIfClosed,
       });
 
       toast.success(
@@ -173,7 +174,7 @@ export function ExtendJobDeadlineModal({
           </div>
 
           {/* Auto Reopen Option */}
-          {isClosed && (
+          {canAutoReopen && (
             <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-xl">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input

@@ -14,7 +14,7 @@ import {
   FileCheck2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { requestContractOtp } from '@/lib/contract-api';
+import { getContractSigningReadiness, requestContractOtp, type ContractSigningReadiness } from '@/lib/contract-api';
 import { PolicyQuickViewModal } from '@/components/common/policies/PolicyQuickViewModal';
 
 interface DigitalSignatureModalProps {
@@ -52,6 +52,7 @@ export function DigitalSignatureModal({
 
   // OTP state
   const [otpCode, setOtpCode] = useState('');
+  const [readiness, setReadiness] = useState<ContractSigningReadiness>();
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [destinationEmail, setDestinationEmail] = useState('');
@@ -89,6 +90,18 @@ export function DigitalSignatureModal({
       }, 100);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let current = true;
+    setReadiness(undefined);
+    getContractSigningReadiness(token, contractId).then((result) => {
+      if (current) setReadiness(result);
+    }).catch(() => {
+      // The OTP endpoint still enforces the signing requirements.
+    });
+    return () => { current = false; };
+  }, [isOpen, token, contractId]);
 
   if (!isOpen) return null;
 
@@ -211,6 +224,17 @@ export function DigitalSignatureModal({
               <h3 className="text-base font-bold text-slate-900">{title}</h3>
               <p className="text-xs text-slate-500">
                 Xác thực chủ thể: <strong className="text-slate-800">{signerName}</strong>
+                {readiness?.parties && (
+                  <span className="mt-1 block">
+                    {readiness.parties.candidateName} · {readiness.parties.companyName} · Người ký: {readiness.parties.signerName}
+                  </span>
+                )}
+                {readiness && !readiness.ready && (
+                  <span className="mt-1 block text-red-700" role="status">
+                    {readiness.message}{' '}
+                    <a className="underline" href={readiness.verificationUrl}>Mở trang xác minh</a>
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -249,7 +273,7 @@ export function DigitalSignatureModal({
               <button
                 type="button"
                 onClick={handleRequestOtp}
-                disabled={isSendingOtp || countdown > 0 || isSubmitting}
+                disabled={isSendingOtp || countdown > 0 || isSubmitting || readiness?.ready === false}
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white border border-blue-300 px-3 py-1.5 text-xs font-semibold text-[#2563EB] hover:bg-blue-50 disabled:opacity-50 transition shrink-0 shadow-2xs cursor-pointer"
               >
                 {isSendingOtp ? (

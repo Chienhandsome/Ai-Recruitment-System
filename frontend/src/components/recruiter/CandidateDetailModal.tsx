@@ -31,7 +31,8 @@ export interface CandidateEvaluationData {
     skillScore: number;
     experienceScore: number;
     educationScore: number;
-    projectScore: number;
+    projectScore?: number;
+    otherScore?: number;
   };
   resumeSummary: string;
   matchedSkills: { name: string; category?: string }[];
@@ -204,7 +205,7 @@ export function CandidateDetailModal({
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[#1F2937]">Bảng Điểm Thành Phần Tuyệt Đối (Score Breakdown)</h3>
               <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                Toán cộng nhẩm: {+(candidate.scoreBreakdown.skillScore * 0.4).toFixed(1)} + {+(candidate.scoreBreakdown.experienceScore * 0.3).toFixed(1)} + {+(candidate.scoreBreakdown.educationScore * 0.15).toFixed(1)} + {+(candidate.scoreBreakdown.projectScore * 0.15).toFixed(1)} = {candidate.aiScore} đ
+                Toán cộng nhẩm: {+(candidate.scoreBreakdown.skillScore * 0.4).toFixed(1)} + {+(candidate.scoreBreakdown.experienceScore * 0.3).toFixed(1)} + {+(candidate.scoreBreakdown.educationScore * 0.15).toFixed(1)} + {+(Number(candidate.scoreBreakdown.otherScore ?? candidate.scoreBreakdown.projectScore ?? 0) * 0.15).toFixed(1)} = {candidate.aiScore} đ
               </span>
             </div>
             <div className="grid grid-cols-4 gap-3.5">
@@ -236,12 +237,12 @@ export function CandidateDetailModal({
                 </div>
               </div>
               <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-center">
-                <span className="text-xs text-slate-500 block font-medium">Dự án & Khác (Max 15đ)</span>
+                <span className="text-xs text-slate-500 block font-medium">Ngoại ngữ & Chứng chỉ (Max 15đ)</span>
                 <span className="text-base font-black text-amber-700">
-                  {+(candidate.scoreBreakdown.projectScore * 0.15).toFixed(1)} <span className="text-xs font-normal text-slate-400">/ 15đ</span>
+                  {+(Number(candidate.scoreBreakdown.otherScore ?? candidate.scoreBreakdown.projectScore ?? 0) * 0.15).toFixed(1)} <span className="text-xs font-normal text-slate-400">/ 15đ</span>
                 </span>
                 <div className="w-full bg-amber-200 h-1.5 rounded-full mt-1.5 overflow-hidden">
-                  <div className="bg-amber-600 h-full rounded-full" style={{ width: `${candidate.scoreBreakdown.projectScore}%` }} />
+                  <div className="bg-amber-600 h-full rounded-full" style={{ width: `${Number(candidate.scoreBreakdown.otherScore ?? candidate.scoreBreakdown.projectScore ?? 0)}%` }} />
                 </div>
               </div>
             </div>

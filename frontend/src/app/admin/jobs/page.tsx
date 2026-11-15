@@ -31,7 +31,7 @@ export default function AdminJobsPage() {
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState("ALL");
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState("PENDING_REVIEW");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const getAuthToken = async () => {
@@ -70,11 +70,14 @@ export default function AdminJobsPage() {
   };
 
   const handleStatusChange = async (jobId: string, jobTitle: string, newStatus: string) => {
+    const needsReason = newStatus === "CHANGES_REQUESTED" || newStatus === "PAUSED" || newStatus === "CLOSED";
+    const reason = needsReason ? window.prompt("Nhập lý do để HR có thể xử lý")?.trim() : undefined;
+    if (needsReason && !reason) return;
     setIsSubmitting(true);
     setErrorMsg("");
     try {
       const token = await getAuthToken();
-      await updateAdminJobStatus(token, jobId, newStatus);
+      await updateAdminJobStatus(token, jobId, newStatus, reason);
       const statusLabel =
         newStatus === "PUBLISHED"
           ? "Phê Duyệt Đăng Tin"
@@ -82,7 +85,7 @@ export default function AdminJobsPage() {
           ? "Tạm Dừng / Khóa Tin"
           : newStatus === "CLOSED"
           ? "Đóng Tin Tuyển Dụng"
-          : "Chuyển Nháp";
+          : newStatus === "CHANGES_REQUESTED" ? "Yêu cầu chỉnh sửa" : "Gỡ khóa về bản nháp";
       setSuccessMsg(`Đã cập nhật trạng thái "${statusLabel}" cho bài đăng "${jobTitle}"!`);
       await loadJobsData();
     } catch (err: unknown) {
@@ -118,7 +121,7 @@ export default function AdminJobsPage() {
             <CheckCircle2 className="w-3.5 h-3.5" /> Đang Hiển Thị
           </span>
         );
-      case "DRAFT":
+      case "PENDING_REVIEW":
         return (
           <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-md text-xs font-bold">
             <RefreshCw className="w-3.5 h-3.5" /> Chờ Kiểm Duyệt
@@ -139,7 +142,7 @@ export default function AdminJobsPage() {
       default:
         return (
           <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md text-xs font-bold">
-            {status}
+            {status === "DRAFT" ? "Bản nháp" : status === "CHANGES_REQUESTED" ? "Cần chỉnh sửa" : status}
           </span>
         );
     }
@@ -169,7 +172,9 @@ export default function AdminJobsPage() {
         <div className="flex bg-[#E2E8F0] p-1 rounded-xl text-xs font-medium self-start sm:self-auto overflow-x-auto">
           {[
             { id: "ALL", label: "Tất cả" },
-            { id: "DRAFT", label: "Chờ Duyệt" },
+            { id: "PENDING_REVIEW", label: "Chờ duyệt" },
+            { id: "DRAFT", label: "Bản nháp" },
+            { id: "CHANGES_REQUESTED", label: "Cần chỉnh sửa" },
             { id: "PUBLISHED", label: "Đang Hiển Thị" },
             { id: "PAUSED", label: "Tạm Dừng" },
             { id: "CLOSED", label: "Đã Đóng" },
@@ -273,7 +278,7 @@ export default function AdminJobsPage() {
                     </div>
                   </div>
 
-                  <div>{getStatusBadge(job.status)}</div>
+                  <div>{job.moderationLockedAt ? <span className="font-semibold text-rose-700">Đã khóa</span> : getStatusBadge(job.status)}</div>
                 </div>
 
                 {/* Body Details */}
@@ -294,9 +299,17 @@ export default function AdminJobsPage() {
                     )}
                   </div>
 
+                  <details className="max-w-prose text-sm text-slate-700">
+                    <summary className="cursor-pointer font-semibold">Nội dung tin</summary>
+                    <p className="mt-2 whitespace-pre-wrap">{job.description}</p>
+                    {job.requirements && <p className="mt-2 whitespace-pre-wrap"><strong>Yêu cầu</strong> {job.requirements}</p>}
+                    {job.benefits && <p className="mt-2 whitespace-pre-wrap"><strong>Quyền lợi</strong> {job.benefits}</p>}
+                    {job.moderationReason && <p className="mt-2"><strong>Lý do xử lý</strong> {job.moderationReason}</p>}
+                  </details>
+
                   {/* Moderation Actions Bar */}
                   <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
-                    {job.status !== "PUBLISHED" && (
+                    {job.status === "PENDING_REVIEW" && !job.moderationLockedAt && (
                       <button
                         onClick={() => handleStatusChange(job.id, job.title, "PUBLISHED")}
                         disabled={isSubmitting}
@@ -306,7 +319,21 @@ export default function AdminJobsPage() {
                       </button>
                     )}
 
-                    {job.status !== "PAUSED" && (
+                    {job.status === "PENDING_REVIEW" && !job.moderationLockedAt && (
+                      <button type="button" disabled={isSubmitting}
+                        className="rounded-xl border border-amber-200 px-3 py-1.5 text-xs font-bold text-amber-800"
+                        onClick={() => handleStatusChange(job.id, job.title, "CHANGES_REQUESTED")}>
+                        Yêu cầu chỉnh sửa
+                      </button>
+                    )}
+                    {job.moderationLockedAt && (
+                      <button type="button" disabled={isSubmitting}
+                        className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
+                        onClick={() => handleStatusChange(job.id, job.title, "DRAFT")}>
+                        Gỡ khóa về bản nháp
+                      </button>
+                    )}
+                    {!job.moderationLockedAt && job.status === "PUBLISHED" && (
                       <button
                         onClick={() => handleStatusChange(job.id, job.title, "PAUSED")}
                         disabled={isSubmitting}
@@ -316,7 +343,7 @@ export default function AdminJobsPage() {
                       </button>
                     )}
 
-                    {job.status !== "CLOSED" && (
+                    {!job.moderationLockedAt && (job.status === "PUBLISHED" || job.status === "PAUSED") && (
                       <button
                         onClick={() => handleStatusChange(job.id, job.title, "CLOSED")}
                         disabled={isSubmitting}

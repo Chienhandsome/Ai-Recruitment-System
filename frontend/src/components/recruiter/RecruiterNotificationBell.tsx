@@ -113,14 +113,14 @@ export function RecruiterNotificationBell({
 
     // Subscribe to realtime changes on notifications & interviews
     const supabase = createClient();
+    const channelId = `recruiter_notifications_${Math.random().toString(36).slice(2, 9)}`;
     const channel = supabase
-      .channel('recruiter_notifications_realtime')
+      .channel(channelId)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'notifications' },
         () => {
           loadUnreadCountOnly();
-          if (isOpen) loadData();
         },
       )
       .on(
@@ -128,7 +128,6 @@ export function RecruiterNotificationBell({
         { event: '*', schema: 'public', table: 'interviews' },
         () => {
           loadUnreadCountOnly();
-          if (isOpen) loadData();
         },
       )
       .subscribe();
@@ -138,7 +137,7 @@ export function RecruiterNotificationBell({
       window.removeEventListener('focus', handleFocus);
       supabase.removeChannel(channel);
     };
-  }, [isOpen, loadData, loadUnreadCountOnly]);
+  }, [loadUnreadCountOnly]);
 
   const handleMarkAllRead = async () => {
     if (!token) return;

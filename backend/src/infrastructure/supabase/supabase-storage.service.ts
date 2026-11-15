@@ -37,6 +37,7 @@ export class SupabaseStorageService implements OnModuleInit {
   private readonly bucketName: string;
   private readonly defaultExpiresIn: number;
   private readonly maxFileSizeMb: number;
+  private readonly verifiedBuckets = new Set<string>();
 
   private readonly allowedMimeTypes = [
     'application/pdf',
@@ -100,12 +101,32 @@ export class SupabaseStorageService implements OnModuleInit {
     }
   }
 
+  isConfigured(): boolean {
+    return this.supabaseClient !== null;
+  }
+
   async ensureResumeBucket(): Promise<boolean> {
+    return this.ensurePrivateBucket(
+      this.bucketName,
+      this.maxFileSizeMb,
+      this.allowedMimeTypes,
+    );
+  }
+
+  async ensurePrivateBucket(
+    bucketName: string,
+    fileSizeLimitMb: number,
+    allowedMimeTypes?: string[],
+  ): Promise<boolean> {
     if (!this.supabaseClient) {
       this.logger.warn(
         'Cannot check/create bucket: Supabase client is not initialized.',
       );
       return false;
+    }
+
+    if (this.verifiedBuckets.has(bucketName)) {
+      return true;
     }
 
     try {
@@ -118,39 +139,134 @@ export class SupabaseStorageService implements OnModuleInit {
         return false;
       }
 
-      const bucketExists = buckets?.some((b) => b.name === this.bucketName);
+      const existingBucket = buckets?.find((bucket) => bucket.name === bucketName);
+      if (existingBucket?.public) {
+        this.logger.error(`Bucket '${bucketName}' must be private.`);
+        return false;
+      }
+      const bucketExists = Boolean(existingBucket);
 
       if (!bucketExists) {
         this.logger.log(
-          `Bucket '${this.bucketName}' does not exist. Creating private bucket...`,
+          `Bucket '${bucketName}' does not exist. Creating private bucket...`,
         );
         const { error: createError } =
-          await this.supabaseClient.storage.createBucket(this.bucketName, {
+          await this.supabaseClient.storage.createBucket(bucketName, {
             public: false,
-            fileSizeLimit: `${this.maxFileSizeMb}MB`,
-            allowedMimeTypes: this.allowedMimeTypes,
+            fileSizeLimit: `${fileSizeLimitMb}MB`,
+            ...(allowedMimeTypes?.length ? { allowedMimeTypes } : {}),
           });
 
         if (createError) {
           this.logger.error(
-            `Failed to create bucket '${this.bucketName}': ${createError.message}`,
+            `Failed to create bucket '${bucketName}': ${createError.message}`,
           );
           return false;
         }
 
         this.logger.log(
-          `Private bucket '${this.bucketName}' created successfully.`,
+          `Private bucket '${bucketName}' created successfully.`,
         );
-      } else {
-        this.logger.log(`Private bucket '${this.bucketName}' already exists.`);
       }
 
+      this.verifiedBuckets.add(bucketName);
       return true;
     } catch (error: unknown) {
       this.logger.error(
-        `Error ensuring resume bucket exists: ${this.getErrorMessage(error)}`,
+        `Error ensuring bucket '${bucketName}' exists: ${this.getErrorMessage(error)}`,
       );
       return false;
+    }
+  }
+
+  async uploadObject(params: {
+    bucket: string;
+    objectPath: string;
+    buffer: Buffer;
+    mimeType: string;
+    maxFileSizeMb?: number;
+    allowedMimeTypes?: string[];
+    upsert?: boolean;
+    requirePrivateBucket?: boolean;
+  }): Promise<UploadResult> {
+    if (!this.supabaseClient) {
+      throw new BadRequestException(
+        'Supabase storage client is not configured.',
+      );
+    }
+
+    if (!params.buffer || params.buffer.length === 0) {
+      throw new BadRequestException('File buffer cannot be empty.');
+    }
+
+    const maxMb = params.maxFileSizeMb ?? 15;
+    const maxBytes = maxMb * 1024 * 1024;
+    if (params.buffer.length > maxBytes) {
+      throw new BadRequestException(
+        `File size exceeds maximum allowed limit of ${maxMb} MB.`,
+      );
+    }
+
+    if (
+      params.allowedMimeTypes?.length &&
+      !params.allowedMimeTypes.includes(params.mimeType)
+    ) {
+      throw new BadRequestException(
+        `Invalid MIME type '${params.mimeType}'.`,
+      );
+    }
+
+    const targetPath = this.sanitizeObjectPath(params.objectPath);
+    const bucketReady = await this.ensurePrivateBucket(params.bucket, maxMb, params.allowedMimeTypes);
+    if (!bucketReady && params.requirePrivateBucket) {
+      throw new BadRequestException('Private storage bucket is unavailable.');
+    }
+
+    const { data, error } = await this.supabaseClient.storage
+      .from(params.bucket)
+      .upload(targetPath, params.buffer, {
+        contentType: params.mimeType,
+        upsert: params.upsert ?? false,
+      });
+
+    if (error) {
+      this.logger.error(
+        `Failed to upload object to '${params.bucket}/${targetPath}': ${error.message}`,
+      );
+      throw new BadRequestException(`Upload failed: ${error.message}`);
+    }
+
+    return {
+      bucket: params.bucket,
+      objectPath: data.path,
+      mimeType: params.mimeType,
+      size: params.buffer.length,
+    };
+  }
+
+  async downloadObject(bucket: string, objectPath: string): Promise<Buffer | null> {
+    if (!this.supabaseClient) return null;
+
+    const sanitizedPath = this.sanitizeObjectPath(objectPath);
+    try {
+      const { data, error } = await this.supabaseClient.storage
+        .from(bucket)
+        .download(sanitizedPath);
+
+      if (error || !data) {
+        this.logger.warn(
+          `Failed to download object '${bucket}/${sanitizedPath}': ${error?.message || 'empty response'}`,
+        );
+        return null;
+      }
+
+      const arrayBuffer = await data.arrayBuffer();
+      return Buffer.from(arrayBuffer);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Exception downloading object '${bucket}/${sanitizedPath}': ${this.getErrorMessage(error)}`,
+      );
+      return null;
     }
   }
 
@@ -274,7 +390,7 @@ export class SupabaseStorageService implements OnModuleInit {
     };
   }
 
-  async removeResume(objectPath: string): Promise<RemoveResult> {
+  async removeResume(objectPath: string, bucket = this.bucketName): Promise<RemoveResult> {
     if (!this.supabaseClient) {
       throw new BadRequestException(
         'Supabase storage client is not configured.',
@@ -284,7 +400,7 @@ export class SupabaseStorageService implements OnModuleInit {
     const sanitizedPath = this.sanitizeObjectPath(objectPath);
 
     const { error } = await this.supabaseClient.storage
-      .from(this.bucketName)
+      .from(bucket)
       .remove([sanitizedPath]);
 
     if (error) {
@@ -295,7 +411,7 @@ export class SupabaseStorageService implements OnModuleInit {
     }
 
     return {
-      bucket: this.bucketName,
+      bucket,
       objectPath: sanitizedPath,
       deleted: true,
     };

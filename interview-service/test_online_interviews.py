@@ -223,6 +223,14 @@ def test_one_time_link_otp_and_candidate_flow(monkeypatch, tmp_path) -> None:
     report = client.get(f"/v1/internal/interviews/{interview_id}/report", headers=SYSTEM_HEADERS)
     assert report.json()["callback"]["status"] == "DELIVERED"
 
+    already_delivered = client.post(f"/v1/internal/interviews/{interview_id}/callback/retry", headers=SYSTEM_HEADERS)
+    assert already_delivered.status_code == 409
+
+    failed_interview = online_interviews.store.get(interview_id)
+    failed_interview.callback_status = "FAILED"
+    failed_interview.callback_next_attempt_at = None
+    online_interviews.store.save(failed_interview)
+
     async def unavailable_callback(url: str, body: bytes, headers: dict[str, str]) -> None:
         raise httpx.ConnectError("recruitment system unavailable")
 
@@ -234,3 +242,106 @@ def test_one_time_link_otp_and_candidate_flow(monkeypatch, tmp_path) -> None:
     assert report.json()["callback"]["status"] == "PENDING"
     assert report.json()["callback"]["attempts"] == 1
     assert report.json()["callback"]["next_attempt_at"] is not None
+
+
+def test_online_store_shares_db_across_instances_and_guards_version(monkeypatch, tmp_path) -> None:
+    db_path = tmp_path / "shared_interviews.sqlite3"
+    monkeypatch.setattr(online_interviews, "DATABASE_PATH", db_path)
+    monkeypatch.setattr(online_interviews, "supabase_is_configured", lambda: False)
+
+    store_a = online_interviews.OnlineStore()
+    store_b = online_interviews.OnlineStore()
+
+    launch_token = "shared-launch-token-123"
+    interview = online_interviews.OnlineInterview(
+        id="shared-interview-1",
+        recruitment_application_id="app-shared-1",
+        candidate={"id": "cand-1", "email": "cand@example.com", "display_name": "Nguyen Van A"},
+        cv={"summary": "Python Dev"},
+        jd={"title": "Backend Developer"},
+        config={"opening_questions": ["Cau 1"], "competencies": ["technical"], "max_questions": 2},
+        callback_url=None,
+        launch_token_hash=online_interviews.digest(launch_token, "INTERVIEW_LAUNCH_TOKEN_SECRET"),
+        expires_at=online_interviews.now() + online_interviews.timedelta(hours=2),
+    )
+    store_a.save(interview)
+
+    # Instance B created before save MUST still find the interview by ID and launch token from DB
+    loaded_by_id = store_b.get(interview.id)
+    assert loaded_by_id.id == interview.id
+    loaded_by_token = store_b.find_by_launch_token(launch_token)
+    assert loaded_by_token.id == interview.id
+
+    # Optimistic concurrency control rejects stale overwrite between instances
+    copy_a = store_a.get(interview.id)
+    copy_b = store_b.get(interview.id)
+    copy_a.status = "VERIFIED"
+    store_a.save(copy_a)
+
+    copy_b.status = "EXPIRED"
+    try:
+        store_b.save(copy_b)
+        raise AssertionError("Expected HTTPException 409 on stale overwrite")
+    except online_interviews.HTTPException as exc:
+        assert exc.status_code == 409
+
+
+def test_submit_answer_is_idempotent_by_turn_id_and_participant_state_syncs() -> None:
+    payload = create_payload()
+    payload["config"] = {
+        "opening_questions": ["Hay gioi thieu ban than"],
+        "competencies": ["technical"],
+        "max_questions": 2,
+    }
+    created = client.post("/v1/internal/interviews", json=payload, headers=SYSTEM_HEADERS)
+    assert created.status_code == 201
+    interview_id = created.json()["interview_id"]
+
+    interview = online_interviews.store.get(interview_id)
+    interview.link_consumed = True
+    interview.status = "VERIFIED"
+    online_interviews.store.save(interview)
+
+    access_token = online_interviews.encode_access_token(
+        interview_id,
+        online_interviews.now() + online_interviews.timedelta(hours=1),
+    )
+    access_headers = {"Authorization": f"Bearer {access_token}"}
+
+    started = client.post("/v1/participant/start", headers=access_headers)
+    assert started.status_code == 200
+    assert started.json()["question"]["number"] == 1
+
+    first_submit = client.post(
+        "/v1/participant/answers",
+        json={"text": "Toi da lam Python", "question_number": 1, "turn_id": "turn-uuid-1"},
+        headers=access_headers,
+    )
+    assert first_submit.status_code == 200
+    assert first_submit.json()["status"] == "IN_PROGRESS"
+    assert first_submit.json()["question"]["number"] == 2
+
+    # Simulated client retry after dropped response: same turn_id MUST replay question 2 cleanly (200)
+    retry_submit = client.post(
+        "/v1/participant/answers",
+        json={"text": "Toi da lam Python", "question_number": 1, "turn_id": "turn-uuid-1"},
+        headers=access_headers,
+    )
+    assert retry_submit.status_code == 200
+    assert retry_submit.json() == first_submit.json()
+    assert len(online_interviews.store.get(interview_id).turns) == 1
+
+    # Different turn_id with wrong question_number still returns 409 Conflict
+    stale_other = client.post(
+        "/v1/participant/answers",
+        json={"text": "Other", "question_number": 1, "turn_id": "turn-uuid-other"},
+        headers=access_headers,
+    )
+    assert stale_other.status_code == 409
+
+    # Participant state endpoint allows browser resync after network error
+    state_resp = client.get("/v1/participant/state", headers=access_headers)
+    assert state_resp.status_code == 200
+    assert state_resp.json()["status"] == "IN_PROGRESS"
+    assert state_resp.json()["question"]["number"] == 2
+    assert state_resp.json()["answered_questions"] == [1]

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import {
-  X, User, Sparkles, Code, Briefcase, GraduationCap, Award,
+  X, User, Sparkles, Code, Briefcase, GraduationCap, Award, Globe,
   ShieldCheck, AlertTriangle, ThumbsUp, ThumbsDown, Mail, Phone,
   DollarSign, FolderGit2, Calendar, ChevronDown, ChevronUp,
   CheckCircle2, XCircle, ArrowRight, Lightbulb, FileText,
@@ -77,8 +77,8 @@ const PILLAR_CONFIG = [
   },
   {
     id: "other" as PillarKey,
-    label: "Chứng Chỉ & Dự Án",
-    shortLabel: "Dự án & CC",
+    label: "Ngoại Ngữ & Chứng Chỉ",
+    shortLabel: "Ngoại ngữ & CC",
     icon: Award,
     colorClass: "amber",
     activeBg: "bg-amber-50",
@@ -112,7 +112,10 @@ function SkillsPillarDetail({ aiResult, job }: { aiResult: any; job: JobPostingD
 
   const matchedSkills: any[] = Array.isArray(aiResult?.matchedSkills) ? aiResult.matchedSkills : [];
   const missingSkills: any[] = Array.isArray(aiResult?.missingSkills) ? aiResult.missingSkills : [];
-  const mandatoryRatio = typeof aiResult?.mandatorySkillRatio === "number" ? aiResult.mandatorySkillRatio : null;
+  const snapshotRatio = (aiResult?.inputSnapshot as any)?.mandatory_ratio;
+  const mandatoryRatio = typeof snapshotRatio === "number"
+    ? snapshotRatio
+    : (typeof aiResult?.mandatorySkillRatio === "number" ? aiResult.mandatorySkillRatio : null);
 
   const directMatches = matchedSkills.filter((s: any) => typeof s === "string" || s?.source !== "transferable_skill");
   const transferableMatches = matchedSkills.filter((s: any) => typeof s === "object" && s?.source === "transferable_skill");
@@ -122,8 +125,8 @@ function SkillsPillarDetail({ aiResult, job }: { aiResult: any; job: JobPostingD
   // Interview probing questions based on skill gaps
   const probingQuestions: string[] = [];
   if (transferableMatches.length > 0) {
-    probingQuestions.push("Bạn đã từng làm việc với các framework tương tự (như Vue.js / Angular) trước đây, bạn có thể mô tả sự khác biệt và cách bạn chuyển đổi tư duy sang React không?");
-    probingQuestions.push("Hãy cho tôi xem một đoạn code mà bạn refactor từ cú pháp Vue/Angular sang React Hooks.");
+    probingQuestions.push("Bạn sở hữu một số năng lực/công cụ có tính tương đồng chuyển giao với yêu cầu vị trí. Bạn có thể chia sẻ kinh nghiệm thực tế khi áp dụng tư duy từ công cụ tương đồng sang bối cảnh công việc mới không?");
+    probingQuestions.push("Trong quá khứ, bạn thường mất bao lâu để làm chủ quy trình hoặc công cụ mới tương tự yêu cầu của JD này?");
   }
   if (mandatoryMissing.length > 0) {
     probingQuestions.push(`Bạn có kinh nghiệm gì liên quan đến ${mandatoryMissing.map((s: any) => s?.name || s).join(", ")} không? Bạn đã từng giải quyết bài toán tương tự như thế nào?`);
@@ -152,11 +155,12 @@ function SkillsPillarDetail({ aiResult, job }: { aiResult: any; job: JobPostingD
           })}
           {transferableMatches.map((sk: any, i: number) => {
             const name = typeof sk === "string" ? sk : sk?.name || sk?.skillName || "Kỹ năng";
-            const credit = sk?.creditRatio ? `(${Math.round(sk.creditRatio * 100)}%)` : "(~85%)";
+            const rawCredit = sk?.transfer_credit ?? sk?.creditRatio;
+            const credit = typeof rawCredit === "number" && rawCredit > 0 ? `(${Math.round(rawCredit * 100)}%)` : "";
             return (
               <div key={i} className="flex justify-between text-xs text-amber-300">
                 <span>⇄ Chuyển giao: <strong className="text-amber-200">{name}</strong> {credit}</span>
-                <span className="font-bold">+điểm (giảm)</span>
+                <span className="font-bold">+điểm (quy đổi)</span>
               </div>
             );
           })}
@@ -199,13 +203,13 @@ function SkillsPillarDetail({ aiResult, job }: { aiResult: any; job: JobPostingD
                 const name = typeof sk === "string" ? sk : sk?.name || sk?.skillName || "Kỹ năng";
                 const isMan = typeof sk === "object" ? sk?.isMandatory : false;
                 const isTransfer = typeof sk === "object" && sk?.source === "transferable_skill";
-                const credit = isTransfer && sk?.creditRatio ? Math.round(sk.creditRatio * 100) : null;
+                const rawCredit = sk?.transfer_credit ?? sk?.creditRatio;
+                const credit = isTransfer && typeof rawCredit === "number" && rawCredit > 0 ? Math.round(rawCredit * 100) : null;
                 return (
-                  <span key={i} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 ${
-                    isTransfer ? "bg-amber-50 text-amber-900 border-amber-300" :
-                    isMan ? "bg-emerald-50 text-emerald-900 border-emerald-300" :
-                    "bg-white text-slate-800 border-slate-200"
-                  }`}>
+                  <span key={i} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 ${isTransfer ? "bg-amber-50 text-amber-900 border-amber-300" :
+                      isMan ? "bg-emerald-50 text-emerald-900 border-emerald-300" :
+                        "bg-white text-slate-800 border-slate-200"
+                    }`}>
                     {name}
                     {isTransfer && (
                       <span className="text-[9px] px-1 rounded bg-amber-200 text-amber-900 font-black">
@@ -283,24 +287,33 @@ function SkillsPillarDetail({ aiResult, job }: { aiResult: any; job: JobPostingD
   );
 }
 
-function ExperiencePillarDetail({ aiResult, job, workExps }: { aiResult: any; job: JobPostingData; workExps: any[] }) {
-  const eWeight = Number(job.experienceWeight) || 30;
+function ExperiencePillarDetail({ aiResult, job, workExps, projects = [] }: { aiResult: any; job: JobPostingData; workExps: any[]; projects?: any[] }) {
+  const eWeight = job.experienceWeight != null && !isNaN(Number(job.experienceWeight)) ? Number(job.experienceWeight) : 30;
   const eScore = Number(aiResult?.experienceScore) || 0;
   const ePts = +(eScore * (eWeight / 100)).toFixed(1);
   const totalYears = aiResult?.totalExperienceYears ? Number(aiResult.totalExperienceYears) : null;
-  const requiredYears = (job as any).minYearsOfExperience || 0;
+  const requiredYears = job.requiredExperienceYears ?? (job as any).minYearsOfExperience ?? 0;
 
-  const fraudFlags: any[] = Array.isArray(aiResult?.fraudFlags) ? aiResult.fraudFlags : [];
-  const highRiskFlags = fraudFlags.filter((f: any) => f?.severity === "HIGH");
-  const infoFlags = fraudFlags.filter((f: any) => f?.severity === "INFO" || f?.severity === "WARNING");
+  const snap = (aiResult?.inputSnapshot as any) || {};
+  const detailFlags: any[] = Array.isArray(snap.inflation_flag_details)
+    ? snap.inflation_flag_details
+    : Array.isArray(aiResult?.fraudFlags)
+      ? aiResult.fraudFlags
+      : [];
+  const rawStrFlags: string[] = Array.isArray(snap.inflation_flags) ? snap.inflation_flags : [];
+  const fraudFlags: any[] = detailFlags.length > 0
+    ? detailFlags
+    : rawStrFlags.map((msg) => ({ type: "XÁC MINH HỒ SƠ", severity: "WARNING", message: msg }));
+  const highRiskFlags = fraudFlags.filter((f: any) => f?.severity === "HIGH" || f?.severity === "CRITICAL");
+  const infoFlags = fraudFlags.filter((f: any) => f?.severity !== "HIGH" && f?.severity !== "CRITICAL");
 
   const probingQuestions: string[] = [];
   if (highRiskFlags.length > 0) {
-    probingQuestions.push("Có một số mốc thời gian trong hồ sơ có vẻ không khớp với thực tế. Bạn có thể mô tả chi tiết lịch sử làm việc của mình từ năm 2020 đến nay không?");
-    probingQuestions.push("Bạn đã từng làm việc song song ở nhiều công ty cùng lúc (full-time) không? Xin hãy giải thích cách bạn quản lý thời gian trong trường hợp đó.");
+    probingQuestions.push("Có một số mốc thời gian hoặc phạm vi kinh nghiệm cần làm rõ. Bạn có thể mô tả chi tiết lịch sử làm việc thực tế của mình gần đây không?");
+    probingQuestions.push("Bạn có từng đảm nhiệm đồng thời nhiều vai trò toàn thời gian không? Xin hãy chia sẻ cách sắp xếp thời gian và đóng góp chính.");
   }
   if (totalYears !== null && totalYears < requiredYears) {
-    probingQuestions.push(`JD yêu cầu tối thiểu ${requiredYears} năm kinh nghiệm. Bạn có thể giải thích tại sao bạn tin rằng ${totalYears.toFixed(1)} năm kinh nghiệm của bạn đủ để đảm nhận vị trí Senior này?`);
+    probingQuestions.push(`Vị trí yêu cầu tối thiểu ${requiredYears} năm kinh nghiệm. Bạn có thể chia sẻ điểm nổi bật giúp ${totalYears.toFixed(1)} năm kinh nghiệm của bạn đáp ứng tốt yêu cầu công việc không?`);
   }
 
   return (
@@ -336,7 +349,7 @@ function ExperiencePillarDetail({ aiResult, job, workExps }: { aiResult: any; jo
             </span>
           </div>
           <div className="text-[11px] text-slate-400 text-right">
-            Hiệu suất: {Math.round(eScore)}% — Cấp bậc JD: <strong className="text-slate-200">{job.experienceLevel || "SENIOR"}</strong>
+            Hiệu suất: {Math.round(eScore)}% — Cấp bậc JD: <strong className="text-slate-200">{job.experienceLevel || "Không giới hạn"}</strong>
           </div>
         </div>
       </div>
@@ -378,6 +391,43 @@ function ExperiencePillarDetail({ aiResult, job, workExps }: { aiResult: any; jo
         )}
       </div>
 
+      {/* Extracted Projects under Experience & Projects Pillar */}
+      {projects.length > 0 && (
+        <div className="space-y-3">
+          <h6 className="text-xs font-black text-[#1F2937] uppercase tracking-wider flex items-center gap-2">
+            <FolderGit2 className="w-4 h-4 text-[#2563EB]" /> Dự Án Thực Tế Ghi Nhận ({projects.length})
+          </h6>
+          <div className="space-y-2.5">
+            {projects.map((proj: any, i: number) => {
+              const start = proj.startDate ? format(new Date(proj.startDate), "MM/yyyy") : "??";
+              const end = proj.endDate ? format(new Date(proj.endDate), "MM/yyyy") : "Hiện tại";
+              const roleLabel = proj.projectRole || proj.role;
+              return (
+                <div key={i} className="p-3.5 bg-[#EFF6FF]/60 rounded-xl border border-[#3B82F6]/30 shadow-2xs space-y-1.5">
+                  <div className="flex justify-between items-start gap-2">
+                    <p className="text-xs font-black text-[#1F2937]">{proj.projectName || proj.name || `Dự án ${i + 1}`}</p>
+                    <span className="text-[10px] bg-white text-[#2563EB] border border-[#3B82F6]/30 px-2 py-0.5 rounded font-bold shrink-0">
+                      {start} – {end}
+                    </span>
+                  </div>
+                  {roleLabel && <p className="text-[11px] text-[#2563EB] font-bold">Vai trò: {roleLabel}</p>}
+                  {proj.description && (
+                    <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-3">{proj.description}</p>
+                  )}
+                  {proj.technologies && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {(Array.isArray(proj.technologies) ? proj.technologies : String(proj.technologies).split(",")).map((tech: string, ti: number) => (
+                        <span key={ti} className="text-[10px] px-1.5 py-0.5 bg-white text-[#1F2937] border border-slate-200 rounded font-semibold">{tech.trim()}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Fraud Flags */}
       {fraudFlags.length > 0 && (
         <div className="space-y-2">
@@ -389,7 +439,7 @@ function ExperiencePillarDetail({ aiResult, job, workExps }: { aiResult: any; jo
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs font-black text-rose-800">{flag.type || "HIGH RISK"}</p>
-                <p className="text-[11px] text-rose-700 leading-relaxed">{flag.description || flag.detail}</p>
+                <p className="text-[11px] text-rose-700 leading-relaxed">{flag.message || flag.description || flag.detail}</p>
               </div>
             </div>
           ))}
@@ -398,7 +448,7 @@ function ExperiencePillarDetail({ aiResult, job, workExps }: { aiResult: any; jo
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs font-black text-amber-800">{flag.type || "INFO"}</p>
-                <p className="text-[11px] text-amber-700 leading-relaxed">{flag.description || flag.detail}</p>
+                <p className="text-[11px] text-amber-700 leading-relaxed">{flag.message || flag.description || flag.detail}</p>
               </div>
             </div>
           ))}
@@ -426,21 +476,21 @@ function ExperiencePillarDetail({ aiResult, job, workExps }: { aiResult: any; jo
 }
 
 function EducationPillarDetail({ aiResult, job, educations }: { aiResult: any; job: JobPostingData; educations: any[] }) {
-  const edWeight = Number(job.educationWeight) || 15;
+  const edWeight = job.educationWeight != null && !isNaN(Number(job.educationWeight)) ? Number(job.educationWeight) : 15;
   const edScore = Number(aiResult?.educationScore) || 0;
   const edPts = +(edScore * (edWeight / 100)).toFixed(1);
 
   const probingQuestions: string[] = [];
   if (edPts < edWeight * 0.6) {
-    probingQuestions.push("Chuyên ngành đào tạo của bạn không hoàn toàn trùng với lĩnh vực kỹ thuật phần mềm. Bạn đã tự học và phát triển kỹ năng kỹ thuật theo hướng nào?");
-    probingQuestions.push("Bạn có các chứng chỉ kỹ thuật hoặc khóa học online nào (Coursera, Udemy, AWS, Google) để bổ sung cho bằng cấp chính thức không?");
+    probingQuestions.push("Nền tảng học vấn hoặc chuyên ngành đào tạo của bạn có điểm khác biệt so với yêu cầu chuẩn của vị trí. Bạn đã bồi dưỡng kiến thức nền tảng và nghiệp vụ chuyên môn theo lộ trình nào?");
+    probingQuestions.push("Bạn có tham gia các khóa đào tạo chuyên ngành, chứng chỉ nghề nghiệp hoặc chương trình bồi dưỡng thực hành nào để bổ trợ cho vị trí này không?");
   }
 
   return (
     <div className="space-y-5">
-      <div className="bg-slate-900 rounded-xl p-4 space-y-2.5">
+      <div className="bg-[#1F2937] rounded-xl p-4 space-y-2.5">
         <h6 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-purple-400" /> Bảng Kê Toán Học Minh Bạch
+          <TrendingUp className="w-4 h-4 text-[#3B82F6]" /> Bảng Kê Toán Học Minh Bạch
         </h6>
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs text-slate-300">
@@ -463,29 +513,43 @@ function EducationPillarDetail({ aiResult, job, educations }: { aiResult: any; j
       </div>
 
       <div className="space-y-3">
-        <h6 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-purple-600" /> Hồ Sơ Học Vấn Trích Xuất
+        <h6 className="text-xs font-black text-[#1F2937] uppercase tracking-wider flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-[#2563EB]" /> Hồ Sơ Học Vấn Trích Xuất
         </h6>
         {educations.length > 0 ? (
           <div className="space-y-2.5">
             {educations.map((edu: any, i: number) => {
               const start = edu.startDate ? format(new Date(edu.startDate), "yyyy") : "??";
               const end = edu.endDate ? format(new Date(edu.endDate), "yyyy") : "??";
+              const honors = edu.academicHonors || edu.academic_honors;
+              const gpaScale = edu.gpaScale ?? edu.gpa_scale;
               return (
-                <div key={i} className="p-3.5 bg-white rounded-xl border border-purple-100 shadow-2xs space-y-2">
-                  <div className="flex justify-between items-start">
+                <div key={i} className="p-3.5 bg-[#EFF6FF]/60 rounded-xl border border-[#3B82F6]/30 shadow-2xs space-y-2">
+                  <div className="flex justify-between items-start gap-2">
                     <div>
-                      <p className="text-xs font-black text-slate-900">{edu.schoolName}</p>
-                      <p className="text-[11px] font-bold text-purple-700 mt-0.5">{edu.degree}</p>
+                      <p className="text-xs font-black text-[#1F2937]">{edu.schoolName}</p>
+                      <p className="text-[11px] font-bold text-[#2563EB] mt-0.5">{edu.degree || "Chưa ghi rõ văn bằng"}</p>
                     </div>
-                    <span className="text-[10px] bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded font-bold shrink-0">
+                    <span className="text-[10px] bg-white text-[#2563EB] border border-[#3B82F6]/30 px-2 py-0.5 rounded font-bold shrink-0">
                       {start} – {end}
                     </span>
                   </div>
-                  {edu.major && (
-                    <p className="text-[11px] text-slate-600">
-                      Chuyên ngành: <strong className="text-slate-800">{edu.major}</strong>
-                    </p>
+                  <p className="text-[11px] text-slate-600">
+                    Chuyên ngành: <strong className="text-[#1F2937]">{edu.major || "Chưa ghi rõ chuyên ngành"}</strong>
+                  </p>
+                  {(edu.gpa != null || honors) && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {edu.gpa != null && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-[#3B82F6]/30 text-[#1F2937]">
+                          GPA: {edu.gpa}{gpaScale ? `/${gpaScale}` : ""}
+                        </span>
+                      )}
+                      {honors && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#2563EB] text-white">
+                          {honors}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -517,25 +581,42 @@ function EducationPillarDetail({ aiResult, job, educations }: { aiResult: any; j
   );
 }
 
-function OtherPillarDetail({ aiResult, job, projects }: { aiResult: any; job: JobPostingData; projects: any[] }) {
-  const oWeight = Number(job.otherWeight) || 15;
-  const oScore = Number(aiResult?.projectScore) || 0;
+function OtherPillarDetail({
+  aiResult,
+  job,
+  languages = [],
+  certificates = [],
+}: {
+  aiResult: any;
+  job: JobPostingData;
+  languages?: any[];
+  certificates?: any[];
+}) {
+  const oWeight = job.otherWeight != null && !isNaN(Number(job.otherWeight)) ? Number(job.otherWeight) : 15;
+  const oScore = Number(aiResult?.otherScore ?? aiResult?.projectScore) || 0;
   const oPts = +(oScore * (oWeight / 100)).toFixed(1);
 
+  const reqLangs: any[] = (job as any).jobLanguages || (job as any).languages || [];
+  const reqCerts: any[] = (job as any).jobCertificates || (job as any).certificates || [];
+  const snap = (aiResult?.inputSnapshot as any) || {};
+  const otherExpl = snap.pillar_explanations?.other;
+
   const probingQuestions: string[] = [];
-  if (projects.length > 0) {
-    probingQuestions.push("Hãy mô tả quy mô hệ thống lớn nhất bạn từng xây dựng? Số lượng người dùng đồng thời, lưu lượng truy cập và cách bạn scale hệ thống?");
-    probingQuestions.push("Trong dự án nổi bật nhất của bạn, bạn đã đóng góp kỹ thuật cụ thể gì và kết quả định lượng (metrics) đo lường được là gì?");
+  if (reqLangs.length > 0 && languages.length === 0) {
+    probingQuestions.push("Vị trí có yêu cầu trình độ ngoại ngữ chuyên môn. Bạn có thể trao đổi ngắn bằng ngoại ngữ đó hoặc cung cấp chứng chỉ hiện có không?");
   }
-  if (oPts < oWeight * 0.5) {
-    probingQuestions.push("Bạn có dự án cá nhân (side project), đóng góp Open Source, hoặc chứng chỉ kỹ thuật quốc tế nào không? Vui lòng chia sẻ GitHub hoặc portfolio.");
+  if (reqCerts.length > 0 && certificates.length === 0) {
+    probingQuestions.push("Hồ sơ chưa ghi nhận chứng chỉ nghề nghiệp theo yêu cầu của JD. Bạn đã hoàn tất khóa đào tạo hay kỳ thi chứng chỉ liên quan nào chưa?");
+  }
+  if (oWeight > 0 && oPts < oWeight * 0.5 && probingQuestions.length === 0) {
+    probingQuestions.push("Bạn có sở hữu chứng chỉ chuyên môn, giải thưởng nghề nghiệp hoặc chứng nhận ngoại ngữ nào bổ trợ cho công việc hiện tại không?");
   }
 
   return (
-    <div className="space-y-5">
-      <div className="bg-slate-900 rounded-xl p-4 space-y-2.5">
+    <div className="space-y-5 font-sans">
+      <div className="bg-[#1F2937] rounded-xl p-4 space-y-2.5">
         <h6 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-amber-400" /> Bảng Kê Toán Học Minh Bạch
+          <TrendingUp className="w-4 h-4 text-[#3B82F6]" /> Bảng Kê Toán Học Minh Bạch
         </h6>
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs text-slate-300">
@@ -543,11 +624,11 @@ function OtherPillarDetail({ aiResult, job, projects }: { aiResult: any; job: Jo
             <span className="font-bold text-white">{oWeight}.0 đ</span>
           </div>
           <div className="flex justify-between text-xs text-slate-300">
-            <span>Số dự án nổi bật ghi nhận:</span>
-            <span className="font-bold text-amber-300">{projects.length} dự án</span>
+            <span>Ngoại ngữ / Chứng chỉ ghi nhận:</span>
+            <span className="font-bold text-[#EFF6FF]">{languages.length} ngoại ngữ · {certificates.length} chứng chỉ</span>
           </div>
           <div className="border-t border-slate-700 pt-2 flex justify-between text-sm font-black">
-            <span className="text-slate-200">Tổng điểm Chứng chỉ & Dự án:</span>
+            <span className="text-slate-200">Tổng điểm Ngoại ngữ & Chứng chỉ:</span>
             <span className={oPts >= oWeight * 0.8 ? "text-emerald-400" : oPts >= oWeight * 0.5 ? "text-amber-400" : "text-rose-400"}>
               {oPts} / {oWeight} đ
             </span>
@@ -556,50 +637,83 @@ function OtherPillarDetail({ aiResult, job, projects }: { aiResult: any; job: Jo
         </div>
       </div>
 
-      {projects.length > 0 && (
-        <div className="space-y-3">
-          <h6 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
-            <FolderGit2 className="w-4 h-4 text-amber-600" /> Dự Án Nổi Bật Trích Xuất
-          </h6>
-          <div className="space-y-2.5">
-            {projects.map((proj: any, i: number) => {
-              const start = proj.startDate ? format(new Date(proj.startDate), "MM/yyyy") : "??";
-              const end = proj.endDate ? format(new Date(proj.endDate), "MM/yyyy") : "Hiện tại";
-              return (
-                <div key={i} className="p-3.5 bg-white rounded-xl border border-amber-100 shadow-2xs space-y-2">
-                  <div className="flex justify-between items-start">
-                    <p className="text-xs font-black text-slate-900">🏗 {proj.projectName || proj.name || `Dự án ${i + 1}`}</p>
-                    <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded font-bold shrink-0">
-                      {start} – {end}
-                    </span>
-                  </div>
-                  {proj.role && <p className="text-[11px] text-amber-700 font-bold">Vai trò: {proj.role}</p>}
-                  {proj.description && (
-                    <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-3">{proj.description}</p>
-                  )}
-                  {proj.technologies && (
-                    <div className="flex flex-wrap gap-1">
-                      {(Array.isArray(proj.technologies) ? proj.technologies : proj.technologies.split(",")).map((tech: string, ti: number) => (
-                        <span key={ti} className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded font-bold">{tech.trim()}</span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+      {otherExpl && (otherExpl.plus_reasons?.length > 0 || otherExpl.minus_reasons?.length > 0) && (
+        <div className="p-3.5 bg-[#EFF6FF] rounded-xl border border-[#3B82F6]/30 space-y-2 text-xs">
+          {otherExpl.plus_reasons?.length > 0 && (
+            <ul className="space-y-1 text-[#1F2937] list-disc pl-4">
+              {otherExpl.plus_reasons.map((r: string, i: number) => <li key={i}>{r}</li>)}
+            </ul>
+          )}
+          {otherExpl.minus_reasons?.length > 0 && (
+            <ul className="space-y-1 text-rose-700 list-disc pl-4">
+              {otherExpl.minus_reasons.map((r: string, i: number) => <li key={i}>{r}</li>)}
+            </ul>
+          )}
         </div>
       )}
 
+      {/* Languages */}
+      <div className="space-y-2.5">
+        <h6 className="text-xs font-black text-[#1F2937] uppercase tracking-wider flex items-center gap-2">
+          <Globe className="w-4 h-4 text-[#2563EB]" /> Ngoại Ngữ ({languages.length})
+        </h6>
+        {languages.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {languages.map((lang: any, i: number) => (
+              <div key={i} className="px-3 py-1.5 bg-[#EFF6FF] rounded-xl border border-[#3B82F6]/30 flex items-center gap-2">
+                <span className="text-xs font-bold text-[#1F2937]">{lang.language || lang.languageName || "Ngoại ngữ"}</span>
+                <span className="px-2 py-0.5 rounded bg-[#2563EB] text-white text-[10px] font-bold">
+                  {lang.proficiency || "Thành thạo"}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500 italic bg-slate-50 p-3 rounded-lg border border-slate-200">
+            Chưa ghi nhận ngoại ngữ trong hồ sơ ứng viên.
+          </p>
+        )}
+      </div>
+
+      {/* Certifications */}
+      <div className="space-y-2.5">
+        <h6 className="text-xs font-black text-[#1F2937] uppercase tracking-wider flex items-center gap-2">
+          <Award className="w-4 h-4 text-[#2563EB]" /> Chứng Chỉ Chuyên Môn ({certificates.length})
+        </h6>
+        {certificates.length > 0 ? (
+          <div className="space-y-2">
+            {certificates.map((cert: any, i: number) => (
+              <div key={i} className="p-3 bg-[#EFF6FF]/60 rounded-xl border border-[#3B82F6]/30 shadow-2xs space-y-1">
+                <div className="flex justify-between items-start gap-2">
+                  <p className="text-xs font-black text-[#1F2937]">{cert.name || `Chứng chỉ ${i + 1}`}</p>
+                  {cert.issuedDate && (
+                    <span className="text-[10px] bg-white text-[#2563EB] border border-[#3B82F6]/30 px-2 py-0.5 rounded font-bold shrink-0">
+                      {cert.issuedDate}
+                    </span>
+                  )}
+                </div>
+                {cert.issuingOrg && (
+                  <p className="text-[11px] text-slate-600">Đơn vị cấp: <strong className="text-[#1F2937]">{cert.issuingOrg}</strong></p>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500 italic bg-slate-50 p-3 rounded-lg border border-slate-200">
+            Chưa ghi nhận chứng chỉ chuyên môn trong hồ sơ ứng viên.
+          </p>
+        )}
+      </div>
+
       {probingQuestions.length > 0 && (
-        <div className="bg-gradient-to-br from-amber-900 to-orange-900 rounded-xl p-4 space-y-2.5">
-          <h6 className="text-xs font-black text-amber-200 uppercase tracking-wider flex items-center gap-2">
-            <Lightbulb className="w-4 h-4 text-yellow-300" /> Gợi Ý Câu Hỏi Phỏng Vấn
+        <div className="bg-[#1F2937] rounded-xl p-4 space-y-2.5 border border-[#3B82F6]/40">
+          <h6 className="text-xs font-black text-[#EFF6FF] uppercase tracking-wider flex items-center gap-2">
+            <Lightbulb className="w-4 h-4 text-[#3B82F6]" /> Gợi Ý Câu Hỏi Phỏng Vấn
           </h6>
           <div className="space-y-2">
             {probingQuestions.map((q, i) => (
-              <div key={i} className="flex gap-2.5 text-xs text-amber-100">
-                <ArrowRight className="w-3.5 h-3.5 mt-0.5 shrink-0 text-yellow-300" />
+              <div key={i} className="flex gap-2.5 text-xs text-slate-200">
+                <ArrowRight className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#3B82F6]" />
                 <span className="leading-relaxed">{q}</span>
               </div>
             ))}
@@ -649,6 +763,9 @@ export function CandidateEvaluationModal({
   const workExps = cand?.workExperiences || [];
   const educations = cand?.educations || [];
   const projects = cand?.projects || [];
+  const snapshotProfile = (selectedApplicationDetail?.profileSnapshot as any) || {};
+  const languages = cand?.languages || snapshotProfile?.languages || [];
+  const certificates = cand?.certifications || cand?.certificates || snapshotProfile?.certifications || snapshotProfile?.certificates || [];
   const evaluationPending = !aiResult && !["FAILED", "MATCHED"].includes(activeApp.processingStatus || "");
 
   const sWeight = job.skillWeight != null && !isNaN(Number(job.skillWeight)) ? Number(job.skillWeight) : 40;
@@ -658,11 +775,11 @@ export function CandidateEvaluationModal({
   const sScore = Number(aiResult?.skillScore) || 0;
   const eScore = Number(aiResult?.experienceScore) || 0;
   const edScore = Number(aiResult?.educationScore) || 0;
-  const oScore = Number(aiResult?.projectScore) || 0;
+  const oScore = Number(aiResult?.otherScore ?? aiResult?.projectScore) || 0;
 
   const scoringDetails = (aiResult?.inputSnapshot as any) || {};
   const scoreBreakdown = scoringDetails.score_breakdown || (aiResult?.scoreBreakdown as any);
-  const mandatoryStatus = scoringDetails.mandatory_status || (aiResult?.mandatoryStatus as any) || "PASS";
+  const mandatoryStatus = scoringDetails.mandatory_status || (aiResult?.mandatoryStatus as any) || "UNKNOWN";
   const mandatoryFailures: Array<{
     type?: string;
     requirement?: string;
@@ -670,8 +787,8 @@ export function CandidateEvaluationModal({
     status?: string;
     reason?: string;
   }> = Array.isArray(scoringDetails.mandatory_failures)
-    ? scoringDetails.mandatory_failures
-    : (Array.isArray(aiResult?.mandatoryFailures) ? (aiResult.mandatoryFailures as any) : []);
+      ? scoringDetails.mandatory_failures
+      : (Array.isArray(aiResult?.mandatoryFailures) ? (aiResult.mandatoryFailures as any) : []);
 
   const sPts = scoreBreakdown?.skills?.earned_points != null
     ? Number(Number(scoreBreakdown.skills.earned_points).toFixed(1))
@@ -710,12 +827,11 @@ export function CandidateEvaluationModal({
         <div className="flex items-center justify-between bg-gradient-to-r from-slate-900 to-slate-800 px-5 py-3.5 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             {/* Rank Badge */}
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shrink-0 ${
-              rankIndex === 0 ? "bg-amber-400 text-amber-900" :
-              rankIndex === 1 ? "bg-slate-300 text-slate-800" :
-              rankIndex === 2 ? "bg-orange-400 text-orange-900" :
-              "bg-slate-600 text-slate-200"
-            }`}>
+            <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shrink-0 ${rankIndex === 0 ? "bg-amber-400 text-amber-900" :
+                rankIndex === 1 ? "bg-slate-300 text-slate-800" :
+                  rankIndex === 2 ? "bg-orange-400 text-orange-900" :
+                    "bg-slate-600 text-slate-200"
+              }`}>
               #{rankIndex + 1}
             </div>
             {/* Avatar */}
@@ -933,6 +1049,11 @@ export function CandidateEvaluationModal({
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                         MANDATORY: ĐẠT
                       </span>
+                    ) : mandatoryStatus === "UNKNOWN" ? (
+                      <span className="text-xs font-black px-2.5 py-1 rounded-full border bg-[#EFF6FF] text-[#2563EB] border-[#3B82F6]/40 flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 text-[#2563EB]" />
+                        MANDATORY: CHƯA RÕ (CẦN XÁC MINH)
+                      </span>
                     ) : null}
                   </div>
                   {aiResult.confidenceScore !== undefined && (
@@ -973,7 +1094,7 @@ export function CandidateEvaluationModal({
                   Thông Qua Có Điều Kiện — Kỹ Năng Chuyển Giao Năng Lực (Transferable Skills)
                 </div>
                 <p className="text-xs text-amber-900 leading-relaxed pl-6">
-                  Ứng viên được chấp thuận qua cơ chế Kỹ năng Chuyển giao Năng lực cấp cao. 
+                  Ứng viên được chấp thuận qua cơ chế Kỹ năng Chuyển giao Năng lực cấp cao.
                   <strong className="block mt-1 text-amber-950 font-bold">
                     Khuyến nghị HR: Mời ứng viên vào vòng phỏng vấn để đánh giá tốc độ thích ứng công nghệ mới (Ramp-up period) thay vì loại hồ sơ.
                   </strong>
@@ -1019,11 +1140,10 @@ export function CandidateEvaluationModal({
                             setActivePillar(p.id);
                             rightPanelRef.current?.scrollTo({ top: rightPanelRef.current.scrollHeight, behavior: "smooth" });
                           }}
-                          className={`p-3 rounded-xl border-2 transition-all flex flex-col gap-1.5 text-left ${
-                            isActive
+                          className={`p-3 rounded-xl border-2 transition-all flex flex-col gap-1.5 text-left ${isActive
                               ? `${p.activeBg} ${p.activeBorder} ring-2 ${p.activeRing} shadow-md`
                               : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] text-slate-500 font-bold truncate">{p.shortLabel}</span>
@@ -1036,9 +1156,8 @@ export function CandidateEvaluationModal({
                           {/* Progress bar */}
                           <div className="w-full bg-slate-100 rounded-full h-1.5">
                             <div
-                              className={`h-1.5 rounded-full ${
-                                p.score >= 80 ? "bg-emerald-500" : p.score >= 50 ? "bg-amber-500" : "bg-rose-500"
-                              }`}
+                              className={`h-1.5 rounded-full ${p.score >= 80 ? "bg-emerald-500" : p.score >= 50 ? "bg-amber-500" : "bg-rose-500"
+                                }`}
                               style={{ width: `${Math.min(100, Math.round(p.score))}%` }}
                             />
                           </div>
@@ -1053,12 +1172,11 @@ export function CandidateEvaluationModal({
                 </div>
 
                 {/* Pillar Detail Card */}
-                <div className={`rounded-xl border-2 p-5 transition-all ${
-                  activePillar === "skills" ? "border-blue-200 bg-blue-50/30" :
-                  activePillar === "experience" ? "border-emerald-200 bg-emerald-50/30" :
-                  activePillar === "education" ? "border-purple-200 bg-purple-50/30" :
-                  "border-amber-200 bg-amber-50/30"
-                }`}>
+                <div className={`rounded-xl border-2 p-5 transition-all ${activePillar === "skills" ? "border-blue-200 bg-blue-50/30" :
+                    activePillar === "experience" ? "border-emerald-200 bg-emerald-50/30" :
+                      activePillar === "education" ? "border-purple-200 bg-purple-50/30" :
+                        "border-amber-200 bg-amber-50/30"
+                  }`}>
                   <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-200">
                     {(() => {
                       const Icon = activePillarConfig.icon;
@@ -1073,9 +1191,9 @@ export function CandidateEvaluationModal({
                   </div>
 
                   {activePillar === "skills" && <SkillsPillarDetail aiResult={aiResult} job={job} />}
-                  {activePillar === "experience" && <ExperiencePillarDetail aiResult={aiResult} job={job} workExps={workExps} />}
+                  {activePillar === "experience" && <ExperiencePillarDetail aiResult={aiResult} job={job} workExps={workExps} projects={projects} />}
                   {activePillar === "education" && <EducationPillarDetail aiResult={aiResult} job={job} educations={educations} />}
-                  {activePillar === "other" && <OtherPillarDetail aiResult={aiResult} job={job} projects={projects} />}
+                  {activePillar === "other" && <OtherPillarDetail aiResult={aiResult} job={job} languages={languages} certificates={certificates} />}
                 </div>
 
                 {/* Strengths & Gaps */}

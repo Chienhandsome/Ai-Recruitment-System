@@ -44,6 +44,9 @@ export interface ParsedResumeData {
       school_name: string;
       major?: string | null;
       degree?: string | null;
+      gpa?: number | null;
+      gpa_scale?: number | null;
+      academic_honors?: string | null;
       start_date?: string | null;
       end_date?: string | null;
       description?: string | null;

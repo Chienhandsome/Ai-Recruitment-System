@@ -31,6 +31,7 @@ export function AdjustJobQuotaModal({
 
   const isClosed = job.status === "CLOSED";
   const wasClosedForQuota = isClosed && job.closeReason === "QUOTA_REACHED";
+  const canAutoReopen = wasClosedForQuota && !!job.moderationApprovedAt && !job.moderationLockedAt;
 
   const handleIncrement = (amount: number) => {
     setTargetHires((prev) => Math.max(1, prev + amount));
@@ -47,7 +48,7 @@ export function AdjustJobQuotaModal({
     try {
       const updated = await adjustJobQuota(token, job.id, {
         targetHires,
-        reopenIfClosed,
+        reopenIfClosed: canAutoReopen && reopenIfClosed,
       });
 
       toast.success(
@@ -162,7 +163,7 @@ export function AdjustJobQuotaModal({
           </div>
 
           {/* Reopen Checkbox (if closed) */}
-          {isClosed && (
+          {canAutoReopen && (
             <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input

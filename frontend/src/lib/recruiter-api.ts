@@ -21,6 +21,10 @@ export interface JobPostingData {
   employmentType: string;
   experienceLevel?: string;
   levelRequirementMode?: 'ADVISORY' | 'REQUIRED';
+  publishedAt?: string | null;
+  moderationApprovedAt?: string | null;
+  moderationLockedAt?: string | null;
+  moderationReason?: string | null;
   status: string;
   requiredExperienceYears?: number;
   autoShortlistThreshold?: number;
@@ -38,6 +42,8 @@ export interface JobPostingData {
   maxSalary?: number;
   currency?: string;
   jobCertificates?: { id?: string; certificateName: string; requirementType?: string }[];
+  jobLanguages?: { id?: string; language: string; proficiency?: string | null; requirementType?: string }[];
+  languages?: { id?: string; language: string; proficiency?: string | null; requirementType?: string }[];
   categoryId?: string;
   category?: {
     id: string;
@@ -292,14 +298,10 @@ export async function updateRecruiterProfile(
 export async function getRecruiterJobs(
   token: string,
   params?: { page?: number; limit?: number; status?: string; search?: string },
+  options?: { signal?: AbortSignal },
 ): Promise<JobsResponse> {
-  const fallback: JobsResponse = {
-    data: [],
-    meta: { total: 0, page: params?.page || 1, limit: params?.limit || 10, totalPages: 0 },
-  };
-
   if (!token || !token.trim()) {
-    return fallback;
+    throw new RecruiterApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 401);
   }
 
   const query = new URLSearchParams();
@@ -308,28 +310,23 @@ export async function getRecruiterJobs(
   if (params?.status) query.append('status', params.status);
   if (params?.search) query.append('search', params.search);
 
-  try {
-    const res = await fetch(`${API_URL}/jobs?${query.toString()}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      next: { revalidate: 0 },
-    });
+  const res = await fetch(`${API_URL}/jobs?${query.toString()}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    signal: options?.signal,
+    next: { revalidate: 0 },
+  });
 
-    if (res.status === 401 || res.status === 403) {
-      return fallback;
-    }
-
-    if (!res.ok) {
-      const errDetail = await res.text().catch(() => '');
-      throw new Error(`Failed to fetch recruiter jobs (${res.status}): ${errDetail}`);
-    }
-
-    return await res.json();
-  } catch (error) {
-    console.warn('Failed to fetch recruiter jobs:', error);
-    return fallback;
+  if (!res.ok) {
+    const fallback =
+      res.status === 401 || res.status === 403
+        ? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.'
+        : `Không thể tải danh sách tin tuyển dụng (${res.status}).`;
+    throw new RecruiterApiError(await readRecruiterApiError(res, fallback), res.status);
   }
+
+  return await res.json();
 }
 
 export async function createRecruiterJob(
@@ -368,8 +365,7 @@ export async function updateRecruiterJob(
   });
 
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Failed to update job: ${text}`);
+    throw new RecruiterApiError(await readRecruiterApiError(res, 'Không thể cập nhật tin tuyển dụng.'), res.status);
   }
 
   return res.json();
@@ -395,7 +391,7 @@ export async function adjustJobQuota(
     try {
       const parsed = JSON.parse(text);
       if (parsed.message) message = parsed.message;
-    } catch {}
+    } catch { }
     throw new Error(message);
   }
 
@@ -422,7 +418,7 @@ export async function extendJobExpiry(
     try {
       const parsed = JSON.parse(text);
       if (parsed.message) message = parsed.message;
-    } catch {}
+    } catch { }
     throw new Error(message);
   }
 
@@ -430,15 +426,22 @@ export async function extendJobExpiry(
 }
 
 export async function getRecruiterJobDetail(token: string, jobId: string): Promise<JobPostingData> {
+  if (!jobId?.trim()) {
+    throw new Error('Thiếu mã tin tuyển dụng hợp lệ');
+  }
+
   const res = await fetch(`${API_URL}/jobs/${jobId}`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
-    next: { revalidate: 0 },
+    cache: 'no-store',
   });
 
   if (!res.ok) {
-    throw new Error('Failed to fetch job detail');
+    throw new RecruiterApiError(
+      await readRecruiterApiError(res, 'Failed to fetch job detail'),
+      res.status,
+    );
   }
 
   return res.json();

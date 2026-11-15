@@ -157,14 +157,14 @@ export function UploadSignedScanModal({
     setSubmitting(true);
     try {
       const filesToUpload = selectedFiles.map((item) => item.file);
-      await uploadSignedContractFiles(
+      const result = await uploadSignedContractFiles(
         token,
         contractId,
         filesToUpload,
         note.trim() || undefined,
       );
 
-      toast.success(`Đã tải lên ${selectedFiles.length} trang ảnh hợp đồng và niêm phong SHA-256 thành công!`);
+      toast.success('pendingReview' in result ? 'Đã gửi bản scan cho admin đối chiếu.' : 'Đã lưu bản scan hợp đồng.');
       await onSuccess();
       onClose();
     } catch (err) {

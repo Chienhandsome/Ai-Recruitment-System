@@ -96,3 +96,9 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+### Xác minh trước khi ký hợp đồng
+
+Chạy migration Prisma trên staging trước khi mở các trang xác minh. Backend cần cấu hình Supabase Storage hiện có với quyền sử dụng bucket riêng tư `contract-verification-private` và bucket scan hợp đồng. Bucket giấy tờ chỉ dùng qua backend. Dùng hồ sơ mẫu để kiểm tra quyền đọc tài liệu và quy trình duyệt.
+
+Sau khi kiểm tra luồng nộp và duyệt trên staging, đặt `CONTRACT_VERIFICATION_REQUIRED=true` ở backend để bật kiểm tra khi xin OTP, ký điện tử và gửi tệp scan. Sau khi bật, bản scan mới cần admin đối chiếu trong trang **Duyệt xác minh** trước khi ghi nhận đã ký. Route upload bằng URL cũ yêu cầu chuyển sang tải tệp trực tiếp. Hợp đồng đã ký trước đó vẫn sử dụng hồ sơ ký hiện có.

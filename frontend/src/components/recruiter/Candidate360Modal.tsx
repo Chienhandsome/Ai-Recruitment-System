@@ -103,7 +103,7 @@ export function Candidate360Modal({ isOpen, onClose, candidate, onScheduleInterv
       minus: candidate.pillarExplanations?.education?.minus_reasons || candidate.cons.filter(c => c.toLowerCase().includes("học vấn") || c.toLowerCase().includes("văn bằng") || c.toLowerCase().includes("ngành khác")),
     },
     {
-      title: "Chứng chỉ & Tiêu chí khác",
+      title: "Ngoại ngữ & Chứng chỉ",
       earned: oEarned,
       max: oMax,
       pct: Math.round((oEarned / (oMax || 1)) * 100),

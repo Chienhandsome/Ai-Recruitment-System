@@ -80,15 +80,18 @@ export function NotificationBell() {
     // Subscribe to realtime database changes for instant notification updates
     const supabase = createClient();
     let channel: any = null;
+    let isMounted = true;
 
     const setupRealtime = async () => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
+      if (!isMounted) return;
       const userId = session?.user?.id;
+      const channelId = `candidate_notifications_${userId || 'anon'}_${Math.random().toString(36).slice(2, 9)}`;
 
       channel = supabase
-        .channel('candidate_notifications_realtime')
+        .channel(channelId)
         .on(
           'postgres_changes',
           {
@@ -110,6 +113,7 @@ export function NotificationBell() {
     setupRealtime();
 
     return () => {
+      isMounted = false;
       clearInterval(interval);
       if (channel) {
         supabase.removeChannel(channel);

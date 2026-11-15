@@ -467,19 +467,29 @@ class LanguageMatcher:
                     status = "FAIL"
 
             else:
-                # Compare by standardized tier level (1 to 6)
-                req_tier = job_req.tier_level or 3
-                cand_tier = cand.tier_level or 3
-
-                if cand_tier >= req_tier:
-                    score = 1.0
-                    passed = True
-                    status = "PASS"
-                else:
-                    ratio = cand_tier / float(req_tier)
-                    score = max(0.2, min(0.85, ratio))
+                # Decision C: When JD requires a specific test/level and candidate provides only language name without proficiency
+                if (cand.tier_level is None or cand.test_type == "UNSPECIFIED") and (
+                    job_req.test_type not in ("GENERAL", "UNSPECIFIED")
+                    or (job_req.tier_level is not None and job_req.test_type != "UNSPECIFIED")
+                ):
+                    score = 0.40
                     passed = False
-                    status = "FAIL"
+                    status = "UNKNOWN"
+                    cand_val_str = f"{cand.raw_text} (Chưa rõ trình độ)"
+                else:
+                    # Compare by standardized tier level (1 to 6)
+                    req_tier = job_req.tier_level or 3
+                    cand_tier = cand.tier_level or 3
+
+                    if cand_tier >= req_tier:
+                        score = 1.0
+                        passed = True
+                        status = "PASS"
+                    else:
+                        ratio = cand_tier / float(req_tier)
+                        score = max(0.2, min(0.85, ratio))
+                        passed = False
+                        status = "FAIL"
 
             if score > best_score:
                 best_score = score
@@ -509,6 +519,7 @@ class LanguageMatcher:
         failures = []
         evaluations = []
         all_mand_passed = True
+        has_unknown_mandatory = False
 
         for req in job_reqs:
             score, passed, status, cand_val = self.evaluate_language_match(
@@ -528,21 +539,30 @@ class LanguageMatcher:
 
             if req.is_mandatory and not passed:
                 all_mand_passed = False
-                failures.append(
-                    {
-                        "type": "LANGUAGE",
-                        "requirement": req.raw_text,
-                        "candidateValue": cand_val or "Không có / Chưa đạt",
-                        "status": "FAIL",
-                        "reason": f"Yêu cầu ngoại ngữ bắt buộc '{req.raw_text}' chưa được thỏa mãn (Giá trị ứng viên: {cand_val or 'Thiếu'}).",
-                    }
-                )
+                if status == "UNKNOWN":
+                    has_unknown_mandatory = True
+                else:
+                    failures.append(
+                        {
+                            "type": "LANGUAGE",
+                            "requirement": req.raw_text,
+                            "candidateValue": cand_val or "Không có / Chưa đạt",
+                            "status": "FAIL",
+                            "reason": f"Yêu cầu ngoại ngữ bắt buộc '{req.raw_text}' chưa được thỏa mãn (Giá trị ứng viên: {cand_val or 'Thiếu'}).",
+                        }
+                    )
 
         avg_score = sum(scores) / len(scores) if scores else 1.0
+        language_status = (
+            "FAIL"
+            if failures
+            else ("UNKNOWN" if has_unknown_mandatory else "PASS")
+        )
         return {
             "score": avg_score,
             "has_requirements": True,
             "mandatory_passed": all_mand_passed,
+            "language_status": language_status,
             "failures": failures,
             "evaluations": evaluations,
         }

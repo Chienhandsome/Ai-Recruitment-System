@@ -25,7 +25,7 @@ def test_api_evaluate_endpoint():
     assert "skills_score" in data
     assert "experience_score" in data
     assert "education_score" in data
-    assert "project_score" in data
+    assert "other_score" in data
     assert "strengths" in data
     assert "gaps" in data
     assert "missing_required_skills" in data

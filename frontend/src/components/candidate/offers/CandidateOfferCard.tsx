@@ -46,6 +46,7 @@ import {
 } from '@/lib/dispute-api';
 
 interface CandidateOfferCardProps {
+  applicationStage: string;
   offer: OfferData;
   token: string;
   jobTitle: string;
@@ -54,6 +55,7 @@ interface CandidateOfferCardProps {
 }
 
 export function CandidateOfferCard({
+  applicationStage,
   offer,
   token,
   jobTitle,
@@ -308,6 +310,8 @@ export function CandidateOfferCard({
   // 1. Accepted state
   if (offer.status === 'ACCEPTED') {
     const isContractSigned = contract?.status === 'SIGNED';
+    const isHired = applicationStage === 'HIRED';
+    const hiringPending = isContractSigned && applicationStage === 'OFFERED';
 
     return (
       <div
@@ -332,8 +336,9 @@ export function CandidateOfferCard({
                   isContractSigned ? 'text-emerald-950' : 'text-blue-950'
                 }`}
               >
-                {isContractSigned
-                  ? 'Bạn đã hoàn tất ký hợp đồng và chính thức nhận việc!'
+                {isHired
+                  ? 'Hồ sơ của bạn đã được ghi nhận trúng tuyển!'
+                  : isContractSigned ? 'Hai bên đã ký hợp đồng.'
                   : 'Bạn đã chấp thuận Thư mời nhận việc (Offer)!'}
               </h3>
               <span
@@ -341,8 +346,10 @@ export function CandidateOfferCard({
                   isContractSigned ? 'bg-emerald-600' : 'bg-[#2563EB]'
                 }`}
               >
-                {isContractSigned
+                {isHired
                   ? 'ĐÃ TUYỂN DỤNG (HIRED)'
+                  : hiringPending ? 'ĐÃ KÝ · ĐANG CẬP NHẬT HỒ SƠ'
+                  : isContractSigned ? 'ĐÃ KÝ'
                   : 'ĐÃ ĐỒNG Ý OFFER (CHỜ KÝ HỢP ĐỒNG)'}
               </span>
             </div>
@@ -351,9 +358,14 @@ export function CandidateOfferCard({
                 isContractSigned ? 'text-emerald-800' : 'text-slate-700'
               }`}
             >
-              {isContractSigned ? (
+              {isHired ? (
                 <>
-                  Chào mừng bạn chính thức gia nhập <strong>{companyName || 'Công ty'}</strong> ở vị trí <strong>{jobTitle}</strong>! Hợp đồng lao động đã có hiệu lực pháp lý và nhà tuyển dụng sẽ liên hệ chuẩn bị đón tiếp bạn vào ngày làm việc đầu tiên ({startDateStr}).
+                  Chào mừng bạn chính thức gia nhập <strong>{companyName || 'Công ty'}</strong> ở vị trí <strong>{jobTitle}</strong>! Nhà tuyển dụng sẽ liên hệ chuẩn bị đón tiếp bạn vào ngày làm việc đầu tiên ({startDateStr}).
+                </>
+              ) : isContractSigned ? (
+                <>
+                  {hiringPending ? 'Hệ thống đang cập nhật trạng thái hồ sơ tuyển dụng.' : 'Xem trạng thái tuyển dụng trên hồ sơ.'}
+                  <button type="button" className="ml-2 font-semibold underline" onClick={() => router.refresh()}>Cập nhật trạng thái</button>
                 </>
               ) : (
                 <>

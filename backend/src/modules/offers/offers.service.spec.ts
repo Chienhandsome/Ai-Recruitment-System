@@ -19,6 +19,7 @@ describe('OffersService', () => {
         update: jest.fn(),
         count: jest.fn().mockResolvedValue(0),
       },
+      offerAcceptedOutbox: { create: jest.fn().mockResolvedValue({ id: 'event-1' }) },
       offer: {
         upsert: jest.fn(),
         findUnique: jest.fn(),
@@ -237,11 +238,15 @@ describe('OffersService', () => {
         .mockResolvedValueOnce({
           ...mockOffer,
           status: OfferStatus.ACCEPTED,
+          updatedAt: new Date('2026-11-16T10:00:00Z'),
         });
 
       const result = await service.acceptOffer('cand-user-1', 'offer-1');
 
       expect(result.status).toBe(OfferStatus.ACCEPTED);
+      expect(prisma.offerAcceptedOutbox.create).toHaveBeenCalledWith({
+        data: { offerId: 'offer-1', applicationId: 'app-1', offerVersion: new Date('2026-11-16T10:00:00Z') },
+      });
       expect(prisma.application.update).toHaveBeenCalledWith({
         where: { id: 'app-1' },
         data: {

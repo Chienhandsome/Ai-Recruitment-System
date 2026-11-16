@@ -8,7 +8,7 @@
 
 **BR-CTR-003:** Khi xác nhận ký điện tử (`eSignContract`), hệ thống kiểm tra OTP còn hạn, chưa sử dụng và số lần nhập sai chưa vượt 3 lần; nếu nhập sai thì tăng `attempts` và khóa mã sau 3 lần thử sai. Nguồn: `backend/src/modules/contracts/contracts.service.ts`.
 
-**BR-CTR-004:** Khi OTP hợp lệ, hệ thống đánh dấu OTP đã dùng, ghi nhận chữ ký, địa chỉ IP, `userAgent`, tính mã băm `SHA-256` và tạo chứng thư kiểm toán (`auditCertificate`); khi cả hai bên đã ký hoặc admin đã duyệt bản scan của hợp đồng ký tay, trạng thái hợp đồng chuyển sang `SIGNED` và đơn ứng tuyển chuyển sang giai đoạn `HIRED`. Nguồn: `backend/src/modules/contracts/contracts.service.ts`.
+**BR-CTR-004:** Khi OTP hợp lệ, hệ thống đánh dấu OTP đã dùng, ghi nhận chữ ký, địa chỉ IP, `userAgent`, tính mã băm `SHA-256` và tạo chứng thư kiểm toán (`auditCertificate`); khi cả hai bên đã ký hoặc admin đã duyệt bản scan của hợp đồng ký tay, trạng thái hợp đồng chuyển sang `SIGNED` và lưu sự kiện `contracts.signed.v1`. Recruitment xử lý sự kiện để chuyển hồ sơ hợp lệ sang `HIRED`. Nguồn: `backend/src/modules/contracts/contracts.service.ts`.
 
 **BR-CTR-005:** Chỉ nhà tuyển dụng quản lý vị trí của hợp đồng đã ký (`SIGNED`), chưa từng có yêu cầu bảo hành và nằm trong khung thời gian hợp lệ (từ trước ngày nhận việc tối đa 1 ngày đến hết 30 ngày kể từ `startDate`) mới được gửi yêu cầu bảo hành (`NO_SHOW` hoặc `EARLY_RESIGNATION`). Nguồn: `backend/src/modules/contracts/contracts.service.ts`.
 

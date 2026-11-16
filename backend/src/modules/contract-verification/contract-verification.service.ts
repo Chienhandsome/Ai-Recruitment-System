@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, VerificationKind, VerificationStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { ApplicationAccessService } from '../applications/application-access.service';
 import { PrismaService } from '../../database/prisma.service';
 import { SupabaseStorageService } from '../../infrastructure/supabase/supabase-storage.service';
 
@@ -30,33 +31,11 @@ export class ContractVerificationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
+    private readonly accessService: ApplicationAccessService,
   ) {}
 
-  private async scope(userId: string, kind: VerificationKind) {
-    if (kind === 'CANDIDATE') {
-      const profile = await this.prisma.candidateProfile.findUnique({
-        where: { userId },
-        select: { id: true },
-      });
-      if (!profile)
-        throw new ForbiddenException('Không tìm thấy hồ sơ ứng viên.');
-      return `CANDIDATE:${profile.id}`;
-    }
-    const recruiter = await this.prisma.recruiterProfile.findUnique({
-      where: { userId },
-      select: { companyId: true },
-    });
-    if (!recruiter?.companyId)
-      throw new ForbiddenException(
-        'Hãy liên kết tài khoản với doanh nghiệp trước.',
-      );
-    return kind === 'COMPANY'
-      ? `COMPANY:${recruiter.companyId}`
-      : `SIGNER:${recruiter.companyId}:${userId}`;
-  }
-
   async status(userId: string, kind: VerificationKind) {
-    const scopeKey = await this.scope(userId, kind);
+    const scopeKey = await this.accessService.getContractVerificationScope(userId, kind);
     const latest = await this.prisma.contractVerification.findFirst({
       where: { scopeKey, submittedById: userId },
       orderBy: { createdAt: 'desc' },
@@ -80,7 +59,7 @@ export class ContractVerificationService {
     input: Record<string, unknown>,
     file?: Express.Multer.File,
   ) {
-    const scopeKey = await this.scope(userId, kind);
+    const scopeKey = await this.accessService.getContractVerificationScope(userId, kind);
     if (
       await this.prisma.contractVerification.findUnique({
         where: { activeKey: scopeKey },

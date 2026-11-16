@@ -1248,9 +1248,14 @@ model Contract {
   createdAt             DateTime              @default(now()) @map("created_at")
   updatedAt             DateTime              @updatedAt @map("updated_at")
 
+  adminCandidateName    String?               @map("admin_candidate_name")
+  adminCandidateEmail   String?               @map("admin_candidate_email")
+  adminCompanyName      String?               @map("admin_company_name")
+
   isWarrantyClaimed     Boolean               @default(false) @map("is_warranty_claimed")
   warrantyClaim         WarrantyClaim?
   histories             ContractHistory[]
+  revisions             ContractRevision[]
   signingOtps           ContractSigningOtp[]
 
   smartCaSessions SmartCaSession[]
@@ -1258,6 +1263,7 @@ model Contract {
 
   @@index([applicationId])
   @@index([status])
+  @@index([updatedAt, id])
   @@map("contracts")
 }
 
@@ -1557,6 +1563,10 @@ model WarrantyClaim {
   createdAt           DateTime                 @default(now()) @map("created_at")
   updatedAt           DateTime                 @updatedAt @map("updated_at")
 
+  adminRecruiterName  String?                  @map("admin_recruiter_name")
+  adminRecruiterEmail String?                  @map("admin_recruiter_email")
+
+  @@index([createdAt, id])
   @@index([contractId])
   @@index([recruiterUserId, status])
   @@index([companyId])
@@ -1687,4 +1697,64 @@ model SmartCaAttempt {
 
   @@index([contractId, createdAt])
   @@map("smartca_attempts")
+}
+
+model ContractSignedOutbox {
+  id            String    @id @default(uuid())
+  contractId    String    @map("contract_id")
+  applicationId String    @map("application_id")
+  actorId       String    @map("actor_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  publishedAt   DateTime? @map("published_at")
+
+  @@index([publishedAt, createdAt])
+  @@map("contract_signed_outbox")
+}
+
+model RecruitmentContractInbox {
+  eventId       String   @id @map("event_id")
+  contractId    String   @map("contract_id")
+  applicationId String   @map("application_id")
+  outcome       String
+  processedAt   DateTime @default(now()) @map("processed_at")
+
+  @@map("recruitment_contract_inbox")
+}
+
+model OfferAcceptedOutbox {
+  id            String    @id @default(uuid())
+  offerId       String    @map("offer_id")
+  applicationId String   @map("application_id")
+  offerVersion  DateTime  @map("offer_version")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  publishedAt   DateTime? @map("published_at")
+
+  @@index([publishedAt, createdAt])
+  @@map("offer_accepted_outbox")
+}
+
+model ContractAcceptedOffer {
+  eventId       String   @id @map("event_id")
+  offerId       String   @map("offer_id")
+  applicationId String   @map("application_id")
+  offerVersion  DateTime @map("offer_version")
+  acceptedAt    DateTime @map("accepted_at")
+
+  @@index([applicationId, offerVersion])
+  @@map("contract_accepted_offers")
+}
+
+model ContractRevision {
+  id           String   @id @default(uuid())
+  contractId   String   @map("contract_id")
+  contract     Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  version      Int
+  document     Json
+  termsHash    String   @map("terms_hash")
+  sourcePdfHash String? @map("source_pdf_hash")
+  sentAt       DateTime @default(now()) @map("sent_at")
+  approvedAt   DateTime? @map("approved_at")
+
+  @@unique([contractId, version])
+  @@map("contract_revisions")
 }

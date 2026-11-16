@@ -375,6 +375,8 @@ describe('ApplicationsService', () => {
   it('permanently deletes a recruiter-scoped application and its notifications', async () => {
     const scope = { job: { recruiterId: 'recruiter-1' } };
     const transactionClient = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      contract: { findFirst: jest.fn().mockResolvedValue(null) },
       application: {
         findFirst: jest.fn().mockResolvedValue({ id: 'application-1' }),
         delete: jest.fn().mockResolvedValue({ id: 'application-1' }),
@@ -415,7 +417,6 @@ describe('ApplicationsService', () => {
       select: {
         id: true,
         currentStage: true,
-        contract: { select: { status: true } },
       },
     });
     expect(transactionClient.notification.deleteMany).toHaveBeenCalledWith({
@@ -428,6 +429,8 @@ describe('ApplicationsService', () => {
 
   it('does not delete related data when the application is outside recruiter scope', async () => {
     const transactionClient = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      contract: { findFirst: jest.fn().mockResolvedValue(null) },
       application: {
         findFirst: jest.fn().mockResolvedValue(null),
         delete: jest.fn(),

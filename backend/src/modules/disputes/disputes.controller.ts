@@ -89,6 +89,14 @@ export class DisputesController {
     return this.disputesService.getDisputesByApplication(user.id, applicationId);
   }
 
+  @Get(':id/contract-evidence')
+  getDisputeContractEvidence(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.disputesService.getDisputeContractEvidence(user.id, id);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get single dispute details by ID with timeline and relations' })
   getDisputeById(

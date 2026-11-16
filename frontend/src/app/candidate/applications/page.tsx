@@ -236,6 +236,7 @@ export default async function CandidateApplicationsPage({
                     {application.offer && (
                       <div className="mt-4">
                         <CandidateOfferCard
+                          applicationStage={application.currentStage}
                           offer={application.offer}
                           token={session.access_token}
                           jobTitle={application.job.title}

@@ -33,7 +33,7 @@ describe('ContractVerificationService signing evidence', () => {
     const db = {
       contractVerification: { findMany },
     } as unknown as Prisma.TransactionClient;
-    const service = new ContractVerificationService({} as never, {} as never);
+    const service = new ContractVerificationService({} as never, {} as never, {} as never);
     return { db, service, findMany };
   }
 

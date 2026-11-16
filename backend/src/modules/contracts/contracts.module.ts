@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { ContractsOfferAcceptedConsumer } from './offer-accepted.consumer';
+import { RabbitMQModule } from '../../infrastructure/rabbitmq/rabbitmq.module';
+import { ContractSignedOutboxService } from './contract-signed-outbox.service';
 import { ContractsController } from './contracts.controller';
 import { ContractsService } from './contracts.service';
 import { AuthModule } from '../auth/auth.module';
@@ -16,9 +19,9 @@ import { SmartCaGateway } from './smartca/smartca.gateway';
 import { SmartCaPdfVerifier } from './smartca/smartca-pdf-verifier.service';
 
 @Module({
-  imports: [AuthModule, ApplicationsModule, NotificationsModule, EmailModule, SupabaseModule, ContractVerificationModule, BillingModule],
+  imports: [AuthModule, RabbitMQModule, ApplicationsModule, NotificationsModule, EmailModule, SupabaseModule, ContractVerificationModule, BillingModule],
   controllers: [ContractsController, SmartCaController],
-  providers: [ContractsService, SmartCaService, SmartCaGateway, SmartCaPdfVerifier],
+  providers: [ContractsService, ContractsOfferAcceptedConsumer, ContractSignedOutboxService, SmartCaService, SmartCaGateway, SmartCaPdfVerifier],
   exports: [ContractsService],
 })
 export class ContractsModule {}

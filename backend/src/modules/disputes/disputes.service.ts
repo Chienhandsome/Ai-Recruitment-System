@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { AccountStatus, DisputeStatus, JobStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -12,6 +13,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { Response } from 'express';
 import { PrismaService } from '../../database/prisma.service';
+import { ContractsService } from '../contracts/contracts.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateDisputeDto } from './dto/create-dispute.dto';
 import { ResolveDisputeDto } from './dto/resolve-dispute.dto';
@@ -27,6 +29,7 @@ export class DisputesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly contractsService: ContractsService,
   ) { }
 
   private generateDisputeNumber(): string {
@@ -60,6 +63,17 @@ export class DisputesService {
 
     if (!isCandidate && !isRecruiter) {
       throw new ForbiddenException('Bạn không liên quan đến hồ sơ ứng tuyển này.');
+    }
+
+    if (dto.contractId) {
+      try {
+        await this.contractsService.validateDisputeContractLink(userId, dto.applicationId, dto.contractId);
+      } catch (error) {
+        if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+          throw new BadRequestException('Không thể dùng hợp đồng này cho hồ sơ tranh chấp.');
+        }
+        throw new ServiceUnavailableException('Tạm thời chưa thể kiểm tra hợp đồng. Vui lòng thử lại.');
+      }
     }
 
     const disputeNumber = this.generateDisputeNumber();
@@ -134,7 +148,7 @@ export class DisputesService {
     return dispute;
   }
 
-  async getDisputeById(userId: string, disputeId: string) {
+  private async getAuthorizedDispute(userId: string, disputeId: string) {
     const dispute = await this.prisma.dispute.findUnique({
       where: { id: disputeId },
       include: {
@@ -167,18 +181,6 @@ export class DisputesService {
               },
             },
             offer: true,
-            contract: {
-              include: {
-                histories: {
-                  orderBy: { createdAt: 'desc' },
-                  take: 30,
-                },
-                signingOtps: {
-                  orderBy: { createdAt: 'desc' },
-                  take: 10,
-                },
-              },
-            },
           },
         },
       },
@@ -202,6 +204,27 @@ export class DisputesService {
     }
 
     return dispute;
+  }
+
+  private async contractEvidence(userId: string, dispute: { id: string; applicationId: string; contractId: string | null }) {
+    if (!dispute.contractId) return { status: 'NOT_LINKED' } as const;
+    try {
+      const evidence = await this.contractsService.getDisputeContractEvidence(userId, dispute.applicationId, dispute.contractId);
+      return { status: 'AVAILABLE', ...evidence } as const;
+    } catch (error) {
+      if (error instanceof ForbiddenException) return { status: 'RESTRICTED' } as const;
+      this.logger.warn(`Không tải được chứng từ cho tranh chấp ${dispute.id}`);
+      return { status: 'UNAVAILABLE' } as const;
+    }
+  }
+
+  async getDisputeById(userId: string, disputeId: string) {
+    const dispute = await this.getAuthorizedDispute(userId, disputeId);
+    return { ...dispute, contractEvidence: await this.contractEvidence(userId, dispute) };
+  }
+
+  async getDisputeContractEvidence(userId: string, disputeId: string) {
+    return this.contractEvidence(userId, await this.getAuthorizedDispute(userId, disputeId));
   }
 
   async getDisputesByApplication(userId: string, applicationId: string) {
@@ -442,18 +465,6 @@ export class DisputesService {
               },
             },
             offer: true,
-            contract: {
-              include: {
-                histories: {
-                  orderBy: { createdAt: 'desc' },
-                  take: 30,
-                },
-                signingOtps: {
-                  orderBy: { createdAt: 'desc' },
-                  take: 10,
-                },
-              },
-            },
           },
         },
       },

@@ -435,6 +435,9 @@ export class OffersService {
         },
       });
 
+      await tx.offerAcceptedOutbox.create({
+        data: { offerId: accepted.id, applicationId: offer.applicationId, offerVersion: accepted.updatedAt },
+      });
       return { accepted, job: offer.application.job };
     });
 

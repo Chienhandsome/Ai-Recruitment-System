@@ -2,7 +2,7 @@
 
 import { SmartCaAdminBindings } from '@/components/common/contracts/SmartCaAdminBindings';
 import { SmartCaPanel } from '@/components/common/contracts/SmartCaPanel';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   FileText,
   Search,
@@ -38,7 +38,7 @@ import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { ContractDocumentView } from '@/components/common/contracts/ContractDocumentView';
 import {
-  type ContractData,
+  type AdminContractSummary,
   type ContractSigningMethod,
   type ContractStatus,
   type ContractForensicDossier,
@@ -52,12 +52,20 @@ import { AdminWarrantyReviewModal } from '@/components/admin/contracts/AdminWarr
 
 export default function AdminContractsPage() {
   const [token, setToken] = useState<string>('');
-  const [contracts, setContracts] = useState<ContractData[]>([]);
+  const [contracts, setContracts] = useState<AdminContractSummary[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [methodFilter, setMethodFilter] = useState<ContractSigningMethod | 'ALL'>('ALL');
   const [statusFilter, setStatusFilter] = useState<ContractStatus | 'ALL'>('ALL');
-  const [totalCount, setTotalCount] = useState<number>(0);
+  const [warrantyDates, setWarrantyDates] = useState({ dateFrom: '', dateTo: '' });
+  const [contractDates, setContractDates] = useState({ dateFrom: '', dateTo: '' });
+  const [contractPage, setContractPage] = useState({ current: 1, total: 0 });
+  const [warrantyPage, setWarrantyPage] = useState({ current: 1, total: 0 });
+  const contractRequest = React.useRef(0);
+  const warrantyRequest = React.useRef(0);
+  const appliedContracts = React.useRef({ search: '', dateFrom: '', dateTo: '' });
+  const appliedWarranty = React.useRef({ search: '', dateFrom: '', dateTo: '' });
+  const [stats, setStats] = useState({ total: 0, electronicCount: 0, manualCount: 0, signedCount: 0 });
 
   // Tab State: Contracts vs Warranty Claims
   const [activeAdminTab, setActiveAdminTab] = useState<'CONTRACTS' | 'WARRANTY_CLAIMS'>('CONTRACTS');
@@ -83,20 +91,28 @@ export default function AdminContractsPage() {
     t: string,
     status: WarrantyClaimStatus | 'ALL' = warrantyStatusFilter,
     search: string = warrantySearch,
+    page = 1,
+    dates = warrantyDates,
   ) => {
+    const request = ++warrantyRequest.current;
     setWarrantyLoading(true);
     try {
       const res = await getAdminWarrantyClaims(t, {
         status,
         search: search.trim() || undefined,
-        limit: 50,
+        page,
+        limit: 20,
+        ...dates,
       });
+      if (request !== warrantyRequest.current) return;
+      appliedWarranty.current = { search, ...dates };
+      setWarrantyPage({ current: res.page, total: res.totalPages });
       setWarrantyClaims(res.items);
       setWarrantyMetrics(res.metrics);
-    } catch {
-      toast.error('Không thể tải danh sách yêu cầu bảo hành');
+    } catch (err) {
+      if (request === warrantyRequest.current) toast.error(err instanceof Error ? err.message : 'Không thể tải danh sách yêu cầu bảo hành');
     } finally {
-      setWarrantyLoading(false);
+      if (request === warrantyRequest.current) setWarrantyLoading(false);
     }
   };
 
@@ -117,21 +133,29 @@ export default function AdminContractsPage() {
     method: ContractSigningMethod | 'ALL' = methodFilter,
     status: ContractStatus | 'ALL' = statusFilter,
     search: string = searchTerm,
+    page = 1,
+    dates = contractDates,
   ) => {
+    const request = ++contractRequest.current;
     setLoading(true);
     try {
       const res = await getAdminContracts(t, {
         signingMethod: method,
         status,
         search: search.trim() || undefined,
-        limit: 50,
+        page,
+        limit: 20,
+        ...dates,
       });
+      if (request !== contractRequest.current) return;
+      appliedContracts.current = { search, ...dates };
+      setContractPage({ current: res.page, total: res.totalPages });
       setContracts(res.items);
-      setTotalCount(res.total);
-    } catch {
-      toast.error('Không thể tải danh sách hợp đồng');
+      setStats({ total: res.total, ...res.metrics });
+    } catch (err) {
+      if (request === contractRequest.current) toast.error(err instanceof Error ? err.message : 'Không thể tải danh sách hợp đồng');
     } finally {
-      setLoading(false);
+      if (request === contractRequest.current) setLoading(false);
     }
   };
 
@@ -188,15 +212,6 @@ export default function AdminContractsPage() {
     toast.success('Đã sao chép mã băm SHA-256');
     setTimeout(() => setCopiedHash(false), 2000);
   };
-
-  // Stats calculation
-  const stats = useMemo(() => {
-    const total = totalCount || contracts.length;
-    const electronicCount = contracts.filter((c) => c.signingMethod === 'ELECTRONIC').length;
-    const manualCount = contracts.filter((c) => c.signingMethod === 'MANUAL').length;
-    const signedCount = contracts.filter((c) => c.status === 'SIGNED').length;
-    return { total, electronicCount, manualCount, signedCount };
-  }, [contracts, totalCount]);
 
   return (
     <div className="space-y-6 font-sans">
@@ -355,12 +370,13 @@ export default function AdminContractsPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Mã HĐ, tên ứng viên, vị trí..."
+              placeholder="Mã HĐ, ứng viên, email, công ty…"
               className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-[#2563EB]"
             />
           </form>
         </div>
       </div>
+      <AdminDateFilter dates={contractDates} onChange={setContractDates} onSubmit={handleSearchSubmit} />
 
       {/* Contracts Table */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
@@ -408,10 +424,10 @@ export default function AdminContractsPage() {
                       {/* Candidate */}
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-[#1F2937]">
-                          {c.application?.candidate?.fullName || '—'}
+                          {c.adminCandidateName || '—'}
                         </div>
                         <div className="text-3xs text-slate-500">
-                          {c.application?.candidate?.email || '—'}
+                          {c.adminCandidateEmail || '—'}
                         </div>
                       </td>
 
@@ -419,7 +435,7 @@ export default function AdminContractsPage() {
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-slate-800 line-clamp-1">{c.jobTitle}</div>
                         <div className="text-3xs text-slate-500 line-clamp-1">
-                          {c.application?.job?.recruiter?.company?.name || 'Doanh nghiệp'}
+                          {c.adminCompanyName || 'Doanh nghiệp'}
                         </div>
                       </td>
 
@@ -494,6 +510,10 @@ export default function AdminContractsPage() {
           </div>
         )}
       </div>
+      <AdminListPagination {...contractPage} loading={loading} onChange={(page) => {
+        const { search, ...dates } = appliedContracts.current;
+        void loadContracts(token, methodFilter, statusFilter, search, page, dates);
+      }} />
         </>
       ) : (
         <div className="space-y-6">
@@ -509,7 +529,7 @@ export default function AdminContractsPage() {
             </div>
 
             <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 shadow-2xs">
-              <span className="text-2xs font-bold text-emerald-800 uppercase block">Đã chấp thuận (+1 Credit)</span>
+              <span className="text-2xs font-bold text-emerald-800 uppercase block">Đã chấp thuận</span>
               <div className="mt-1 flex items-baseline justify-between">
                 <span className="text-2xl font-black text-emerald-900">{warrantyMetrics.approved}</span>
                 <CheckCircle2 className="size-5 text-emerald-600" />
@@ -572,6 +592,8 @@ export default function AdminContractsPage() {
               />
             </form>
           </div>
+
+          <AdminDateFilter dates={warrantyDates} onChange={setWarrantyDates} onSubmit={handleWarrantySearchSubmit} />
 
           {/* Warranty Claims Table */}
           <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
@@ -686,6 +708,11 @@ export default function AdminContractsPage() {
               </div>
             )}
           </div>
+          <AdminListPagination {...warrantyPage} loading={warrantyLoading}
+            onChange={(page) => {
+              const { search, ...dates } = appliedWarranty.current;
+              void loadWarrantyClaims(token, warrantyStatusFilter, search, page, dates);
+            }} />
         </div>
       )}
 
@@ -1130,5 +1157,46 @@ export default function AdminContractsPage() {
         />
       )}
     </div>
+  );
+}
+
+function AdminListPagination({ current, total, loading, onChange }: {
+  current: number;
+  total: number;
+  loading: boolean;
+  onChange: (page: number) => void;
+}) {
+  if (total <= 1) return null;
+  return (
+    <nav aria-label="Phân trang" className="flex items-center justify-end gap-3 text-xs">
+      <button type="button" disabled={loading || current <= 1} onClick={() => onChange(current - 1)}
+        className="rounded-lg border border-slate-200 px-3 py-2 disabled:opacity-50">Trang trước</button>
+      <span aria-live="polite">Trang {current} / {total}</span>
+      <button type="button" disabled={loading || current >= total} onClick={() => onChange(current + 1)}
+        className="rounded-lg border border-slate-200 px-3 py-2 disabled:opacity-50">Trang sau</button>
+    </nav>
+  );
+}
+
+
+function AdminDateFilter({ dates, onChange, onSubmit }: {
+  dates: { dateFrom: string; dateTo: string };
+  onChange: (dates: { dateFrom: string; dateTo: string }) => void;
+  onSubmit: (event: React.FormEvent) => void;
+}) {
+  return (
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3 text-xs">
+      <label className="flex flex-col gap-1">Ngày tạo từ
+        <input type="date" value={dates.dateFrom} max={dates.dateTo || undefined}
+          onChange={(event) => onChange({ ...dates, dateFrom: event.target.value })}
+          className="rounded-lg border border-slate-200 px-3 py-2" />
+      </label>
+      <label className="flex flex-col gap-1">Đến ngày
+        <input type="date" value={dates.dateTo} min={dates.dateFrom || undefined}
+          onChange={(event) => onChange({ ...dates, dateTo: event.target.value })}
+          className="rounded-lg border border-slate-200 px-3 py-2" />
+      </label>
+      <button type="submit" className="rounded-lg bg-blue-700 px-3 py-2 font-semibold text-white">Áp dụng</button>
+    </form>
   );
 }

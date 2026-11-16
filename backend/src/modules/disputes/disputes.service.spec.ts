@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DisputeStatus } from '@prisma/client';
 import { DisputesService } from './disputes.service';
 
@@ -87,7 +87,7 @@ describe('DisputesService acknowledgeDispute concurrency', () => {
     const notifications: any = {
       createNotification: jest.fn().mockResolvedValue({}),
     };
-    const service = new DisputesService(prisma, notifications);
+    const service = new DisputesService(prisma, notifications, {} as never);
 
     await Promise.all([
       service.acknowledgeDispute('cand-1', 'disp-1', { note: 'Cand OK' }),
@@ -127,7 +127,7 @@ describe('DisputesService acknowledgeDispute concurrency', () => {
       },
       $transaction: jest.fn(async (cb: (tx: any) => any) => cb(prisma)),
     };
-    const service = new DisputesService(prisma, { createNotification: jest.fn() } as any);
+    const service = new DisputesService(prisma, { createNotification: jest.fn() } as any, {} as never);
 
     await expect(
       service.acknowledgeDispute('cand-1', 'disp-1', { note: 'Again' }),
@@ -135,3 +135,64 @@ describe('DisputesService acknowledgeDispute concurrency', () => {
   });
 });
 
+
+describe('DisputesService contract evidence boundary', () => {
+  const actorId = 'candidate-1';
+  const application = {
+    id: 'app-1', candidate: { userId: actorId, fullName: 'Candidate' },
+    job: { title: 'Engineer', recruiter: { userId: 'hr-1' } },
+  };
+  const dispute = { id: 'dispute-1', applicationId: application.id, contractId: 'contract-1', reportedByUserId: actorId, application };
+  const input = { applicationId: application.id, contractId: 'contract-1', title: 'Review', description: 'Review evidence' };
+
+  function setup() {
+    const prisma = {
+      application: { findUnique: jest.fn().mockResolvedValue(application) },
+      dispute: {
+        create: jest.fn().mockResolvedValue(dispute),
+        findUnique: jest.fn().mockResolvedValue(dispute),
+        findMany: jest.fn().mockResolvedValue([dispute]),
+      },
+      user: { findUnique: jest.fn().mockResolvedValue({ userRoles: [] }) },
+    };
+    const contracts = {
+      validateDisputeContractLink: jest.fn().mockResolvedValue({}),
+      getDisputeContractEvidence: jest.fn().mockResolvedValue({ documentSource: 'REVISION', contract: { documentVersion: 2 } }),
+    };
+    const service = new DisputesService(prisma as never, { createNotification: jest.fn() } as never, contracts as never);
+    return { service, prisma, contracts };
+  }
+
+  it('rejects an invalid contract link before inserting the dispute', async () => {
+    const { service, prisma, contracts } = setup();
+    contracts.validateDisputeContractLink.mockRejectedValue(new NotFoundException());
+    await expect(service.createDispute(actorId, input as never)).rejects.toThrow(BadRequestException);
+    expect(prisma.dispute.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a linked dispute only after checking access and keeps offer-only disputes', async () => {
+    const { service, prisma, contracts } = setup();
+    await service.createDispute(actorId, input as never);
+    expect(contracts.validateDisputeContractLink).toHaveBeenCalledWith(actorId, application.id, 'contract-1');
+    await service.createDispute(actorId, { ...input, contractId: undefined } as never);
+    expect(contracts.validateDisputeContractLink).toHaveBeenCalledTimes(1);
+    expect(prisma.dispute.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns the timeline when Contracts is down and supports evidence-only retry', async () => {
+    const { service, contracts } = setup();
+    contracts.getDisputeContractEvidence.mockRejectedValueOnce(new Error('Service unavailable'));
+    await expect(service.getDisputeById(actorId, dispute.id)).resolves.toMatchObject({
+      id: dispute.id, contractEvidence: { status: 'UNAVAILABLE' },
+    });
+    await expect(service.getDisputeContractEvidence(actorId, dispute.id)).resolves.toMatchObject({
+      status: 'AVAILABLE', contract: { documentVersion: 2 },
+    });
+  });
+
+  it('does not load any contract evidence when listing admin disputes', async () => {
+    const { service, contracts } = setup();
+    await expect(service.getAdminDisputes()).resolves.toEqual([dispute]);
+    expect(contracts.getDisputeContractEvidence).not.toHaveBeenCalled();
+  });
+});

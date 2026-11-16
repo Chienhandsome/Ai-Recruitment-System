@@ -1,4 +1,4 @@
-import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import {
   ApplicationStage,
@@ -6,6 +6,7 @@ import {
   ContractStatus,
   JobCloseReason,
   JobStatus,
+  Prisma,
   WarrantyClaimStatus,
 } from '@prisma/client';
 import { ContractsService } from './contracts.service';
@@ -147,6 +148,8 @@ describe('ContractsService concurrency & transaction safety', () => {
           return { count: 1 };
         }),
       },
+      contractSignedOutbox: { create: jest.fn().mockResolvedValue({ id: 'event-1' }) },
+      contractRevision: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn(), update: jest.fn() },
       contractHistory: {
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'hist-1' }),
@@ -203,9 +206,18 @@ describe('ContractsService concurrency & transaction safety', () => {
       }),
     };
 
+    const access = {
+      getContractDraftSource: jest.fn(),
+      getContractActorAccess: jest.fn(async (userId: string) => ({
+        isCandidate: userId === 'cand-user-1',
+        isRecruiter: userId === 'rec-user-1',
+        isEmployerSigner: userId === 'rec-user-1',
+        isAdmin: userId === 'admin-1',
+      })),
+    };
     const service = new ContractsService(
       prisma,
-      {} as any,
+      access as any,
       notifications,
       emailService,
       supabaseStorage,
@@ -216,6 +228,7 @@ describe('ContractsService concurrency & transaction safety', () => {
 
     return {
       service,
+      access,
       prisma,
       supabaseStorage,
       objectBucketStore,
@@ -235,6 +248,177 @@ describe('ContractsService concurrency & transaction safety', () => {
       },
     };
   }
+
+  describe('createContract', () => {
+    const offer = {
+      id: 'offer-1', version: '2026-11-16T10:00:00.000Z', salary: '20000000',
+      salaryPeriod: 'MONTHLY', currency: 'VND', startDate: '2026-12-01T00:00:00.000Z',
+    };
+
+    function setupDraft() {
+      const harness = buildServiceHarness();
+      harness.access.getContractDraftSource.mockResolvedValue({
+        applicationId: 'app-1', jobTitle: 'Engineer', offer, parties: { candidateUserId: 'candidate-1' },
+      });
+      harness.prisma.contract.findUnique.mockResolvedValue(null);
+      harness.prisma.contract.create = jest.fn().mockResolvedValue({ id: 'contract-1' });
+      return harness;
+    }
+
+    it('creates the draft from the live Recruitment source independently of event delivery', async () => {
+      const { service, access, prisma } = setupDraft();
+      await expect(service.createContract('rec-user-1', { applicationId: 'app-1' })).resolves.toEqual({ id: 'contract-1' });
+      expect(access.getContractDraftSource).toHaveBeenCalledWith('rec-user-1', 'app-1');
+      expect(prisma.contract.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ applicationId: 'app-1', offerId: 'offer-1' }),
+      }));
+      expect(prisma.contractHistory.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ snapshot: expect.objectContaining({ offerSource: offer }) }),
+      }));
+    });
+
+    it('maps a competing draft insert to a conflict without writing another history entry', async () => {
+      const { service, prisma } = setupDraft();
+      prisma.contract.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError('Duplicate', {
+        code: 'P2002', clientVersion: 'test', meta: { target: ['application_id'] },
+      }));
+      await expect(service.createContract('rec-user-1', { applicationId: 'app-1' })).rejects.toThrow(ConflictException);
+      expect(prisma.contractHistory.create).not.toHaveBeenCalled();
+    });
+  });
+
+  it('hides a draft from the candidate on both contract routes', async () => {
+    const { service, mutateContract } = buildServiceHarness();
+    mutateContract({ status: ContractStatus.DRAFT });
+    await expect(service.getContractById('cand-user-1', 'contract-1')).rejects.toThrow(NotFoundException);
+    await expect(service.getContractByApplication('cand-user-1', 'app-1')).resolves.toEqual({ contract: null });
+  });
+
+  it('lets HR colleagues open the contract but denies OTP and signing', async () => {
+    const { service, access, prisma } = buildServiceHarness();
+    access.getContractActorAccess.mockResolvedValue({
+      isRecruiter: true, isEmployerSigner: false, isCandidate: false, isAdmin: false,
+    });
+    await expect(service.getContractById('hr-2', 'contract-1')).resolves.toMatchObject({ isRecruiter: true });
+    await expect(service.requestContractOtp('hr-2', 'contract-1')).rejects.toThrow(ForbiddenException);
+    await expect(service.eSignContract(
+      'hr-2', 'contract-1', { signatureDataUrl: 'signature', otpCode: '123456' },
+      { ip: '127.0.0.1', userAgent: 'test' },
+    )).rejects.toThrow(ForbiddenException);
+    expect(prisma.contractSigningOtp.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('does not assign an employer SmartCA role to an HR colleague', async () => {
+    const { service, access } = buildServiceHarness(undefined, ContractSigningMethod.SMARTCA);
+    access.getContractActorAccess.mockResolvedValue({
+      isRecruiter: true, isEmployerSigner: false, isCandidate: false, isAdmin: false,
+    });
+    await expect(service.smartCaContext('hr-2', 'contract-1')).resolves.toMatchObject({ side: null });
+    await expect(service.smartCaSigningContext('hr-2', 'contract-1')).rejects.toThrow(ForbiddenException);
+  });
+
+  it('freezes the sent document, keeps its version during approval and reads frozen party names', async () => {
+    const { service, prisma, mutateContract } = buildServiceHarness();
+    mutateContract({ status: ContractStatus.DRAFT });
+    prisma.contractRevision.create.mockImplementation(async ({ data }: any) => {
+      const revision = { ...data, id: 'revision-1', approvedAt: null };
+      prisma.contractRevision.findFirst.mockResolvedValue(revision);
+      return revision;
+    });
+
+    await service.sendContract('rec-user-1', 'contract-1', 1);
+    const changedApplication = {
+      ...baseContract.application,
+      candidate: { ...baseContract.application.candidate, fullName: 'Tên cập nhật' },
+    };
+    mutateContract({ application: changedApplication });
+
+    const result = await service.getContractById('cand-user-1', 'contract-1');
+    expect(result.contract).toMatchObject({
+      documentRevisionId: 'revision-1',
+      documentVersion: 1,
+      application: { candidate: { fullName: baseContract.application.candidate.fullName } },
+    });
+    await service.approveContract('cand-user-1', 'contract-1', 1);
+    expect(prisma.contractRevision.update).toHaveBeenCalledWith({
+      where: { id: 'revision-1' }, data: { approvedAt: expect.any(Date) },
+    });
+  });
+
+  it('rejects a dispute link to a contract from a different application even when the actor can view it', async () => {
+    const { service } = buildServiceHarness();
+    await expect(service.validateDisputeContractLink('cand-user-1', 'other-app', 'contract-1'))
+      .rejects.toThrow(NotFoundException);
+  });
+
+  describe('admin lists', () => {
+    it('filters contract summaries before paging and counts the full filtered set', async () => {
+      const { service, prisma } = buildServiceHarness();
+      prisma.contract.count = jest.fn().mockResolvedValue(23);
+      prisma.contract.findMany = jest.fn().mockResolvedValue([{ id: 'contract-21' }]);
+      prisma.contract.groupBy = jest.fn().mockResolvedValue([{
+        signingMethod: ContractSigningMethod.ELECTRONIC, status: ContractStatus.SIGNED, _count: { _all: 23 },
+      }]);
+
+      const result = await service.getAdminContracts({
+        search: ' example.test ', page: 2, limit: 20,
+        signingMethod: ContractSigningMethod.ELECTRONIC, status: ContractStatus.SIGNED,
+        dateFrom: '2026-11-16', dateTo: '2026-11-16',
+      });
+
+      const query = prisma.contract.findMany.mock.calls[0][0];
+      expect(query).toMatchObject({
+        skip: 20, take: 20, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        where: {
+          signingMethod: ContractSigningMethod.ELECTRONIC,
+          status: ContractStatus.SIGNED,
+          createdAt: { gte: new Date('2026-11-15T17:00:00Z'), lt: new Date('2026-11-16T17:00:00Z') },
+        },
+      });
+      expect(query.where.OR).toEqual(expect.arrayContaining([
+        { adminCandidateName: { contains: 'example.test', mode: 'insensitive' } },
+        { adminCandidateEmail: { contains: 'example.test', mode: 'insensitive' } },
+        { adminCompanyName: { contains: 'example.test', mode: 'insensitive' } },
+      ]));
+      expect(JSON.stringify(query)).not.toContain('application');
+      expect(query.select).not.toHaveProperty('auditCertificate');
+      expect(prisma.contract.count).toHaveBeenCalledWith({ where: query.where });
+      expect(prisma.contract.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: query.where }));
+      expect(result).toMatchObject({ total: 23, totalPages: 2, metrics: { electronicCount: 23, signedCount: 23 } });
+    });
+
+    it('rejects invalid and reversed dates before querying the database', async () => {
+      const { service, prisma } = buildServiceHarness();
+      await expect(service.getAdminContracts({ dateFrom: '2026-02-30' })).rejects.toThrow(BadRequestException);
+      await expect(service.getAdminWarrantyClaims({
+        dateFrom: '2026-11-17', dateTo: '2026-11-16',
+      })).rejects.toThrow(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('lists warranty cases using only claim and contract summary fields', async () => {
+      const { service, prisma } = buildServiceHarness();
+      prisma.warrantyClaim = {
+        findMany: jest.fn().mockResolvedValue([{
+          id: 'claim-1', recruiterUserId: 'hr-1', adminRecruiterName: 'Original HR',
+          adminRecruiterEmail: 'hr@example.test',
+          contract: { contractNumber: 'HDLD-1', jobTitle: 'Engineer', adminCandidateName: 'Original candidate', adminCompanyName: 'Original company' },
+        }]),
+        count: jest.fn().mockResolvedValueOnce(21).mockResolvedValue(0),
+      };
+      const result = await service.getAdminWarrantyClaims({ search: 'original', page: 2, limit: 20 });
+      const query = prisma.warrantyClaim.findMany.mock.calls[0][0];
+      expect(query).toMatchObject({ skip: 20, take: 20, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+      expect(query.select).not.toHaveProperty('recruiterUser');
+      expect(query.select).not.toHaveProperty('company');
+      expect(JSON.stringify(query)).not.toContain('application');
+      expect(prisma.warrantyClaim.count).toHaveBeenNthCalledWith(1, { where: query.where });
+      expect(result).toMatchObject({
+        total: 21, totalPages: 2,
+        items: [{ recruiterUser: { fullName: 'Original HR' }, contract: { candidateName: 'Original candidate' } }],
+      });
+    });
+  });
 
   describe('verification required', () => {
     const original = process.env.CONTRACT_VERIFICATION_REQUIRED;
@@ -295,9 +479,11 @@ describe('ContractsService concurrency & transaction safety', () => {
       prisma.contractHistory.updateMany = jest.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
       await expect(service.reviewSignedScan('admin-1', 'hist-1', true)).resolves.toEqual({ approved: true });
       expect(getState().contractRow.status).toBe(ContractStatus.SIGNED);
-      expect(prisma.application.update).toHaveBeenCalledTimes(1);
+      expect(prisma.contractSignedOutbox.create).toHaveBeenCalledTimes(1);
+      expect(prisma.application.update).not.toHaveBeenCalled();
       await expect(service.reviewSignedScan('admin-1', 'hist-1', true)).rejects.toThrow('đã được xử lý');
-      expect(prisma.application.update).toHaveBeenCalledTimes(1);
+      expect(prisma.contractSignedOutbox.create).toHaveBeenCalledTimes(1);
+      expect(prisma.application.update).not.toHaveBeenCalled();
     });
 
     it('queues a stored scan without finalizing the hire', async () => {
@@ -381,7 +567,7 @@ describe('ContractsService concurrency & transaction safety', () => {
     expect(getState().otpRow.isUsed).toBe(false);
   });
 
-  it('re-reads locked contract inside transaction so partner signature committed in parallel marks SIGNED and HIRED', async () => {
+  it('re-reads locked contract inside transaction so partner signature committed in parallel marks SIGNED and queues the Recruitment event', async () => {
     const { service, prisma, mutateContract, getState } = buildServiceHarness();
 
     // Simulate employer committing their signature right after candidate's initial read
@@ -409,32 +595,10 @@ describe('ContractsService concurrency & transaction safety', () => {
     );
 
     expect(updated.status).toBe(ContractStatus.SIGNED);
-    expect(getState().appRows['app-1'].currentStage).toBe(
-      ApplicationStage.HIRED,
-    );
-  });
-
-  it('locks job_postings row FOR UPDATE before counting HIRED candidates for auto-close quota', async () => {
-    const { service, queryRawCalls, mutateContract, seedExtraHired, getState } =
-      buildServiceHarness();
-    mutateContract({
-      employerSignatureUrl: 'data:image/png;base64,emp',
-      employerSignedAt: new Date(),
+    expect(getState().appRows['app-1'].currentStage).toBe(ApplicationStage.OFFERED);
+    expect(prisma.contractSignedOutbox.create).toHaveBeenCalledWith({
+      data: { contractId: 'contract-1', applicationId: 'app-1', actorId: 'cand-user-1' },
     });
-    seedExtraHired('app-0');
-
-    await service.eSignContract(
-      'cand-user-1',
-      'contract-1',
-      { otpCode: '123456', signatureDataUrl: 'data:image/png;base64,cand' },
-      { ip: '127.0.0.1', userAgent: 'Jest' },
-    );
-
-    expect(
-      queryRawCalls.some((sql) => sql.includes('job_postings') && sql.includes('FOR UPDATE')),
-    ).toBe(true);
-    expect(getState().jobRow.status).toBe(JobStatus.CLOSED);
-    expect(getState().jobRow.closeReason).toBe(JobCloseReason.QUOTA_REACHED);
   });
 
   it('rejects concurrent contract signing cleanly when optimistic version check fails', async () => {

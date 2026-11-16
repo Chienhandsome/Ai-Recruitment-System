@@ -120,3 +120,13 @@ Chạy migration Prisma trước khi deploy code có enum SmartCA. Chỉ bật t
 MVP yêu cầu HR tải PDF trước khi gửi duyệt. Admin đối chiếu và duyệt dấu vân tay SHA-256 của từng chứng thư theo tài khoản đã xác minh. Doanh nghiệp ký trước, ứng viên ký tiếp trên bản PDF kết quả.
 
 Luồng hiện chỉ chấp nhận kết quả PDF Base64 từ `documents[0].dataSigned` và PDF được ghi nối tiếp. Trước khi bật production, xác nhận trường kết quả và verify hai chữ ký với chứng thư demo thực tế. Lỗi gửi yêu cầu không rõ kết quả giữ trạng thái cần đối soát. Backend không tự gửi trùng. Callback chứa giao dịch đã được VNPT xác nhận có thể nối lại lượt ký đó.
+
+### Đồng bộ tuyển dụng sau khi ký hợp đồng
+
+Áp dụng migration `20261116200000_contract_signed_delivery` trước khi chạy backend mới. Cấu hình RabbitMQ để gửi sự kiện `contracts.signed.v1`. Backend lưu sự kiện khi hoàn tất ký và gửi lại các sự kiện chưa publish mỗi 5 giây. Recruitment ghi kết quả xử lý trong `recruitment_contract_inbox`. Theo dõi outbox chưa publish, các bản ghi `APPLICATION_MISSING` hoặc `STAGE_CONFLICT` và queue `recruitment_contract_signed_dead` để đối soát.
+
+Áp dụng thêm migration `20261116210000_offer_accepted_delivery` khi triển khai luồng tạo nháp mới. Recruitment phát `recruitment.offer.accepted.v1` qua outbox và Contracts lưu dấu nhận theo mã sự kiện. Kiểm tra điều kiện tạo nháp gọi trực tiếp ranh giới Recruitment, nên vẫn hoạt động khi sự kiện chưa tới.
+
+Áp dụng migration `20261116220000_add_contract_revisions` trước backend mới. Bản gửi mới lưu điều khoản và thông tin hiển thị các bên; hợp đồng gửi trước migration tiếp tục dùng dữ liệu hiện có khi không có bản lưu.
+
+Áp dụng migration `20261116230000_contract_admin_listing` trước khi triển khai danh sách admin. Tạm dừng tạo và gửi hợp đồng hoặc tạo yêu cầu bảo hành giữa lúc chạy migration và chuyển backend sang bản mới để các hồ sơ phát sinh có đủ dữ liệu tìm kiếm. Migration ưu tiên thông tin các bên từ bản hợp đồng đã lưu và dùng dữ liệu hồ sơ hiện tại để bổ sung thông tin tìm kiếm cho hợp đồng cũ. Migration không tạo hoặc sửa bản hợp đồng đã ký.

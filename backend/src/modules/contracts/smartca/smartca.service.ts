@@ -238,6 +238,9 @@ export class SmartCaService {
       await this.assertEmployerEvidence(this.prisma, first, ctx.evidence);
     }
     const source = await this.source(ctx.contract.contractPdfUrl);
+    if (ctx.sourcePdfHash && source.sha256 !== ctx.sourcePdfHash) {
+      throw new ConflictException('PDF SmartCA không khớp với bản đã gửi cho ứng viên.');
+    }
     const input =
       ctx.side === 'EMPLOYER'
         ? await this.read(source.objectPath, source.sha256)
@@ -428,6 +431,9 @@ export class SmartCaService {
     const bytes = this.pdf(Buffer.from(output, 'base64'));
     const first = await this.employerSuccess(contractId, attempt.termsKey);
     const source = await this.source(ctx.contract.contractPdfUrl);
+    if (ctx.sourcePdfHash && source.sha256 !== ctx.sourcePdfHash) {
+      throw new ConflictException('PDF SmartCA không khớp với bản đã gửi cho ứng viên.');
+    }
     const inputPath =
       attempt.side === 'EMPLOYER' ? source.objectPath : first?.outputPath;
     if (!inputPath || (attempt.side === 'CANDIDATE' && !first)) {

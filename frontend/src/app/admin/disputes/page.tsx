@@ -41,11 +41,15 @@ import {
   disputeCategoryLabels,
   disputeStatusLabels,
   getAdminDisputes,
+  getDisputeContractEvidence,
+  type DisputeContractEvidence,
   resolveAdminDispute,
   closeDispute,
 } from '@/lib/dispute-api';
 import {
   getAdminWarrantyClaims,
+  downloadContractScanPage,
+  requestSmartCa,
   type WarrantyClaimInfo,
   type WarrantyClaimStatus,
 } from '@/lib/contract-api';
@@ -55,6 +59,8 @@ export default function AdminDisputesPage() {
   const [token, setToken] = useState<string>('');
   const [disputes, setDisputes] = useState<DisputeData[]>([]);
   const [selectedDisputeId, setSelectedDisputeId] = useState<string | null>(null);
+  const [evidenceResult, setEvidenceResult] = useState<{ id: string; evidence: DisputeContractEvidence }>();
+  const [evidenceAttempt, setEvidenceAttempt] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [loading, setLoading] = useState<boolean>(true);
   const [resolving, setResolving] = useState<boolean>(false);
@@ -208,6 +214,53 @@ export default function AdminDisputesPage() {
   };
 
   const activeDispute = disputes.find((d) => d.id === selectedDisputeId);
+  const disputeId = activeDispute?.id;
+  const linkedContractId = activeDispute?.contractId;
+  useEffect(() => {
+    if (!token || !disputeId || !linkedContractId || activeMainTab !== 'DISPUTES') return;
+    const controller = new AbortController();
+    void getDisputeContractEvidence(token, disputeId, controller.signal)
+      .then((evidence) => { if (!controller.signal.aborted) setEvidenceResult({ id: disputeId, evidence }); })
+      .catch(() => {
+        if (!controller.signal.aborted) setEvidenceResult({ id: disputeId, evidence: { status: 'UNAVAILABLE' } });
+      });
+    return () => controller.abort();
+  }, [token, disputeId, linkedContractId, activeMainTab, evidenceAttempt]);
+
+  const evidence = !linkedContractId ? { status: 'NOT_LINKED' } as const
+    : evidenceResult?.id === disputeId ? evidenceResult?.evidence : undefined;
+  const availableEvidence = evidence?.status === 'AVAILABLE' ? evidence : null;
+  const activeContract = availableEvidence?.contract;
+  const comparisonOffer = availableEvidence?.offer ?? activeDispute?.application?.offer;
+
+  async function downloadScan(page: number) {
+    if (!activeContract) return;
+    try {
+      const blob = await downloadContractScanPage(token, activeContract.id, page);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${activeContract.contractNumber}-${page}.${blob.type === 'application/pdf' ? 'pdf' : blob.type.split('/')[1] || 'bin'}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error('Không tải được trang scan.');
+    }
+  }
+
+  async function openSmartCaPdf() {
+    if (!activeContract) return;
+    const popup = window.open('about:blank', '_blank');
+    if (!popup) { toast.error('Trình duyệt đang chặn mở cửa sổ PDF.'); return; }
+    popup.opener = null;
+    try {
+      const { url } = await requestSmartCa<{ url: string }>(token, `${activeContract.id}/pdf`);
+      popup.location.replace(url);
+    } catch {
+      popup.close();
+      toast.error('Không tải được PDF SmartCA.');
+    }
+  }
 
   return (
     <div className="space-y-6 font-sans">
@@ -407,16 +460,16 @@ export default function AdminDisputesPage() {
                     <div>
                       <span className="text-slate-500">Lương thỏa thuận: </span>
                       <strong className="text-blue-700">
-                        {activeDispute.application?.offer
-                          ? `${Number(activeDispute.application.offer.salary).toLocaleString('vi-VN')} ${activeDispute.application.offer.currency}`
+                        {comparisonOffer
+                          ? `${Number(comparisonOffer.salary).toLocaleString('vi-VN')} ${comparisonOffer.currency}`
                           : 'Chưa có dữ liệu'}
                       </strong>
                     </div>
                     <div>
                       <span className="text-slate-500">Ngày bắt đầu: </span>
                       <span>
-                        {activeDispute.application?.offer?.startDate
-                          ? new Date(activeDispute.application.offer.startDate).toLocaleDateString('vi-VN')
+                        {comparisonOffer?.startDate
+                          ? new Date(comparisonOffer.startDate).toLocaleDateString('vi-VN')
                           : '—'}
                       </span>
                     </div>
@@ -425,38 +478,51 @@ export default function AdminDisputesPage() {
                   {/* Right: Contract Details */}
                   <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-2xs font-bold text-indigo-700 block uppercase">2. Hợp đồng lao động (Contract)</span>
-                      {activeDispute.application?.contract?.signingMethod === 'ELECTRONIC' ? (
+                      <span className="text-2xs font-bold text-indigo-700 block uppercase">2. Hợp đồng lao động</span>
+                      {activeContract?.signingMethod === 'ELECTRONIC' ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-3xs font-extrabold text-[#2563EB]">
                           <Lock className="size-2.5" /> Ký điện tử 2FA
                         </span>
-                      ) : activeDispute.application?.contract?.signingMethod === 'MANUAL' ? (
+                      ) : activeContract?.signingMethod === 'MANUAL' ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-3xs font-extrabold text-amber-800">
                           <Paperclip className="size-2.5" /> Ký tay / Scan giấy
                         </span>
+                      ) : activeContract?.signingMethod === 'SMARTCA' ? (
+                        <span className="text-xs font-semibold text-indigo-700">VNPT SmartCA</span>
                       ) : null}
                     </div>
 
+                    {evidence?.status === 'UNAVAILABLE' ? (
+                      <p role="status">Tạm thời chưa tải được chứng từ. <button type="button" className="underline" onClick={() => { setEvidenceResult(undefined); setEvidenceAttempt((n) => n + 1); }}>Thử lại</button></p>
+                    ) : evidence?.status === 'RESTRICTED' ? (
+                      <p role="status">Bạn không có quyền xem chứng từ.</p>
+                    ) : evidence?.status === 'NOT_LINKED' ? (
+                      <p>Tranh chấp chưa gắn với hợp đồng.</p>
+                    ) : !evidence ? <p role="status">Đang tải chứng từ…</p> : null}
+                    {availableEvidence && (availableEvidence.documentSource === 'LEGACY' || !availableEvidence.offer) && (
+                      <p className="text-amber-800">Đối chiếu theo dữ liệu cũ.</p>
+                    )}
+                    {activeContract?.documentVersion && <p>Phiên bản hợp đồng v{activeContract.documentVersion}</p>}
                     <div>
                       <span className="text-slate-500">Mã hợp đồng: </span>
-                      <strong className="font-mono text-[#2563EB]">{activeDispute.application?.contract?.contractNumber || 'Chưa khởi tạo'}</strong>
+                      <strong className="font-mono text-[#2563EB]">{activeContract?.contractNumber ?? '—'}</strong>
                     </div>
                     <div>
                       <span className="text-slate-500">Lương trên hợp đồng: </span>
                       <strong className="text-indigo-700">
-                        {activeDispute.application?.contract
-                          ? `${Number(activeDispute.application.contract.salary).toLocaleString('vi-VN')} ${activeDispute.application.contract.currency}`
+                        {activeContract
+                          ? `${Number(activeContract.salary).toLocaleString('vi-VN')} ${activeContract.currency}`
                           : 'Chưa có dữ liệu'}
                       </strong>
                     </div>
                     <div>
                       <span className="text-slate-500">Trạng thái HĐ: </span>
                       <span className="font-bold text-slate-800">
-                        {activeDispute.application?.contract?.status || '—'}
+                        {activeContract?.status || '—'}
                       </span>
                     </div>
 
-                    {activeDispute.application?.contract && (
+                    {activeContract && (
                       <button
                         type="button"
                         onClick={() => setViewingContractDoc(true)}
@@ -468,11 +534,11 @@ export default function AdminDisputesPage() {
                     )}
 
                     {/* Discrepancy warning banner */}
-                    {activeDispute.application?.offer && activeDispute.application?.contract && (
-                      Number(activeDispute.application.offer.salary) !== Number(activeDispute.application.contract.salary) && (
+                    {comparisonOffer && activeContract && (
+                      Number(comparisonOffer.salary) !== Number(activeContract.salary) && (
                         <div className="mt-2 rounded-lg bg-rose-50 border border-rose-200 p-2 text-2xs text-rose-800 font-extrabold flex items-center gap-1.5">
                           <AlertTriangle className="size-3 text-rose-600 shrink-0" />
-                          <span>SAI LỆCH LƯƠNG: Offer ghi nhận {Number(activeDispute.application.offer.salary).toLocaleString('vi-VN')} đ nhưng HĐ lại ghi {Number(activeDispute.application.contract.salary).toLocaleString('vi-VN')} đ!</span>
+                          <span>SAI LỆCH LƯƠNG: Offer ghi nhận {Number(comparisonOffer.salary).toLocaleString('vi-VN')} đ nhưng HĐ lại ghi {Number(activeContract.salary).toLocaleString('vi-VN')} đ!</span>
                         </div>
                       )
                     )}
@@ -480,40 +546,37 @@ export default function AdminDisputesPage() {
                 </div>
 
                 {/* Specific Forensic Panel for BOTH MANUAL and ELECTRONIC */}
-                {activeDispute.application?.contract && (
+                {activeContract && (
                   <div className="mt-3 pt-3 border-t border-slate-200/80 space-y-2.5">
                     <span className="text-2xs font-extrabold text-slate-700 uppercase tracking-wider block flex items-center gap-1">
                       <Scale className="size-3.5 text-[#2563EB]" />
-                      Bằng chứng truy vết theo phương thức giao kết ({activeDispute.application.contract.signingMethod}):
+                      Bằng chứng truy vết theo phương thức giao kết ({activeContract.signingMethod}):
                     </span>
 
-                    {activeDispute.application.contract.signingMethod === 'MANUAL' ? (
+                    {activeContract.signingMethod === 'SMARTCA' && (
+                      <button type="button" className="text-blue-700 underline" onClick={() => void openSmartCaPdf()}>Mở PDF SmartCA</button>
+                    )}
+                    {activeContract.signingMethod === 'MANUAL' ? (
                       /* MANUAL SCAN INVESTIGATION */
                       <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3 space-y-2 text-xs">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div>
                             <span className="font-bold text-amber-900 block">Bản scan hợp đồng giấy có chữ ký & mộc đỏ:</span>
                             <span className="text-3xs text-slate-500">
-                              {activeDispute.application.contract.signedPdfUrl ? 'Đã tải lên hệ thống' : 'Chưa có file scan'}
+                              {availableEvidence?.scanPageCount ? 'Đã tải lên hệ thống' : 'Chưa có trang scan để tải'}
                             </span>
                           </div>
-                          {activeDispute.application.contract.signedPdfUrl && (
-                            <a
-                              href={activeDispute.application.contract.signedPdfUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] px-3 py-1.5 text-2xs font-bold text-white hover:bg-blue-700 transition"
-                            >
-                              <ExternalLink className="size-3" />
-                              Mở xem bản scan gốc (.PDF)
-                            </a>
-                          )}
+                          {Array.from({ length: availableEvidence?.scanPageCount ?? 0 }, (_, index) => (
+                            <button key={index} type="button" className="text-blue-700 underline" onClick={() => void downloadScan(index + 1)}>
+                              Tải trang {index + 1}
+                            </button>
+                          ))}
                         </div>
 
-                        {activeDispute.application.contract.pdfSha256Hash && (
+                        {activeContract.pdfSha256Hash && (
                           <div className="text-3xs font-mono bg-white p-2 rounded-lg border border-amber-200 text-slate-700 break-all">
                             <span className="font-bold text-amber-800">Dấu băm SHA-256 bản scan: </span>
-                            {activeDispute.application.contract.pdfSha256Hash}
+                            {activeContract.pdfSha256Hash}
                           </div>
                         )}
                       </div>
@@ -523,44 +586,44 @@ export default function AdminDisputesPage() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-2xs">
                           <div className="bg-white p-2 rounded-lg border border-blue-100">
                             <strong>Bên B (Ứng viên):</strong>{' '}
-                            {activeDispute.application.contract.candidateSignedAt ? (
+                            {activeContract.candidateSignedAt ? (
                               <span className="text-emerald-700 font-bold">
-                                Đã ký ({new Date(activeDispute.application.contract.candidateSignedAt).toLocaleDateString('vi-VN')})
+                                Đã ký ({new Date(activeContract.candidateSignedAt).toLocaleDateString('vi-VN')})
                               </span>
                             ) : (
                               <span className="text-slate-400">Chưa ký</span>
                             )}
                             <div className="text-3xs text-slate-500">
-                              OTP: {activeDispute.application.contract.candidateOtpVerifiedAt ? '✅ Đã xác thực' : 'Chưa'} | IP: {activeDispute.application.contract.candidateSignerIp || '127.0.0.1'}
+                              OTP: {activeContract.candidateOtpVerifiedAt ? '✅ Đã xác thực' : 'Chưa'} | IP: {activeContract.candidateSignerIp || '—'}
                             </div>
                           </div>
 
                           <div className="bg-white p-2 rounded-lg border border-blue-100">
                             <strong>Bên A (Doanh nghiệp):</strong>{' '}
-                            {activeDispute.application.contract.employerSignedAt ? (
+                            {activeContract.employerSignedAt ? (
                               <span className="text-emerald-700 font-bold">
-                                Đã ký ({new Date(activeDispute.application.contract.employerSignedAt).toLocaleDateString('vi-VN')})
+                                Đã ký ({new Date(activeContract.employerSignedAt).toLocaleDateString('vi-VN')})
                               </span>
                             ) : (
                               <span className="text-slate-400">Chưa ký</span>
                             )}
                             <div className="text-3xs text-slate-500">
-                              OTP: {activeDispute.application.contract.employerOtpVerifiedAt ? '✅ Đã xác thực' : 'Chưa'} | IP: {activeDispute.application.contract.employerSignerIp || '127.0.0.1'}
+                              OTP: {activeContract.employerOtpVerifiedAt ? '✅ Đã xác thực' : 'Chưa'} | IP: {activeContract.employerSignerIp || '—'}
                             </div>
                           </div>
                         </div>
 
-                        {activeDispute.application.contract.pdfSha256Hash && (
+                        {activeContract.pdfSha256Hash && (
                           <div className="text-3xs font-mono bg-white p-2 rounded-lg border border-blue-200 text-slate-700 break-all">
                             <span className="font-bold text-blue-800">Mã niêm phong SHA-256: </span>
-                            {activeDispute.application.contract.pdfSha256Hash}
+                            {activeContract.pdfSha256Hash}
                           </div>
                         )}
                       </div>
                     )}
 
                     {/* Historical Timeline Accordion */}
-                    {activeDispute.application.contract.histories && activeDispute.application.contract.histories.length > 0 && (
+                    {activeContract.histories && activeContract.histories.length > 0 && (
                       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                         <button
                           type="button"
@@ -569,14 +632,14 @@ export default function AdminDisputesPage() {
                         >
                           <span className="flex items-center gap-1.5">
                             <Clock className="size-3 text-[#2563EB]" />
-                            Lịch sử biến động hợp đồng ({activeDispute.application.contract.histories.length} sự kiện)
+                            Lịch sử biến động hợp đồng ({activeContract.histories.length} sự kiện)
                           </span>
                           {showContractHistory ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
                         </button>
 
                         {showContractHistory && (
                           <div className="p-3 space-y-2 max-h-48 overflow-y-auto divide-y divide-slate-100">
-                            {activeDispute.application.contract.histories.map((h: any) => (
+                            {activeContract.histories.map((h) => (
                               <div key={h.id} className="pt-2 first:pt-0 text-3xs space-y-0.5">
                                 <div className="flex items-center justify-between">
                                   <span className="font-mono font-bold text-[#2563EB]">{h.action}</span>
@@ -1079,7 +1142,7 @@ export default function AdminDisputesPage() {
       )}
 
       {/* Full Contract Document Modal */}
-      {viewingContractDoc && activeDispute?.application?.contract && (
+      {viewingContractDoc && activeContract && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in">
           <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 bg-[#EFF6FF]/60 px-6 py-4">
@@ -1088,7 +1151,7 @@ export default function AdminDisputesPage() {
                   Toàn Văn Hợp Đồng Lao Động Chuẩn (Dữ liệu soạn thảo trên hệ thống)
                 </h3>
                 <p className="text-2xs text-slate-500">
-                  Mã HĐ: {activeDispute.application.contract.contractNumber} — Bảo lưu 100% điều khoản số kể cả khi bản scan của HR bị mờ
+                  Mã HĐ: {activeContract.contractNumber}
                 </p>
               </div>
               <button
@@ -1100,7 +1163,7 @@ export default function AdminDisputesPage() {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-6 bg-slate-50/40">
-              <ContractDocumentView contract={activeDispute.application.contract as any} showPrintButton={true} />
+              <ContractDocumentView contract={activeContract} showPrintButton={true} />
             </div>
             <div className="border-t border-slate-200 bg-slate-50 px-6 py-3 flex justify-end">
               <button

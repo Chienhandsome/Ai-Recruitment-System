@@ -1,3 +1,5 @@
+import type { ContractData } from './contract-api';
+
 export type DisputeStatus = 'PENDING' | 'INVESTIGATING' | 'RESOLVED' | 'DISMISSED' | 'CLOSED';
 
 export type DisputeCategory =
@@ -53,11 +55,22 @@ export interface DisputeTimelineEntry {
   };
 }
 
+export type DisputeContractEvidence =
+  | { status: 'NOT_LINKED' | 'RESTRICTED' | 'UNAVAILABLE' }
+  | {
+      status: 'AVAILABLE';
+      documentSource: 'REVISION' | 'LEGACY';
+      contract: ContractData;
+      offer: { salary: string; currency: string; startDate: string | null } | null;
+      scanPageCount: number;
+    };
+
 export interface DisputeData {
   id: string;
   disputeNumber: string;
   applicationId: string;
   contractId?: string | null;
+  contractEvidence?: DisputeContractEvidence;
   reportedByUserId: string;
   category: DisputeCategory;
   title: string;
@@ -116,7 +129,6 @@ export interface DisputeData {
       suspendedUntil?: string | null;
     };
     offer?: any;
-    contract?: any;
   };
 }
 
@@ -196,6 +208,15 @@ export async function getDisputeById(
     cache: 'no-store',
   });
   return handleResponse<DisputeData>(res);
+}
+
+export async function getDisputeContractEvidence(token: string, disputeId: string, signal?: AbortSignal) {
+  const res = await fetch(`${API_BASE}/disputes/${disputeId}/contract-evidence`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+    signal,
+  });
+  return handleResponse<DisputeContractEvidence>(res);
 }
 
 export async function respondDispute(

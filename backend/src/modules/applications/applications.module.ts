@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ContractRetentionModule } from '../contracts/contract-retention.module';
+import { RecruitmentContractSignedConsumer } from './contract-signed.consumer';
 import { ApplicationsController } from './applications.controller';
 import { ApplicationsService } from './applications.service';
 import { ApplicationsConsumer } from './applications.consumer';
@@ -14,6 +16,7 @@ import { AiServiceWakeupService } from '../../infrastructure/ai/ai-service-wakeu
 
 @Module({
   imports: [
+    ContractRetentionModule,
     AuthModule,
     RabbitMQModule,
     NotificationsModule,
@@ -24,6 +27,7 @@ import { AiServiceWakeupService } from '../../infrastructure/ai/ai-service-wakeu
   providers: [
     ApplicationsService,
     ApplicationsConsumer,
+    RecruitmentContractSignedConsumer,
     ApplicationEvaluationService,
     AiServiceWakeupService,
     RetryApplicationEvaluationsUseCase,

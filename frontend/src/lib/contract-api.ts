@@ -56,6 +56,8 @@ export interface ContractData {
   auditCertificate?: any;
   latestRevisionNote?: string | null;
   version: number;
+  documentRevisionId?: string;
+  documentVersion?: number;
   createdAt: string;
   updatedAt: string;
   application?: {
@@ -278,6 +280,15 @@ export async function approveContract(
   return handleResponse<ContractData>(res);
 }
 
+export async function downloadContractScanPage(token: string, contractId: string, page: number) {
+  const res = await fetch(`${API_BASE}/contracts/${contractId}/scan-page/${page}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!res.ok) return handleResponse<never>(res);
+  return res.blob();
+}
+
 export interface ContractScanPage {
   pageNumber: number;
   fileName: string;
@@ -417,6 +428,8 @@ export async function verifyContractPublic(
 }
 
 export interface AdminContractsFilters {
+  dateFrom?: string;
+  dateTo?: string;
   search?: string;
   signingMethod?: ContractSigningMethod | 'ALL';
   status?: ContractStatus | 'ALL';
@@ -424,8 +437,17 @@ export interface AdminContractsFilters {
   limit?: number;
 }
 
+export type AdminContractSummary = Pick<ContractData,
+  'id' | 'contractNumber' | 'jobTitle' | 'signingMethod' | 'status' | 'createdAt' | 'pdfSha256Hash'
+> & {
+  adminCandidateName: string | null;
+  adminCandidateEmail: string | null;
+  adminCompanyName: string | null;
+};
+
 export interface AdminContractsResponse {
-  items: ContractData[];
+  items: AdminContractSummary[];
+  metrics: { electronicCount: number; manualCount: number; signedCount: number };
   total: number;
   page: number;
   limit: number;
@@ -479,6 +501,8 @@ export async function getAdminContracts(
   if (filters?.status && filters.status !== 'ALL') params.append('status', filters.status);
   if (filters?.page) params.append('page', String(filters.page));
   if (filters?.limit) params.append('limit', String(filters.limit));
+  if (filters?.dateFrom) params.append('dateFrom', filters.dateFrom);
+  if (filters?.dateTo) params.append('dateTo', filters.dateTo);
 
   const queryStr = params.toString() ? `?${params.toString()}` : '';
   const res = await fetch(`${API_BASE}/contracts/admin/all${queryStr}`, {
@@ -634,6 +658,8 @@ export async function getAdminWarrantyClaims(
   token: string,
   filters?: {
     status?: WarrantyClaimStatus | 'ALL';
+    dateFrom?: string;
+    dateTo?: string;
     search?: string;
     page?: number;
     limit?: number;
@@ -644,6 +670,8 @@ export async function getAdminWarrantyClaims(
   if (filters?.status && filters.status !== 'ALL') params.append('status', filters.status);
   if (filters?.page) params.append('page', String(filters.page));
   if (filters?.limit) params.append('limit', String(filters.limit));
+  if (filters?.dateFrom) params.append('dateFrom', filters.dateFrom);
+  if (filters?.dateTo) params.append('dateTo', filters.dateTo);
 
   const queryStr = params.toString() ? `?${params.toString()}` : '';
   const res = await fetch(`${API_BASE}/contracts/admin/warranty-claims${queryStr}`, {

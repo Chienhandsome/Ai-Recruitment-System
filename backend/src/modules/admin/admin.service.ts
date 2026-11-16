@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Optional } from '@nestjs/common';
+import { ContractRetentionService } from '../contracts/contract-retention.service';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { JobCacheService } from '../../infrastructure/cache/job-cache.service';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -16,6 +17,7 @@ export class AdminService {
     private readonly supabaseAuthService: SupabaseAuthService,
     private readonly entitlements: EntitlementsService,
     @Optional() private readonly jobCache?: JobCacheService,
+    private readonly contractRetention: ContractRetentionService = new ContractRetentionService(),
   ) {}
 
   async getDashboardStats() {
@@ -235,78 +237,38 @@ export class AdminService {
   }
 
   async deleteJob(id: string, adminUserId?: string) {
-    const existing = await this.prisma.jobPosting.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundException('Không tìm thấy bài đăng tuyển dụng');
-    }
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM job_postings WHERE id = ${id} FOR UPDATE`;
+      const existing = await tx.jobPosting.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException('Không tìm thấy bài đăng tuyển dụng');
 
-    const hiredCount = await this.prisma.application.count({
-      where: { jobId: id, currentStage: ApplicationStage.HIRED },
-    });
-
-    let signedContractCount = 0;
-    const prismaAny = this.prisma as Record<string, any>;
-    const contractDelegate =
-      prismaAny.contract ??
-      prismaAny.employmentContract ??
-      prismaAny.laborContract;
-
-    if (contractDelegate?.count) {
-      try {
-        signedContractCount = await contractDelegate.count({
-          where: {
-            status: 'SIGNED',
-            OR: [{ jobId: id }, { application: { jobId: id } }],
-          },
-        });
-      } catch {
-        try {
-          signedContractCount = await contractDelegate.count({
-            where: {
-              status: 'SIGNED',
-              application: { jobId: id },
-            },
-          });
-        } catch {
-          try {
-            signedContractCount = await contractDelegate.count({
-              where: {
-                status: 'SIGNED',
-                jobId: id,
-              },
-            });
-          } catch {
-            signedContractCount = 0;
-          }
-        }
+      const applications = await tx.$queryRaw<Array<{ id: string; currentStage: ApplicationStage }>>`
+        SELECT id, current_stage::text AS "currentStage" FROM applications
+        WHERE job_id = ${id} ORDER BY id FOR UPDATE
+      `;
+      if (applications.some(({ currentStage }) => currentStage === ApplicationStage.HIRED)) {
+        throw new BadRequestException('Không thể xóa tin tuyển dụng đã có ứng viên trúng tuyển.');
       }
-    }
+      const applicationIds = applications.map(({ id }) => id);
+      await this.contractRetention.confirmApplicationDeletion(tx, applicationIds);
 
-    if (hiredCount > 0 || signedContractCount > 0) {
-      throw new BadRequestException(
-        'Không thể xóa tin tuyển dụng đã có ứng viên trúng tuyển hoặc hợp đồng đã ký.',
-      );
-    }
-
-    const deleted = await this.prisma.jobPosting.delete({
-      where: { id },
+      if (applicationIds.length) {
+        await tx.notification.deleteMany({ where: { applicationId: { in: applicationIds } } });
+      }
+      const result = await tx.jobPosting.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          userId: adminUserId ?? null,
+          action: 'ADMIN_JOB_DELETED',
+          entityName: 'JobPosting',
+          entityId: id,
+          oldValues: { title: existing.title, jobCode: existing.jobCode, status: existing.status },
+        },
+      });
+      return result;
     });
 
     await this.jobCache?.invalidate();
-
-    await this.prisma.auditLog?.create({
-      data: {
-        userId: adminUserId ?? null,
-        action: 'ADMIN_JOB_DELETED',
-        entityName: 'JobPosting',
-        entityId: id,
-        oldValues: {
-          title: existing.title,
-          jobCode: existing.jobCode,
-          status: existing.status,
-        },
-      },
-    });
 
     return deleted;
   }

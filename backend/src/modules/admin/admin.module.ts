@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
+import { ContractRetentionModule } from '../contracts/contract-retention.module';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { AuthModule } from '../auth/auth.module';
 import { BillingModule } from '../billing/billing.module';
 
 @Module({
-  imports: [AuthModule, BillingModule],
+  imports: [ContractRetentionModule, AuthModule, BillingModule],
   controllers: [AdminController],
   providers: [AdminService],
   exports: [AdminService],

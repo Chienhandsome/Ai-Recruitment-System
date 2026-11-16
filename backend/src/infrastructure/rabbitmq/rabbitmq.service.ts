@@ -86,6 +86,24 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
             RABBITMQ_ROUTING_KEYS.RESUME_ANALYSIS_DEAD,
           );
 
+          await channel.assertQueue(RABBITMQ_QUEUES.CONTRACT_SIGNED_QUEUE, { durable: true });
+          await channel.bindQueue(
+            RABBITMQ_QUEUES.CONTRACT_SIGNED_QUEUE,
+            RABBITMQ_EXCHANGE,
+            RABBITMQ_ROUTING_KEYS.CONTRACT_SIGNED,
+          );
+          await channel.assertQueue(RABBITMQ_QUEUES.CONTRACT_SIGNED_DEAD_QUEUE, { durable: true });
+          await channel.bindQueue(
+            RABBITMQ_QUEUES.CONTRACT_SIGNED_DEAD_QUEUE,
+            RABBITMQ_DEAD_LETTER_EXCHANGE,
+            RABBITMQ_ROUTING_KEYS.CONTRACT_SIGNED_DEAD,
+          );
+
+          await channel.assertQueue(RABBITMQ_QUEUES.OFFER_ACCEPTED_QUEUE, { durable: true });
+          await channel.bindQueue(RABBITMQ_QUEUES.OFFER_ACCEPTED_QUEUE, RABBITMQ_EXCHANGE, RABBITMQ_ROUTING_KEYS.OFFER_ACCEPTED);
+          await channel.assertQueue(RABBITMQ_QUEUES.OFFER_ACCEPTED_DEAD_QUEUE, { durable: true });
+          await channel.bindQueue(RABBITMQ_QUEUES.OFFER_ACCEPTED_DEAD_QUEUE, RABBITMQ_DEAD_LETTER_EXCHANGE, RABBITMQ_ROUTING_KEYS.OFFER_ACCEPTED_DEAD);
+
           // Evaluation queues
           await channel.assertQueue(RABBITMQ_QUEUES.EVALUATION_QUEUE, {
             durable: true,
@@ -195,6 +213,7 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     queueName: string,
     routingKeys: string[],
     handler: (message: unknown) => Promise<void>,
+    deadLetterRoutingKey: string = RABBITMQ_ROUTING_KEYS.RESUME_ANALYSIS_DEAD,
   ): Promise<void> {
     if (!this.channelWrapper) {
       this.logger.warn(
@@ -270,7 +289,7 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
                   : 'application/json';
               const accepted = channel.publish(
                 RABBITMQ_DEAD_LETTER_EXCHANGE,
-                RABBITMQ_ROUTING_KEYS.RESUME_ANALYSIS_DEAD,
+                deadLetterRoutingKey,
                 msg.content,
                 {
                   persistent: true,

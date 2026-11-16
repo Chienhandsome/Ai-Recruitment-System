@@ -923,7 +923,7 @@ export function CandidateScoringWorkspace({
                             {detail.offer ? (
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-2xs font-extrabold ${detail.offer.status === 'ACCEPTED'
-                                    ? (workspaceContract?.status === 'SIGNED' || detail.currentStage === 'HIRED'
+                                    ? (detail.currentStage === 'HIRED'
                                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                                       : 'bg-blue-100 text-blue-800 border border-blue-300')
                                     : detail.offer.status === 'DECLINED'
@@ -936,9 +936,11 @@ export function CandidateScoringWorkspace({
                                   }`}
                               >
                                 {detail.offer.status === 'ACCEPTED'
-                                  ? (workspaceContract?.status === 'SIGNED' || detail.currentStage === 'HIRED'
-                                    ? '✓ Đã ký hợp đồng & Tuyển dụng (HIRED)'
-                                    : '✓ Ứng viên đã chấp thuận Offer (Chờ ký HĐ)')
+                                  ? (detail.currentStage === 'HIRED'
+                                    ? 'Đã tuyển dụng (HIRED)'
+                                    : workspaceContract?.status === 'SIGNED'
+                                      ? detail.currentStage === 'OFFERED' ? 'Đã ký · Đang cập nhật hồ sơ tuyển dụng' : 'Đã ký hợp đồng'
+                                      : 'Ứng viên đã chấp thuận Offer (Chờ ký HĐ)')
                                   : detail.offer.status === 'DECLINED'
                                     ? `✗ Ứng viên đã từ chối (${detail.offer.declineReason || 'Lý do khác'})`
                                     : detail.offer.status === 'CANCELLED'

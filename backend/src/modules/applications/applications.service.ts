@@ -1,3 +1,4 @@
+import { ContractRetentionService } from '../contracts/contract-retention.service';
 import {
   BadRequestException,
   ConflictException,
@@ -11,7 +12,6 @@ import {
   AiInterviewStatus,
   ApplicationProcessingStatus,
   ApplicationStage,
-  ContractStatus,
   InterviewStatus,
   JobStatus,
   NotificationStatus,
@@ -149,6 +149,7 @@ export class ApplicationsService {
     private readonly entitlements: EntitlementsService,
     private readonly payloadBuilder: EvaluationPayloadBuilderService,
     private readonly notificationsService?: NotificationsService,
+    private readonly contractRetention: ContractRetentionService = new ContractRetentionService(),
   ) {}
 
   async applyForJob(
@@ -1251,25 +1252,21 @@ export class ApplicationsService {
     const scope = await this.accessService.recruiterApplicationWhere(userId);
 
     await this.prisma.$transaction(async (prisma) => {
+      await prisma.$queryRaw`SELECT id FROM applications WHERE id = ${applicationId} FOR UPDATE`;
       const application = await prisma.application.findFirst({
         where: { AND: [scope, { id: applicationId }] },
         select: {
           id: true,
           currentStage: true,
-          contract: { select: { status: true } },
         },
       });
       if (!application) {
         throw new NotFoundException('Application not found.');
       }
-      if (
-        application.currentStage === ApplicationStage.HIRED ||
-        application.contract?.status === ContractStatus.SIGNED
-      ) {
-        throw new BadRequestException(
-          'Không thể xóa hồ sơ ứng viên đã trúng tuyển hoặc đã ký hợp đồng.',
-        );
+      if (application.currentStage === ApplicationStage.HIRED) {
+        throw new BadRequestException('Không thể xóa hồ sơ ứng viên đã trúng tuyển.');
       }
+      await this.contractRetention.confirmApplicationDeletion(prisma, [applicationId]);
 
       // Notifications do not currently use a cascading foreign key, so remove
       // them explicitly before deleting the application. All other dependent

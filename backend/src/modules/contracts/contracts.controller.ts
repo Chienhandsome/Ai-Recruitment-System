@@ -105,6 +105,8 @@ export class ContractsController {
     @Query('status') status?: ContractStatus,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
   ) {
     return this.contractsService.getAdminContracts({
       search,
@@ -112,6 +114,8 @@ export class ContractsController {
       status,
       page,
       limit,
+      dateFrom,
+      dateTo,
     });
   }
 
@@ -162,12 +166,16 @@ export class ContractsController {
     @Query('search') search?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
   ) {
     return this.contractsService.getAdminWarrantyClaims({
       status,
       search,
       page,
       limit,
+      dateFrom,
+      dateTo,
     });
   }
 

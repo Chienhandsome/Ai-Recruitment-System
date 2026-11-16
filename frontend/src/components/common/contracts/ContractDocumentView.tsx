@@ -51,6 +51,7 @@ export function ContractDocumentView({
   const recruiter = application?.job?.recruiter;
   const candidate = application?.candidate;
   const verifiedParties = contract.auditCertificate?.verification;
+  const documentParties = contract.documentRevisionId ? undefined : verifiedParties;
 
   const isInternship = contract.contractType === 'INTERNSHIP';
   const isProbation = contract.contractType === 'PROBATION';
@@ -143,7 +144,7 @@ export function ContractDocumentView({
           {getContractTypeName(contract.contractType)}
         </h1>
         <p className="mt-1 text-xs font-semibold text-slate-500">
-          Số: <span className="font-mono text-blue-700">{contract.contractNumber}</span> • Phiên bản: v{contract.version}
+          Số: <span className="font-mono text-blue-700">{contract.contractNumber}</span> • Phiên bản: v{contract.documentVersion ?? contract.version}
         </p>
       </div>
 
@@ -162,11 +163,11 @@ export function ContractDocumentView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-700">
             <div>
               <span className="font-semibold text-slate-900">Tên doanh nghiệp:</span>{' '}
-              {verifiedParties?.companyName || company?.name || 'Công ty Cổ phần / Trách nhiệm hữu hạn'}
+              {documentParties?.companyName || company?.name || 'Công ty Cổ phần / Trách nhiệm hữu hạn'}
             </div>
             <div>
               <span className="font-semibold text-slate-900">Người đại diện:</span>{' '}
-              {verifiedParties?.signerName || recruiter?.user?.fullName || 'Đại diện được ủy quyền'}
+              {documentParties?.signerName || recruiter?.user?.fullName || 'Đại diện được ủy quyền'}
             </div>
             <div>
               <span className="font-semibold text-slate-900">Địa chỉ trụ sở:</span>{' '}
@@ -191,7 +192,7 @@ export function ContractDocumentView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-700">
             <div>
               <span className="font-semibold text-slate-900">Họ và tên:</span>{' '}
-              <strong className="text-slate-900">{verifiedParties?.candidateName || candidate?.fullName || 'Họ và tên người lao động'}</strong>
+              <strong className="text-slate-900">{documentParties?.candidateName || candidate?.fullName || 'Họ và tên người lao động'}</strong>
             </div>
             <div>
               <span className="font-semibold text-slate-900">Email:</span> {candidate?.email || 'N/A'}
@@ -622,7 +623,7 @@ export function ContractDocumentView({
             </div>
 
             <p className="font-bold text-slate-900 mt-2">
-              {verifiedParties?.signerName || recruiter?.user?.fullName || 'Đại diện Bên A'}
+              {documentParties?.signerName || recruiter?.user?.fullName || 'Đại diện Bên A'}
             </p>
             {contract.employerSignedAt && (
               <p className="text-2xs text-slate-500">
@@ -661,7 +662,7 @@ export function ContractDocumentView({
             </div>
 
             <p className="font-bold text-slate-900 mt-2">
-              {verifiedParties?.candidateName || candidate?.fullName || (isInternship ? 'Thực tập sinh' : 'Người lao động')}
+              {documentParties?.candidateName || candidate?.fullName || (isInternship ? 'Thực tập sinh' : 'Người lao động')}
             </p>
             {contract.candidateSignedAt && (
               <p className="text-2xs text-slate-500">

@@ -102,3 +102,19 @@ Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
 Chạy migration Prisma trên staging trước khi mở các trang xác minh. Backend cần cấu hình Supabase Storage hiện có với quyền sử dụng bucket riêng tư `contract-verification-private` và bucket scan hợp đồng. Bucket giấy tờ chỉ dùng qua backend. Dùng hồ sơ mẫu để kiểm tra quyền đọc tài liệu và quy trình duyệt.
 
 Sau khi kiểm tra luồng nộp và duyệt trên staging, đặt `CONTRACT_VERIFICATION_REQUIRED=true` ở backend để bật kiểm tra khi xin OTP, ký điện tử và gửi tệp scan. Sau khi bật, bản scan mới cần admin đối chiếu trong trang **Duyệt xác minh** trước khi ghi nhận đã ký. Route upload bằng URL cũ yêu cầu chuyển sang tải tệp trực tiếp. Hợp đồng đã ký trước đó vẫn sử dụng hồ sơ ký hiện có.
+
+### Ký số VNPT SmartCA (MVP)
+
+SmartCA mặc định tắt. Luồng OTP email và tải bản scan vẫn dùng các API hiện có.
+Chạy migration Prisma trước khi deploy code có enum SmartCA. Chỉ bật trên demo sau khi cấu hình:
+
+- `SMARTCA_ENABLED=true` và `SMARTCA_ENVIRONMENT=demo`.
+- `SMARTCA_CLIENT_ID`, `SMARTCA_CLIENT_SECRET` và `SMARTCA_REDIRECT_URI`. Callback OAuth đăng ký với VNPT là `/api/contracts/smartca/oauth/callback` trên backend.
+- `SMARTCA_TOKEN_KEY` là khóa ngẫu nhiên lưu ngoài repo, mã hóa hex gồm 64 ký tự. Phiên cấp quyền lưu access token đã mã hóa và yêu cầu kết nối lại khi hết hạn.
+- `SMARTCA_NOTIFY_URL` trỏ tới `/api/contracts/smartca/notify` nếu cấu hình nhận thông báo. Backend xác nhận lại bằng `gettraninfo`.
+- `SMARTCA_PYTHON` trỏ tới Python đã cài `scripts/requirements-smartca.txt`. `SMARTCA_TRUST_ROOTS` trỏ tới PEM trust bundle được xác nhận với VNPT. Chạy backend từ thư mục `backend`.
+- Cấu hình Supabase Storage riêng tư cho bucket `contract-smartca-private`. Backend lưu PDF gốc và mỗi PDF đã ký, đồng thời chỉ cấp link đọc ngắn hạn cho người có quyền.
+
+MVP yêu cầu HR tải PDF trước khi gửi duyệt. Admin đối chiếu và duyệt dấu vân tay SHA-256 của từng chứng thư theo tài khoản đã xác minh. Doanh nghiệp ký trước, ứng viên ký tiếp trên bản PDF kết quả.
+
+Luồng hiện chỉ chấp nhận kết quả PDF Base64 từ `documents[0].dataSigned` và PDF được ghi nối tiếp. Trước khi bật production, xác nhận trường kết quả và verify hai chữ ký với chứng thư demo thực tế. Lỗi gửi yêu cầu không rõ kết quả giữ trạng thái cần đối soát. Backend không tự gửi trùng. Callback chứa giao dịch đã được VNPT xác nhận có thể nối lại lượt ký đó.

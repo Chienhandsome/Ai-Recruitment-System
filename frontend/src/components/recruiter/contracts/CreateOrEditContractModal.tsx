@@ -28,6 +28,8 @@ import {
   updateContract,
   sendContract,
   uploadCustomContractTemplatePdf,
+  uploadSmartCaPdf,
+  requestSmartCa,
 } from '@/lib/contract-api';
 import { ContractDocumentView } from '@/components/common/contracts/ContractDocumentView';
 import { PolicyQuickViewModal } from '@/components/common/policies/PolicyQuickViewModal';
@@ -66,6 +68,7 @@ export function CreateOrEditContractModal({
 
   // Form states
   const [contractType, setContractType] = useState<ContractType>('FIXED_TERM');
+  const [smartCaEnabled, setSmartCaEnabled] = useState(false);
   const [signingMethod, setSigningMethod] = useState<ContractSigningMethod>('MANUAL');
   const [salary, setSalary] = useState<string>('');
   const [startDate, setStartDate] = useState<string>('');
@@ -180,6 +183,32 @@ export function CreateOrEditContractModal({
   const documentContract: ContractData =
     readOnly && existingContract ? existingContract : previewContract;
 
+  useEffect(() => {
+    if (!isOpen || !token) return;
+    const controller = new AbortController();
+    void requestSmartCa<{ enabled: boolean }>(token, 'availability', { signal: controller.signal })
+      .then((result) => setSmartCaEnabled(result.enabled))
+      .catch(() => { if (!controller.signal.aborted) setSmartCaEnabled(false); });
+    return () => controller.abort();
+  }, [isOpen, token]);
+
+  async function previewSmartCaPdf() {
+    if (!existingContract?.id) return;
+    const popup = window.open('', '_blank');
+    if (!popup) {
+      toast.error('Hãy cho phép trình duyệt mở cửa sổ xem PDF.');
+      return;
+    }
+    popup.opener = null;
+    try {
+      const result = await requestSmartCa<{ url: string }>(token, `${existingContract.id}/pdf`);
+      popup.location.replace(result.url);
+    } catch (error) {
+      popup.close();
+      toast.error(error instanceof Error ? error.message : 'Không thể mở PDF.');
+    }
+  }
+
   const handleCustomPdfChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -196,8 +225,10 @@ export function CreateOrEditContractModal({
 
     setUploadingPdf(true);
     try {
-      const res = await uploadCustomContractTemplatePdf(token, file);
-      setContractPdfUrl(res.url);
+      const res = signingMethod === 'SMARTCA'
+        ? await uploadSmartCaPdf(token, file)
+        : await uploadCustomContractTemplatePdf(token, file);
+      setContractPdfUrl('reference' in res ? res.reference : res.url);
       setUploadedPdfName(res.fileName);
       toast.success('Đã tải lên file PDF hợp đồng tùy chỉnh thành công!');
     } catch (err) {
@@ -410,7 +441,7 @@ export function CreateOrEditContractModal({
         <div className="flex-1 overflow-y-auto p-6 bg-slate-50/40">
           {readOnly || activeTab === 'preview' ? (
             <div className="py-2 space-y-4">
-              {documentContract.contractPdfUrl && (
+              {documentContract.contractPdfUrl && signingMethod !== 'SMARTCA' && (
                 <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-[#EFF6FF] p-4 shadow-xs">
                   <div className="flex items-center gap-3">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white">
@@ -441,7 +472,9 @@ export function CreateOrEditContractModal({
                   </a>
                 </div>
               )}
-              <ContractDocumentView contract={documentContract} showDownloadButton={true} />
+              {signingMethod === 'SMARTCA' && existingContract?.id && contractPdfUrl === existingContract.contractPdfUrl &&
+                <button type="button" onClick={() => void previewSmartCaPdf()} className="text-sm font-semibold text-blue-700 underline">Xem PDF SmartCA đã lưu</button>}
+              <ContractDocumentView contract={documentContract} showDownloadButton={signingMethod !== 'SMARTCA'} />
             </div>
           ) : activeTab === 'form' ? (
             <div className="mx-auto max-w-3xl space-y-6">
@@ -474,11 +507,19 @@ export function CreateOrEditContractModal({
                     </label>
                     <select
                       value={signingMethod}
-                      onChange={(e) => setSigningMethod(e.target.value as ContractSigningMethod)}
+                      onChange={(e) => {
+                        const method = e.target.value as ContractSigningMethod;
+                        if ((method === 'SMARTCA') !== (signingMethod === 'SMARTCA')) {
+                          setContractPdfUrl(null);
+                          setUploadedPdfName(null);
+                        }
+                        setSigningMethod(method);
+                      }}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                     >
                       <option value="MANUAL">Ký tay trên bản in (HR upload bản scan PDF)</option>
                       <option value="ELECTRONIC">Ký điện tử trực tiếp trên hệ thống (Gói Pro)</option>
+                      {(smartCaEnabled || signingMethod === 'SMARTCA') && <option value="SMARTCA">Ký số VNPT SmartCA</option>}
                     </select>
                   </div>
                 </div>
@@ -487,10 +528,10 @@ export function CreateOrEditContractModal({
                 <div className="pt-3 border-t border-slate-100 space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-semibold text-[#1F2937]">
-                      Tải lên file Hợp đồng PDF riêng của công ty (Tùy chọn)
+                      {signingMethod === 'SMARTCA' ? 'Tải PDF sẽ dùng để ký số (bắt buộc)' : 'Tải PDF hợp đồng riêng (tùy chọn)'}
                     </label>
                     <span className="text-2xs text-slate-500">
-                      Hỗ trợ PDF tối đa 15MB • Mặc định dùng mẫu chuẩn hệ thống nếu để trống
+                      {signingMethod === 'SMARTCA' ? 'PDF tối đa 15 MB' : 'PDF tối đa 15 MB · Có thể dùng mẫu hệ thống'}
                     </span>
                   </div>
 
@@ -515,7 +556,7 @@ export function CreateOrEditContractModal({
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <a
+                        {signingMethod !== 'SMARTCA' && (<a
                           href={contractPdfUrl}
                           target="_blank"
                           rel="noreferrer"
@@ -523,7 +564,7 @@ export function CreateOrEditContractModal({
                         >
                           <ExternalLink className="size-3.5" />
                           Xem PDF
-                        </a>
+                        </a>)}
                         <button
                           type="button"
                           onClick={() => {

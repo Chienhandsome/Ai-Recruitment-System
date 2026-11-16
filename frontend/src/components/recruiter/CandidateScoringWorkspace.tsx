@@ -38,6 +38,7 @@ import {
 } from "@/lib/contract-api";
 import { CreateOrEditContractModal } from "./contracts/CreateOrEditContractModal";
 import { UploadSignedScanModal } from "./contracts/UploadSignedScanModal";
+import { SmartCaPanel } from '@/components/common/contracts/SmartCaPanel';
 import { DigitalSignatureModal } from "@/components/common/contracts/DigitalSignatureModal";
 import { ClaimWarrantyModal } from "./contracts/ClaimWarrantyModal";
 import { DisputeDetailModal } from "@/components/common/disputes/DisputeDetailModal";
@@ -1138,13 +1139,14 @@ export function CandidateScoringWorkspace({
                           </div>
                           <p className="text-2xs text-slate-500 mt-0.5">
                             {workspaceContract
-                              ? `Mã: ${workspaceContract.contractNumber} (v${workspaceContract.version}) • Hình thức: ${workspaceContract.signingMethod === 'ELECTRONIC' ? 'Ký điện tử' : 'In ký tay / scan'}`
+                              ? `Mã: ${workspaceContract.contractNumber} (v${workspaceContract.version}) • Hình thức: ${workspaceContract.signingMethod === 'SMARTCA' ? 'VNPT SmartCA' : workspaceContract.signingMethod === 'ELECTRONIC' ? 'Ký điện tử' : 'In ký tay / scan'}`
                               : 'Tạo bản thảo hợp đồng lao động chính thức từ thông tin offer đã chấp thuận.'}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 flex-wrap">
+                        {workspaceContract?.signingMethod === 'SMARTCA' && <SmartCaPanel key={workspaceContract.id} token={token} contractId={workspaceContract.id} onSigned={loadWorkspaceContract} />}
                         {workspaceContract && workspaceContract.signingMethod === 'MANUAL' && workspaceContract.status !== 'SIGNED' && (
                           <button
                             type="button"

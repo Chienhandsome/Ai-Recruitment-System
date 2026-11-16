@@ -8,7 +8,7 @@ export type ContractStatus =
   | 'CANCELLED';
 
 export type ContractType = 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE' | 'INTERNSHIP';
-export type ContractSigningMethod = 'MANUAL' | 'ELECTRONIC';
+export type ContractSigningMethod = 'MANUAL' | 'ELECTRONIC' | 'SMARTCA';
 
 export interface ContractHistoryItem {
   id: string;
@@ -700,3 +700,17 @@ export async function adminRejectWarranty(
   return handleResponse<WarrantyClaimInfo>(res);
 }
 
+
+export async function requestSmartCa<T>(token: string, path: string, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  headers.set('Authorization', `Bearer ${token}`);
+  if (typeof init?.body === 'string') headers.set('Content-Type', 'application/json');
+  const response = await fetch(`${API_BASE}/contracts/smartca/${path}`, { ...init, headers, cache: 'no-store' });
+  return handleResponse<T>(response);
+}
+
+export async function uploadSmartCaPdf(token: string, file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  return requestSmartCa<{ reference: string; fileName: string }>(token, 'pdf', { method: 'POST', body });
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import { SmartCaAdminBindings } from '@/components/common/contracts/SmartCaAdminBindings';
+import { SmartCaPanel } from '@/components/common/contracts/SmartCaPanel';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   FileText,
@@ -311,7 +313,7 @@ export default function AdminContractsPage() {
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
         {/* Method filter tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-          {(['ALL', 'ELECTRONIC', 'MANUAL'] as const).map((m) => (
+          {(['ALL', 'ELECTRONIC', 'MANUAL', 'SMARTCA'] as const).map((m) => (
             <button
               key={m}
               type="button"
@@ -326,7 +328,7 @@ export default function AdminContractsPage() {
                 ? 'Tất cả loại ký'
                 : m === 'ELECTRONIC'
                 ? '⚡ Ký điện tử'
-                : '✍️ Ký tay / Scan giấy'}
+                : m === 'SMARTCA' ? 'VNPT SmartCA' : '✍️ Ký tay / Scan giấy'}
             </button>
           ))}
         </div>
@@ -423,7 +425,7 @@ export default function AdminContractsPage() {
 
                       {/* Signing Method Badge */}
                       <td className="py-3.5 px-4">
-                        {isElectronic ? (
+                        {c.signingMethod === 'SMARTCA' ? <span className="rounded-md bg-blue-50 px-2 py-1 text-blue-800">VNPT SmartCA</span> : isElectronic ? (
                           <span className="inline-flex items-center gap-1 rounded-lg bg-[#EFF6FF] border border-blue-200 px-2.5 py-1 text-2xs font-extrabold text-[#2563EB]">
                             <Lock className="size-3" /> Ký điện tử 2FA
                           </span>
@@ -688,6 +690,8 @@ export default function AdminContractsPage() {
       )}
 
       {/* Forensic Dossier Modal */}
+      {token && <SmartCaAdminBindings token={token} />}
+
       {selectedContractId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in">
           <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
@@ -766,7 +770,7 @@ export default function AdminContractsPage() {
                     <div>
                       <span className="text-3xs font-bold text-slate-400 uppercase block">Hình thức giao kết</span>
                       <strong className="text-slate-800">
-                        {dossier.isElectronic ? '⚡ Ký điện tử (2FA OTP)' : '✍️ Ký tay / Scan giấy'}
+                        {dossier.isElectronic ? '⚡ Ký điện tử (2FA OTP)' : dossier.contract.signingMethod === 'SMARTCA' ? 'VNPT SmartCA' : '✍️ Ký tay / Scan giấy'}
                       </strong>
                     </div>
                     <div>
@@ -832,7 +836,7 @@ export default function AdminContractsPage() {
                   )}
 
                   {/* SECTION 1: METHOD SPECIFIC FORENSIC EVIDENCE */}
-                  {dossier.isManual ? (
+                  {dossier.contract.signingMethod === 'SMARTCA' ? <SmartCaPanel key={dossier.contract.id} token={token} contractId={dossier.contract.id} /> : dossier.isManual ? (
                     /* MANUAL SCAN FORENSICS */
                     <div className="rounded-2xl border border-amber-200 bg-amber-50/30 p-5 space-y-4">
                       <div className="flex items-center justify-between border-b border-amber-200/60 pb-3">

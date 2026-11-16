@@ -36,7 +36,7 @@ export function ContractDocumentView({
   showPrintButton = true,
   showDownloadButton,
 }: ContractDocumentViewProps) {
-  const showDownload = showDownloadButton !== undefined ? showDownloadButton : showPrintButton;
+  const showDownload = contract.signingMethod !== 'SMARTCA' && (showDownloadButton ?? showPrintButton);
   const [copied, setCopied] = React.useState(false);
 
   const copyHash = () => {

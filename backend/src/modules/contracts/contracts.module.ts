@@ -10,10 +10,15 @@ import { BillingModule } from '../billing/billing.module';
 
 import { ContractVerificationModule } from '../contract-verification/contract-verification.module';
 
+import { SmartCaController } from './smartca/smartca.controller';
+import { SmartCaService } from './smartca/smartca.service';
+import { SmartCaGateway } from './smartca/smartca.gateway';
+import { SmartCaPdfVerifier } from './smartca/smartca-pdf-verifier.service';
+
 @Module({
   imports: [AuthModule, ApplicationsModule, NotificationsModule, EmailModule, SupabaseModule, ContractVerificationModule, BillingModule],
-  controllers: [ContractsController],
-  providers: [ContractsService],
+  controllers: [ContractsController, SmartCaController],
+  providers: [ContractsService, SmartCaService, SmartCaGateway, SmartCaPdfVerifier],
   exports: [ContractsService],
 })
 export class ContractsModule {}

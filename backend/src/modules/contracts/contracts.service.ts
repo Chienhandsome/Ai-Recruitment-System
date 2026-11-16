@@ -47,6 +47,8 @@ import {
 
 import { ContractVerificationService } from '../contract-verification/contract-verification.service';
 
+import { SmartCaGateway } from './smartca/smartca.gateway';
+
 type PendingScan = {
   certificate: {
     sha256Hash: string;
@@ -69,7 +71,101 @@ export class ContractsService {
     @Optional() private readonly supabaseStorage?: SupabaseStorageService,
     @Optional() private readonly verification?: ContractVerificationService,
     @Optional() private readonly entitlementsService?: EntitlementsService,
+    @Optional() private readonly smartCa?: SmartCaGateway,
   ) {}
+
+  private async assertSmartCaDraft(userId: string, pdfId?: string | null) {
+    this.smartCa?.assertEnabled();
+    const pdf = pdfId && /^smartca:[0-9a-f-]{36}$/i.test(pdfId)
+      ? await this.prisma.smartCaPdf.findFirst({ where: { id: pdfId.slice(8), ownerId: userId } }) : null;
+    if (!pdf) {
+      throw new BadRequestException('Hãy tải PDF riêng tư dành cho SmartCA lên trước.');
+    }
+    return pdf;
+  }
+
+  private assertOtherSigningMethod(contract: Contract) {
+    if (contract.signingMethod === ContractSigningMethod.SMARTCA) {
+      throw new BadRequestException('Hợp đồng này phải ký bằng VNPT SmartCA.');
+    }
+  }
+
+  private smartCaTermsKey(contract: Contract) {
+    return crypto.createHash('sha256')
+      .update(`${contract.version}:${this.signingTermsKey(contract)}`).digest('hex');
+  }
+
+  async smartCaContext(userId: string, contractId: string) {
+    const context = await this.findContractWithAccess(userId, contractId);
+    if (context.contract.signingMethod !== ContractSigningMethod.SMARTCA) {
+      throw new BadRequestException('Hợp đồng này không dùng SmartCA.');
+    }
+    const side = context.isCandidate ? 'CANDIDATE' : context.isRecruiter ? 'EMPLOYER' : null;
+    return { ...context, side, termsKey: this.smartCaTermsKey(context.contract) };
+  }
+
+  async smartCaSigningContext(userId: string, contractId: string) {
+    this.smartCa?.assertEnabled();
+    const context = await this.smartCaContext(userId, contractId);
+    if (!context.side) throw new ForbiddenException('Bạn không phải người ký hợp đồng.');
+    if (context.contract.status !== ContractStatus.APPROVED) {
+      throw new ConflictException('Ứng viên cần đồng ý với bản PDF trước khi ký.');
+    }
+    const review = await this.prisma.contractHistory.findFirst({
+      where: { contractId, action: 'SENT_FOR_REVIEW' },
+      orderBy: { createdAt: 'desc' },
+      select: { snapshot: true },
+    });
+    const reviewed = review?.snapshot as { termsKey?: string } | null | undefined;
+    if (reviewed?.termsKey !== context.termsKey) {
+      throw new ConflictException('Bản PDF hiện tại chưa được gửi duyệt cùng điều khoản.');
+    }
+    const recruiterId = context.contract.application.job.recruiter?.userId;
+    if (!recruiterId) throw new ConflictException('Hợp đồng chưa có người ký phía doanh nghiệp.');
+    await this.verifyElectronicSigningEntitlement(recruiterId);
+    const evidence = await this.verification!.signingEvidence(
+      this.prisma, context.contract.application, context.side === 'EMPLOYER' ? userId : undefined,
+    );
+    return { ...context, side: context.side, evidence };
+  }
+
+  async commitSmartCaSignature(
+    tx: Prisma.TransactionClient,
+    attempt: { contractId: string; userId: string; side: string; termsKey: string; id: string; outputSha256: string; evidence: Prisma.JsonValue },
+  ) {
+    const contract = await tx.contract.findUniqueOrThrow({
+      where: { id: attempt.contractId },
+      include: { application: { include: { candidate: true, job: { include: { recruiter: { include: { company: true } } } } } } },
+    });
+    if (contract.signingMethod !== 'SMARTCA' || contract.status !== 'APPROVED' || this.smartCaTermsKey(contract) !== attempt.termsKey) {
+      throw new ConflictException('Phiên bản hợp đồng đã thay đổi.');
+    }
+    const employer = attempt.side === 'EMPLOYER';
+    const expectedActor = employer ? contract.application.job.recruiter?.userId : contract.application.candidate.userId;
+    if (attempt.userId !== expectedActor || (!employer && !contract.employerSignedAt)) {
+      throw new ConflictException('Người ký hoặc thứ tự ký đã thay đổi.');
+    }
+    const evidence = await this.verification!.signingEvidence(tx, contract.application, employer ? attempt.userId : undefined, true);
+    if (Object.entries(evidence).some(([key, value]) => (attempt.evidence as Record<string, unknown>)[key] !== value)) {
+      throw new ConflictException('Hồ sơ xác minh đã thay đổi.');
+    }
+    const now = new Date();
+    await tx.contract.update({
+      where: { id: contract.id },
+      data: employer ? { employerSignedAt: now } : {
+        candidateSignedAt: now, status: ContractStatus.SIGNED, pdfSha256Hash: attempt.outputSha256,
+        auditCertificate: { signingMethod: 'SMARTCA', verification: evidence, finalAttemptId: attempt.id },
+      },
+    });
+    await tx.contractHistory.create({
+      data: {
+        contractId: contract.id, performedByUserId: attempt.userId,
+        action: employer ? 'SMARTCA_EMPLOYER_SIGNED' : 'SMARTCA_FULLY_SIGNED',
+        snapshot: { attemptId: attempt.id, pdfSha256: attempt.outputSha256 },
+      },
+    });
+    if (!employer) await this.finalizeHiredApplication(tx, contract.applicationId, attempt.userId);
+  }
 
   private async verifyElectronicSigningEntitlement(recruiterUserId: string) {
     if (!this.entitlementsService) return;
@@ -398,7 +494,10 @@ export class ContractsService {
       );
     }
 
-    if (dto.signingMethod === ContractSigningMethod.ELECTRONIC) {
+    if (dto.signingMethod === ContractSigningMethod.SMARTCA) {
+      await this.assertSmartCaDraft(recruiterUserId, dto.contractPdfUrl || null);
+    }
+    if (dto.signingMethod === ContractSigningMethod.ELECTRONIC || dto.signingMethod === ContractSigningMethod.SMARTCA) {
       await this.verifyElectronicSigningEntitlement(recruiterUserId);
     }
 
@@ -618,7 +717,11 @@ export class ContractsService {
       );
     }
 
-    if (dto.signingMethod === ContractSigningMethod.ELECTRONIC) {
+    const method = dto.signingMethod ?? contract.signingMethod;
+    if (method === ContractSigningMethod.SMARTCA) {
+      await this.assertSmartCaDraft(recruiterUserId, dto.contractPdfUrl ?? contract.contractPdfUrl);
+    }
+    if (dto.signingMethod === ContractSigningMethod.ELECTRONIC || dto.signingMethod === ContractSigningMethod.SMARTCA) {
       await this.verifyElectronicSigningEntitlement(recruiterUserId);
     }
 
@@ -700,10 +803,20 @@ export class ContractsService {
       );
     }
 
+    const smartCaPdf = contract.signingMethod === ContractSigningMethod.SMARTCA
+      ? await this.assertSmartCaDraft(recruiterUserId, contract.contractPdfUrl)
+      : null;
+
     const updated = await this.prisma.$transaction(async (tx) => {
       if ((tx as any).$queryRaw) {
         await (tx as any)
           .$queryRaw`SELECT id FROM contracts WHERE id = ${contractId} FOR UPDATE`;
+      }
+      if (smartCaPdf) {
+        const fresh = await tx.contract.findUniqueOrThrow({ where: { id: contractId } });
+        if (fresh.status !== contract.status || this.smartCaTermsKey(fresh) !== this.smartCaTermsKey(contract)) {
+          throw new ConflictException('Hợp đồng đã thay đổi. Hãy tải lại trước khi gửi.');
+        }
       }
       const res = await tx.contract.update({
         where: { id: contractId },
@@ -716,6 +829,7 @@ export class ContractsService {
         data: {
           contractId,
           action: 'SENT_FOR_REVIEW',
+          ...(smartCaPdf ? { snapshot: { pdfId: smartCaPdf.id, sha256: smartCaPdf.sha256, termsKey: this.smartCaTermsKey(contract) } } : {}),
           performedByUserId: recruiterUserId,
           note: 'Nhà tuyển dụng đã gửi hợp đồng để ứng viên xem xét.',
         },
@@ -936,6 +1050,7 @@ export class ContractsService {
           || contract.updatedAt.toISOString() !== pending.updatedAt) {
           throw new ConflictException('Hợp đồng đã thay đổi. Vui lòng từ chối để yêu cầu nộp lại.');
         }
+        this.assertOtherSigningMethod(contract);
         const evidence = await this.verification!.signingEvidence(tx, contract.application, undefined, true);
         if (Object.entries(evidence).some(([key, value]) => pending.evidence[key as keyof typeof evidence] !== value)) {
           throw new ConflictException('Hồ sơ xác minh đã thay đổi. Vui lòng từ chối để yêu cầu nộp lại.');
@@ -995,6 +1110,7 @@ export class ContractsService {
     clientMeta?: { ip: string; userAgent: string },
   ) {
     const { contract, isRecruiter } = await this.findContractWithAccess(recruiterUserId, contractId);
+    this.assertOtherSigningMethod(contract);
     if (!isRecruiter) {
       throw new ForbiddenException('Chỉ nhà tuyển dụng mới có quyền upload bản scan hợp đồng đã ký.');
     }
@@ -1059,7 +1175,7 @@ export class ContractsService {
           .$queryRaw`SELECT id FROM contracts WHERE id = ${contractId} FOR UPDATE`;
       }
       const res = await tx.contract.update({
-        where: { id: contractId },
+        where: { id: contractId, signingMethod: { not: ContractSigningMethod.SMARTCA } },
         data: {
           status: ContractStatus.SIGNED,
           signedPdfUrl: dto.signedPdfUrl.trim(),
@@ -1123,6 +1239,7 @@ export class ContractsService {
     }
 
     const { contract, isRecruiter } = await this.findContractWithAccess(recruiterUserId, contractId);
+    this.assertOtherSigningMethod(contract);
     if (!isRecruiter) {
       throw new ForbiddenException('Chỉ nhà tuyển dụng mới có quyền upload bản scan hợp đồng đã ký.');
     }
@@ -1301,7 +1418,7 @@ export class ContractsService {
           .$queryRaw`SELECT id FROM contracts WHERE id = ${contractId} FOR UPDATE`;
       }
       const res = await tx.contract.update({
-        where: { id: contractId },
+        where: { id: contractId, signingMethod: { not: ContractSigningMethod.SMARTCA } },
         data: {
           status: ContractStatus.SIGNED,
           signedPdfUrl: primaryScanUrl,
@@ -1454,6 +1571,7 @@ export class ContractsService {
     emailOverride?: string,
   ) {
     const { contract, isCandidate, isRecruiter } = await this.findContractWithAccess(userId, contractId);
+    this.assertOtherSigningMethod(contract);
     if (!isCandidate && !isRecruiter) {
       throw new ForbiddenException('Bạn không có quyền thực hiện xác thực trên hợp đồng này.');
     }
@@ -1546,6 +1664,7 @@ export class ContractsService {
     clientMeta: { ip: string; userAgent: string },
   ) {
     const { contract, isRecruiter, isCandidate } = await this.findContractWithAccess(userId, contractId);
+    this.assertOtherSigningMethod(contract);
     if (!isCandidate && !isRecruiter) {
       throw new ForbiddenException('Bạn không có quyền ký hợp đồng này.');
     }
@@ -1682,6 +1801,7 @@ export class ContractsService {
           throw new NotFoundException('Hợp đồng không tồn tại.');
         }
 
+        this.assertOtherSigningMethod(fresh);
         if (fresh.status !== ContractStatus.APPROVED && fresh.status !== ContractStatus.PENDING_REVIEW) {
           if (fresh.status === ContractStatus.SIGNED) {
             throw new BadRequestException('Hợp đồng này đã hoàn tất ký kết.');

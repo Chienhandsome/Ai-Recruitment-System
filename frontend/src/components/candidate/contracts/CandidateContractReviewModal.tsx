@@ -28,6 +28,7 @@ import {
   type ContractWarrantyStatus,
 } from '@/lib/contract-api';
 import { ContractDocumentView } from '@/components/common/contracts/ContractDocumentView';
+import { SmartCaPanel } from '@/components/common/contracts/SmartCaPanel';
 import { DigitalSignatureModal } from '@/components/common/contracts/DigitalSignatureModal';
 import { PolicyQuickViewModal } from '@/components/common/policies/PolicyQuickViewModal';
 import { ReportDisputeModal } from '@/components/common/disputes/ReportDisputeModal';
@@ -157,7 +158,8 @@ export function CandidateContractReviewModal({
 
           {/* Body Viewer */}
           <div className="flex-1 overflow-y-auto p-6 bg-slate-100/60 space-y-4">
-            {contract.contractPdfUrl && (
+            {contract.signingMethod === 'SMARTCA' && <SmartCaPanel key={contract.id} token={token} contractId={contract.id} onSigned={onSuccess} />}
+            {contract.contractPdfUrl && contract.signingMethod !== 'SMARTCA' && (
               <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-[#EFF6FF] p-4 shadow-xs">
                 <div className="flex items-center gap-3">
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-xs">
@@ -393,7 +395,7 @@ export function CandidateContractReviewModal({
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="text-xs text-slate-600">
-                    {contract.signingMethod === 'ELECTRONIC' ? (
+                    {contract.signingMethod === 'SMARTCA' ? <span>Ký số bằng VNPT SmartCA</span> : contract.signingMethod === 'ELECTRONIC' ? (
                       <span className="flex items-center gap-1.5 font-semibold text-blue-700">
                         <ShieldCheck className="size-4" /> Hợp đồng hỗ trợ ký điện tử trực tiếp
                       </span>
@@ -423,7 +425,7 @@ export function CandidateContractReviewModal({
                       >
                         <PenTool className="size-4" /> Ký điện tử ngay
                       </button>
-                    ) : contract.status === 'APPROVED' && contract.signingMethod === 'MANUAL' ? (
+                    ) : contract.status === 'APPROVED' && contract.signingMethod === 'SMARTCA' ? null : contract.status === 'APPROVED' && contract.signingMethod === 'MANUAL' ? (
                       <span className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800">
                         <CheckCircle2 className="size-4 text-emerald-600" />
                         Đã thống nhất điều khoản — Chờ HR tải lên bản scan hợp đồng

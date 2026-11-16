@@ -218,6 +218,7 @@ enum ContractType {
 enum ContractSigningMethod {
   MANUAL
   ELECTRONIC
+  SMARTCA
 }
 
 enum DisputeStatus {
@@ -1251,6 +1252,9 @@ model Contract {
   histories             ContractHistory[]
   signingOtps           ContractSigningOtp[]
 
+  smartCaSessions SmartCaSession[]
+  smartCaAttempts SmartCaAttempt[]
+
   @@index([applicationId])
   @@index([status])
   @@map("contracts")
@@ -1613,4 +1617,73 @@ model ContractVerification {
   @@index([scopeKey, status, createdAt])
   @@index([status, createdAt])
   @@map("contract_verifications")
+}
+
+enum SmartCaStatus {
+  SUBMITTING
+  PENDING
+  NEEDS_RECONCILIATION
+  SUCCESS
+  REJECTED
+  EXPIRED
+  FAILED
+}
+
+model SmartCaPdf {
+  id          String   @id @default(uuid())
+  ownerId     String   @db.Uuid @map("owner_id")
+  objectPath  String   @map("object_path")
+  sha256      String
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("smartca_pdfs")
+}
+
+model SmartCaSession {
+  id          String   @id @default(uuid())
+  contractId  String   @map("contract_id")
+  contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  userId      String   @db.Uuid @map("user_id")
+  stateDigest String   @unique @map("state_digest")
+  expiresAt   DateTime @map("expires_at")
+  consumedAt  DateTime? @map("consumed_at")
+  tokenBox    String?   @map("token_box")
+  tokenUntil  DateTime? @map("token_until")
+
+  @@unique([contractId, userId])
+  @@map("smartca_sessions")
+}
+
+model SmartCaBinding {
+  userId      String   @db.Uuid @map("user_id")
+  fingerprint String   @db.VarChar(64)
+  approvedBy  String   @db.Uuid @map("approved_by")
+  approvedAt  DateTime @default(now()) @map("approved_at")
+  revokedAt   DateTime? @map("revoked_at")
+
+  @@id([userId, fingerprint])
+  @@map("smartca_bindings")
+}
+
+model SmartCaAttempt {
+  id             String        @id @default(uuid())
+  contractId     String        @map("contract_id")
+  contract       Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  userId         String        @db.Uuid @map("user_id")
+  side           String
+  termsKey       String        @map("terms_key")
+  activeKey      String?       @unique @map("active_key")
+  credentialId   String        @map("credential_id")
+  fingerprint    String        @db.VarChar(64)
+  evidence       Json
+  inputSha256    String        @map("input_sha256")
+  outputPath     String?       @map("output_path")
+  outputSha256   String?       @map("output_sha256")
+  tranId         String?       @unique @map("tran_id")
+  status         SmartCaStatus @default(SUBMITTING)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  completedAt    DateTime?     @map("completed_at")
+
+  @@index([contractId, createdAt])
+  @@map("smartca_attempts")
 }

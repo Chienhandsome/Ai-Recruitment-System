@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { z } from 'zod';
 import { PrismaService } from '../../database/prisma.service';
 import { RABBITMQ_QUEUES, RABBITMQ_ROUTING_KEYS } from '../../infrastructure/rabbitmq/rabbitmq.constants';
@@ -13,12 +13,12 @@ const eventSchema = z.object({
 });
 
 @Injectable()
-export class ContractsOfferAcceptedConsumer implements OnModuleInit {
+export class ContractsOfferAcceptedConsumer implements OnApplicationBootstrap {
   private readonly logger = new Logger(ContractsOfferAcceptedConsumer.name);
 
   constructor(private readonly prisma: PrismaService, private readonly rabbit: RabbitMQService) {}
 
-  onModuleInit() {
+  onApplicationBootstrap() {
     void this.rabbit.subscribe(
       RABBITMQ_QUEUES.OFFER_ACCEPTED_QUEUE,
       [RABBITMQ_ROUTING_KEYS.OFFER_ACCEPTED],

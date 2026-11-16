@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ApplicationStage, HrDecision, JobCloseReason, JobStatus, OfferStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { contractSignedEventSchema } from '../../infrastructure/rabbitmq/contract-signed.event';
@@ -7,7 +7,7 @@ import { RabbitMQService } from '../../infrastructure/rabbitmq/rabbitmq.service'
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
-export class RecruitmentContractSignedConsumer implements OnModuleInit {
+export class RecruitmentContractSignedConsumer implements OnApplicationBootstrap {
   private readonly logger = new Logger(RecruitmentContractSignedConsumer.name);
 
   constructor(
@@ -16,7 +16,7 @@ export class RecruitmentContractSignedConsumer implements OnModuleInit {
     private readonly notifications: NotificationsService,
   ) {}
 
-  onModuleInit() {
+  onApplicationBootstrap() {
     void this.rabbit.subscribe(
       RABBITMQ_QUEUES.CONTRACT_SIGNED_QUEUE,
       [RABBITMQ_ROUTING_KEYS.CONTRACT_SIGNED],

@@ -34,11 +34,10 @@ import {
 import { ContractsService } from './contracts.service';
 import { CreateContractDto } from './dto/create-contract.dto';
 import { UpdateContractDto } from './dto/update-contract.dto';
-import { CandidateFeedbackDto } from './dto/candidate-feedback.dto';
+import { CandidateFeedbackDto, ContractVersionDto } from './dto/candidate-feedback.dto';
 import {
   ESignContractDto,
   RequestContractOtpDto,
-  UploadSignedContractDto,
 } from './dto/sign-contract.dto';
 import {
   ClaimWarrantyDto,
@@ -233,8 +232,9 @@ export class ContractsController {
   sendContract(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ContractVersionDto,
   ) {
-    return this.contractsService.sendContract(user.id, id);
+    return this.contractsService.sendContract(user.id, id, dto.expectedVersion);
   }
 
   @Post(':id/request-revision')
@@ -256,27 +256,16 @@ export class ContractsController {
   approveContract(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ContractVersionDto,
   ) {
-    return this.contractsService.approveContract(user.id, id);
+    return this.contractsService.approveContract(user.id, id, dto.expectedVersion);
   }
 
   @Post(':id/upload-signed')
   @Roles('RECRUITER')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Recruiter uploads manually signed scanned contract PDF' })
-  uploadSignedContract(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UploadSignedContractDto,
-    @Req() req: Request,
-  ) {
-    const rawIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || req.socket?.remoteAddress || '127.0.0.1';
-    const userAgent = (req.headers['user-agent'] as string) || 'Web Browser';
-
-    return this.contractsService.uploadSignedContract(user.id, id, dto, {
-      ip: rawIp,
-      userAgent,
-    });
+  @ApiOperation({ summary: 'Legacy scan upload endpoint' })
+  uploadSignedContract() {
+    throw new BadRequestException('Vui lòng tải tệp scan trực tiếp để admin đối chiếu.');
   }
 
   @Post(':id/upload-signed-scan')
@@ -362,7 +351,7 @@ export class ContractsController {
 
   @Public()
   @Get('verify/:contractNumber')
-  @ApiOperation({ summary: 'Public contract verification & SHA-256 seal integrity check' })
+  @ApiOperation({ summary: 'Public contract signing status' })
   verifyContract(
     @Param('contractNumber') contractNumber: string,
   ) {

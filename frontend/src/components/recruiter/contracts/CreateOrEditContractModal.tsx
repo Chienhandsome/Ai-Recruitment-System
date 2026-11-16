@@ -253,6 +253,7 @@ export function CreateOrEditContractModal({
     try {
       if (existingContract) {
         await updateContract(token, existingContract.id, {
+          expectedVersion: existingContract.version,
           contractType,
           signingMethod,
           salary: Number(salary),
@@ -309,10 +310,10 @@ export function CreateOrEditContractModal({
     }
 
     setSending(true);
+    let saved: ContractData | undefined;
     try {
-      let contractId = existingContract?.id;
-      if (!contractId) {
-        const created = await createContract(token, {
+      if (!existingContract) {
+        saved = await createContract(token, {
           applicationId,
           contractType,
           signingMethod,
@@ -327,9 +328,9 @@ export function CreateOrEditContractModal({
           customTerms,
           contractPdfUrl: contractPdfUrl || undefined,
         });
-        contractId = created.id;
       } else {
-        await updateContract(token, contractId, {
+        saved = await updateContract(token, existingContract.id, {
+          expectedVersion: existingContract.version,
           contractType,
           signingMethod,
           salary: Number(salary),
@@ -345,11 +346,12 @@ export function CreateOrEditContractModal({
         });
       }
 
-      await sendContract(token, contractId);
+      await sendContract(token, saved.id, saved.version);
       toast.success('Đã gửi hợp đồng cho ứng viên xem xét thành công!');
       await onSuccess();
       onClose();
     } catch (err) {
+      if (saved) await onSuccess();
       toast.error(err instanceof Error ? err.message : 'Không thể gửi hợp đồng');
     } finally {
       setSending(false);
@@ -358,7 +360,7 @@ export function CreateOrEditContractModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-      <div className="flex h-[92vh] w-full max-w-5xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl font-sans overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label="Hợp đồng lao động" className="flex h-[92dvh] w-full max-w-5xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl font-sans overflow-hidden">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="flex items-center gap-3">

@@ -69,6 +69,7 @@ export function CandidateOfferCard({
 
   const [contract, setContract] = useState<ContractData | null>(null);
   const [loadingContract, setLoadingContract] = useState(false);
+  const [contractLoadFailed, setContractLoadFailed] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
   const [showDisputeModal, setShowDisputeModal] = useState(false);
 
@@ -84,19 +85,22 @@ export function CandidateOfferCard({
   const loadContract = React.useCallback(async () => {
     if (offer.status === 'ACCEPTED' && offer.applicationId && token) {
       setLoadingContract(true);
+      setContractLoadFailed(false);
       try {
         const res = await getContractByApplication(token, offer.applicationId);
+        setContract(res?.contract ?? null);
         if (res?.contract) {
-          setContract(res.contract);
           try {
             const wStatus = await getContractWarrantyStatus(token, res.contract.id);
             setWarrantyStatus(wStatus);
           } catch {
             setWarrantyStatus(null);
           }
+        } else {
+          setWarrantyStatus(null);
         }
       } catch {
-        // silent fail
+        setContractLoadFailed(true);
       } finally {
         setLoadingContract(false);
       }
@@ -376,7 +380,14 @@ export function CandidateOfferCard({
 
             {/* Contract Section */}
             <div className="mt-4 pt-4 border-t border-emerald-200/60">
-              {contract ? (
+              {contractLoadFailed ? (
+                <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-slate-700">
+                  Không tải được hợp đồng.
+                  <button type="button" onClick={() => void loadContract()} className="font-semibold text-blue-700 underline">Thử lại</button>
+                </div>
+              ) : loadingContract && !contract ? (
+                <p role="status" className="text-sm text-slate-600">Đang tải hợp đồng…</p>
+              ) : contract ? (
                 <div className="rounded-xl border border-blue-200 bg-white p-4 shadow-sm">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex items-start gap-3">
@@ -407,14 +418,15 @@ export function CandidateOfferCard({
                               ? 'ĐANG YÊU CẦU SỬA'
                               : contract.status === 'APPROVED'
                               ? 'ĐÃ THỐNG NHẤT'
-                              : 'BẢN NHÁP'}
+                              : contract.status === 'CANCELLED' ? 'ĐÃ HỦY'
+                              : contract.status === 'REJECTED' ? 'ĐÃ TỪ CHỐI' : 'BẢN NHÁP'}
                           </span>
                         </div>
                         <p className="mt-0.5 text-2xs text-slate-500">
                           {contract.status === 'PENDING_REVIEW'
                             ? 'Nhà tuyển dụng đã gửi bản dự thảo hợp đồng. Vui lòng xem xét các điều khoản.'
                             : contract.status === 'SIGNED'
-                            ? 'Hợp đồng lao động đã có hiệu lực chính thức.'
+                            ? 'Hệ thống đã ghi nhận hợp đồng ký hoàn tất.'
                             : contract.status === 'REVISION_REQUESTED'
                             ? `Bạn đã gửi phản hồi: "${contract.latestRevisionNote || 'Đang chờ HR cập nhật'}"`
                             : 'Điều khoản đã được ghi nhận trên hệ thống.'}
@@ -429,7 +441,7 @@ export function CandidateOfferCard({
                     >
                       <FileCheck className="size-3.5" />
                       {contract.status === 'PENDING_REVIEW'
-                        ? 'Xem xét & Ký hợp đồng'
+                        ? 'Xem và phản hồi hợp đồng'
                         : 'Xem chi tiết hợp đồng'}
                       <ArrowRight className="size-3.5" />
                     </button>

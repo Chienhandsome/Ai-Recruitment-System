@@ -57,7 +57,8 @@ export function DigitalSignatureModal({
   const [otpSent, setOtpSent] = useState(false);
   const [destinationEmail, setDestinationEmail] = useState('');
   const [countdown, setCountdown] = useState(0);
-  const [demoOtp, setDemoOtp] = useState<string | null>(null);
+  const [expiresAt, setExpiresAt] = useState<number>();
+  const [expired, setExpired] = useState(false);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -71,7 +72,8 @@ export function DigitalSignatureModal({
     if (isOpen) {
       setOtpCode('');
       setOtpSent(false);
-      setDemoOtp(null);
+      setExpiresAt(undefined);
+      setExpired(false);
       setCountdown(0);
       setAcceptedContractTerms(false);
       setAcceptedPlatformTerms(false);
@@ -103,6 +105,12 @@ export function DigitalSignatureModal({
     return () => { current = false; };
   }, [isOpen, token, contractId]);
 
+  useEffect(() => {
+    if (!isOpen || expiresAt === undefined) return;
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [expiresAt, isOpen]);
+
   if (!isOpen) return null;
 
   const handleRequestOtp = async () => {
@@ -111,6 +119,9 @@ export function DigitalSignatureModal({
     try {
       const res = await requestContractOtp(token, contractId);
       setOtpSent(true);
+      setOtpCode('');
+      setExpired(false);
+      setExpiresAt(Date.parse(res.expiresAt));
       setDestinationEmail(res.destinationEmail);
       setCountdown(60);
       toast.success(res.message || 'Đã gửi mã xác thực OTP.');
@@ -186,6 +197,10 @@ export function DigitalSignatureModal({
       toast.error('Vui lòng bấm "Gửi mã OTP" để xác thực danh tính trước khi ký.');
       return;
     }
+    if (expired || (expiresAt !== undefined && expiresAt <= Date.now())) {
+      toast.error('Mã OTP đã hết hạn. Vui lòng gửi lại mã.');
+      return;
+    }
     if (!acceptedContractTerms) {
       toast.error('Vui lòng tích chọn xác nhận đã đọc và đồng ý toàn bộ nội dung hợp đồng lao động.');
       return;
@@ -255,7 +270,7 @@ export function DigitalSignatureModal({
               <KeyRound className="size-4 text-[#2563EB] shrink-0" />
               <div>
                 <span className="text-xs font-bold text-slate-900 block">
-                  Bước 1: Xác thực OTP qua Email (Chuẩn DocuSign)
+                  Xác thực OTP qua email
                 </span>
                 <span className="text-2xs text-slate-600">
                   {otpSent ? (
@@ -263,7 +278,7 @@ export function DigitalSignatureModal({
                       Mã 6 số đã được gửi đến: <strong className="text-blue-700 underline">{destinationEmail}</strong>
                     </>
                   ) : (
-                    'Bấm nút để nhận mã OTP xác thực danh tính vào hộp thư Gmail'
+                    'Bấm nút để nhận mã OTP xác thực danh tính qua email'
                   )}
                 </span>
               </div>
@@ -286,7 +301,7 @@ export function DigitalSignatureModal({
             </div>
           </div>
 
-          {/* OTP input & demo helper */}
+          {/* OTP input */}
           {otpSent && (
             <div className="mt-3 pt-3 border-t border-blue-200/60 flex flex-wrap items-center gap-3">
               <label className="text-xs font-bold text-slate-700">
@@ -295,13 +310,18 @@ export function DigitalSignatureModal({
               <input
                 type="text"
                 maxLength={6}
+                aria-label="Mã OTP 6 số"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
                 placeholder="Ví dụ: 123456"
                 className="w-36 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-center text-sm font-bold tracking-widest text-slate-900 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100"
               />
               <span className="text-2xs font-medium text-slate-600">
-                (Đã gửi mã đến <strong className="text-blue-700">{destinationEmail}</strong>. Vui lòng mở hộp thư Gmail để lấy mã)
+                {expired ? 'Mã đã hết hạn. Hãy gửi lại mã OTP.' : expiresAt !== undefined
+                  ? `Mã có hiệu lực đến ${new Date(expiresAt).toLocaleTimeString('vi-VN')}.`
+                  : 'Kiểm tra hộp thư để lấy mã.'}
               </span>
             </div>
           )}
@@ -425,6 +445,7 @@ export function DigitalSignatureModal({
             disabled={
               !hasSignature ||
               !otpSent ||
+              expired ||
               otpCode.length !== 6 ||
               !acceptedContractTerms ||
               !acceptedPlatformTerms ||

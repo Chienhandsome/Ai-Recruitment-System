@@ -10,7 +10,9 @@ import {
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ContractSigningMethod, ContractType } from '@prisma/client';
 
-export class UpdateContractDto {
+import { ContractVersionDto } from './candidate-feedback.dto';
+
+export class UpdateContractDto extends ContractVersionDto {
   @ApiPropertyOptional({ enum: ContractType })
   @IsEnum(ContractType)
   @IsOptional()

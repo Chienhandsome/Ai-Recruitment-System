@@ -21,6 +21,7 @@ import {
 import { toast } from 'sonner';
 import {
   getAdminWarrantyClaimDetail,
+  ContractApiError,
   adminApproveWarranty,
   adminRejectWarranty,
   type WarrantyClaimInfo,
@@ -82,12 +83,19 @@ export function AdminWarrantyReviewModal({
   const handleApprove = async () => {
     try {
       setIsSubmitting(true);
-      await adminApproveWarranty(token, claimId, adminNote.trim() || undefined);
-      toast.success('Đã PHÊ DUYỆT bảo hành. Đã tự động bồi hoàn 1 Credit và gia hạn tin đăng việc 30 ngày.');
+      const result = await adminApproveWarranty(token, claimId, adminNote.trim() || undefined);
+      const refund = result.creditRefunded > 0
+        ? `Đã hoàn ${result.creditRefunded} lượt mở khóa CV.`
+        : 'Không hoàn lượt mở khóa CV do không có gói còn hiệu lực.';
+      toast.success(`Đã duyệt bảo hành và gia hạn tin ${result.daysExtended} ngày. ${refund}`);
       await onResolved();
       onClose();
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể phê duyệt bảo hành.');
+    } catch (err) {
+      if (err instanceof ContractApiError && err.status === 409) {
+        await onResolved();
+        onClose();
+      }
+      toast.error(err instanceof Error ? err.message : 'Không thể phê duyệt bảo hành.');
     } finally {
       setIsSubmitting(false);
     }
@@ -105,8 +113,12 @@ export function AdminWarrantyReviewModal({
       toast.info('Đã TỪ CHỐI yêu cầu bảo hành.');
       await onResolved();
       onClose();
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể từ chối bảo hành.');
+    } catch (err) {
+      if (err instanceof ContractApiError && err.status === 409) {
+        await onResolved();
+        onClose();
+      }
+      toast.error(err instanceof Error ? err.message : 'Không thể từ chối bảo hành.');
     } finally {
       setIsSubmitting(false);
     }

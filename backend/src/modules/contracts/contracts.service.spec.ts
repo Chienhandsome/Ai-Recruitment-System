@@ -1,12 +1,12 @@
 import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import * as crypto from 'crypto';
-import * as fs from 'fs';
-import * as path from 'path';
 import {
   ApplicationStage,
+  ContractSigningMethod,
   ContractStatus,
   JobCloseReason,
   JobStatus,
+  WarrantyClaimStatus,
 } from '@prisma/client';
 import { ContractsService } from './contracts.service';
 
@@ -15,7 +15,7 @@ describe('ContractsService concurrency & transaction safety', () => {
     id: 'contract-1',
     contractNumber: 'HDLD-20261115-1001',
     applicationId: 'app-1',
-    status: ContractStatus.APPROVED,
+    status: ContractStatus.APPROVED as ContractStatus,
     jobTitle: 'Backend Engineer',
     salary: { toString: () => '30000000' },
     currency: 'VND',
@@ -57,8 +57,11 @@ describe('ContractsService concurrency & transaction safety', () => {
     },
   };
 
-  function buildServiceHarness(verification?: ConstructorParameters<typeof ContractsService>[5]) {
-    let contractRow = { ...baseContract };
+  function buildServiceHarness(
+    verification?: ConstructorParameters<typeof ContractsService>[5],
+    signingMethod: ContractSigningMethod = ContractSigningMethod.ELECTRONIC,
+  ) {
+    let contractRow = { ...baseContract, signingMethod };
     let otpRow = {
       id: 'otp-cand-1',
       contractId: 'contract-1',
@@ -209,6 +212,8 @@ describe('ContractsService concurrency & transaction safety', () => {
       verification,
     );
 
+    otpRow.verificationKey = JSON.stringify([service['signingTermsKey'](contractRow as any), undefined]);
+
     return {
       service,
       prisma,
@@ -257,14 +262,14 @@ describe('ContractsService concurrency & transaction safety', () => {
       await expect(service.eSignContract(
         'cand-user-1', 'contract-1', { signatureDataUrl: 'signature', otpCode: '123456' },
         { ip: '127.0.0.1', userAgent: 'test' },
-      )).rejects.toThrow('Hồ sơ xác minh đã thay đổi');
+      )).rejects.toThrow('hồ sơ xác minh đã thay đổi');
       expect(getState().otpRow.isUsed).toBe(false);
     });
 
     it('completes electronic signing when both parties use the same verified terms', async () => {
       const signingEvidence = jest.fn().mockResolvedValue(evidence);
       const { service, getState, mutateOtp } = buildServiceHarness({ signingEvidence } as any);
-      const termsKey = service['signingTermsKey'](baseContract as any);
+      const termsKey = service['signingTermsKey'](getState().contractRow as any);
       const verificationKey = JSON.stringify([termsKey, evidence]);
       const dto = { signatureDataUrl: 'signature', otpCode: '123456' };
       const meta = { ip: '127.0.0.1', userAgent: 'test' };
@@ -279,7 +284,7 @@ describe('ContractsService concurrency & transaction safety', () => {
 
     it('marks the contract signed only after an admin approves the current scan', async () => {
       const signingEvidence = jest.fn().mockResolvedValue(evidence);
-      const { service, prisma, getState } = buildServiceHarness({ signingEvidence } as any);
+      const { service, prisma, getState } = buildServiceHarness({ signingEvidence } as any, ContractSigningMethod.MANUAL);
       prisma.contractHistory.findUnique = jest.fn().mockResolvedValue({
         id: 'hist-1', contractId: 'contract-1', action: 'SCAN_PENDING_REVIEW', performedByUserId: 'rec-user-1',
         snapshot: {
@@ -297,7 +302,7 @@ describe('ContractsService concurrency & transaction safety', () => {
 
     it('queues a stored scan without finalizing the hire', async () => {
       const signingEvidence = jest.fn().mockResolvedValue(evidence);
-      const { service, prisma, getState } = buildServiceHarness({ signingEvidence } as any);
+      const { service, prisma, getState } = buildServiceHarness({ signingEvidence } as any, ContractSigningMethod.MANUAL);
       const buffer = Buffer.from('%PDF-1.5');
       const result = await service.uploadSignedContractFiles('rec-user-1', 'contract-1', [
         { mimetype: 'application/pdf', buffer, size: buffer.length, originalname: 'contract.pdf' } as Express.Multer.File,
@@ -309,6 +314,53 @@ describe('ContractsService concurrency & transaction safety', () => {
       expect(getState().contractRow.status).toBe(ContractStatus.APPROVED);
       expect(prisma.application.update).not.toHaveBeenCalled();
     });
+  });
+
+  it('rejects scan submission on the wrong method or before approval', async () => {
+    const buffer = Buffer.from('%PDF-1.5');
+    const file = { mimetype: 'application/pdf', buffer, size: buffer.length, originalname: 'scan.pdf' } as Express.Multer.File;
+    const electronic = buildServiceHarness();
+    const manual = buildServiceHarness(undefined, ContractSigningMethod.MANUAL);
+    manual.mutateContract({ status: ContractStatus.DRAFT });
+    for (const { service, supabaseStorage } of [electronic, manual]) {
+      await expect(service.uploadSignedContractFiles('rec-user-1', 'contract-1', [file])).rejects.toThrow(ConflictException);
+      expect(supabaseStorage.uploadObject).not.toHaveBeenCalled();
+    }
+  });
+
+  it('rejects approval against a stale contract version', async () => {
+    const { service, prisma, mutateContract } = buildServiceHarness();
+    mutateContract({ status: ContractStatus.PENDING_REVIEW, version: 2 });
+    await expect(service.approveContract('cand-user-1', 'contract-1', 1)).rejects.toThrow(ConflictException);
+    expect(prisma.contract.update).not.toHaveBeenCalled();
+    expect(prisma.contractHistory.create).not.toHaveBeenCalled();
+  });
+
+  it('returns only public signing status by lookup code and hides drafts', async () => {
+    const { service, prisma, mutateContract } = buildServiceHarness();
+    const code = '65fa88ea-1567-4d73-a0c9-ae04aa2bc426';
+    const signedAt = new Date();
+    mutateContract({ status: ContractStatus.SIGNED, candidateSignedAt: signedAt, employerSignedAt: signedAt });
+    await expect(service.verifyContractPublic(code)).resolves.toEqual({
+      verified: true, contractNumber: baseContract.contractNumber, status: ContractStatus.SIGNED,
+      signingMethod: ContractSigningMethod.ELECTRONIC, signedAt: signedAt.toISOString(),
+    });
+    expect(prisma.contract.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { publicLookupCode: code } }));
+    mutateContract({ status: ContractStatus.DRAFT });
+    await expect(service.verifyContractPublic(baseContract.contractNumber)).resolves.toMatchObject({ verified: false });
+  });
+
+  it('rejects an admin warranty decision after another transaction has resolved it', async () => {
+    const { service, prisma } = buildServiceHarness();
+    prisma.warrantyClaim = {
+      findUnique: jest.fn().mockResolvedValue({ status: WarrantyClaimStatus.PENDING, contract: baseContract }),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    };
+    await expect(service.adminApproveWarranty('admin-1', 'claim-1', {})).rejects.toThrow(ConflictException);
+    await expect(service.adminRejectWarranty('admin-2', 'claim-1', {})).rejects.toThrow(ConflictException);
+    expect(prisma.contract.update).not.toHaveBeenCalled();
+    expect(prisma.application.update).not.toHaveBeenCalled();
+    expect(prisma.contractHistory.create).not.toHaveBeenCalled();
   });
 
   it('rolls back OTP consumption if contract signing transaction fails', async () => {
@@ -400,7 +452,7 @@ describe('ContractsService concurrency & transaction safety', () => {
   });
 
   it('stores PDF and >6MB contract scan pages in shared object storage with SHA-256 checksums and streams without local disk', async () => {
-    const { service, supabaseStorage, objectBucketStore } = buildServiceHarness();
+    const { service, prisma, supabaseStorage, objectBucketStore } = buildServiceHarness(undefined, ContractSigningMethod.MANUAL);
     const pdfBuf = Buffer.from('%PDF-1.4\nSigned contract page 1');
     const largeImageBuf = Buffer.alloc(7 * 1024 * 1024, 0xab);
 
@@ -419,8 +471,7 @@ describe('ContractsService concurrency & transaction safety', () => {
       },
     ];
 
-    const localDir = path.join(process.cwd(), 'uploads', 'contracts', 'contract-1');
-    const updated = await service.uploadSignedContractFiles(
+    const pending = await service.uploadSignedContractFiles(
       'rec-user-1',
       'contract-1',
       files,
@@ -429,12 +480,13 @@ describe('ContractsService concurrency & transaction safety', () => {
     );
 
     expect(supabaseStorage.uploadObject).toHaveBeenCalledTimes(2);
-    // Clean up local dir if unpatched implementation wrote there (simulating replica swap / redeploy)
-    if (fs.existsSync(localDir)) {
-      fs.rmSync(localDir, { recursive: true, force: true });
-    }
 
-    const pages = ((updated as any).auditCertificate as any)?.manualScan?.pages;
+    expect(pending).toEqual({ pendingReview: true, reviewId: 'hist-1' });
+    const review = prisma.contractHistory.create.mock.calls[0][0].data;
+    prisma.contractHistory.findUnique = jest.fn().mockResolvedValue({ ...review, id: 'hist-1' });
+    prisma.contractHistory.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    await service.reviewSignedScan('admin-1', 'hist-1', true);
+    const pages = review.snapshot.certificate.manualScan.pages;
     expect(pages).toHaveLength(2);
     expect(pages[0].objectPath).toBeTruthy();
     expect(pages[0].storageBucket).toBeTruthy();

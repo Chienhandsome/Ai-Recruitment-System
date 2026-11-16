@@ -8,18 +8,9 @@ import {
   ShieldAlert,
   Search,
   CheckCircle2,
-  Clock,
-  Building2,
-  User,
   Lock,
-  KeyRound,
-  FileText,
-  Copy,
-  Check,
-  ExternalLink,
   ArrowLeft,
   Loader2,
-  HelpCircle,
 } from 'lucide-react';
 import {
   verifyContractPublic,
@@ -33,7 +24,6 @@ function VerifyContractContent() {
   const [contractNumber, setContractNumber] = useState(initialNumber);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PublicContractVerification | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (initialNumber) {
@@ -57,12 +47,6 @@ function VerifyContractContent() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const copyHash = (hash: string) => {
-    navigator.clipboard.writeText(hash);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -96,10 +80,10 @@ function VerifyContractContent() {
             <Lock className="size-7" />
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight sm:text-3xl">
-            Xác Thực Tính Toàn Vẹn Hợp Đồng Lao Động
+            Tra cứu trạng thái hợp đồng lao động
           </h1>
           <p className="mx-auto mt-2 max-w-xl text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Kiểm tra chứng thực chữ ký điện tử, đối soát mã băm mật mã học (SHA-256) và nhật ký kiểm toán giao kết theo quy định của <strong>Điều 14 Bộ luật Lao động 2019</strong> và <strong>Luật Giao dịch điện tử 2023</strong>.
+            Nhập mã tra cứu hoặc số hợp đồng để xem trạng thái ký trên hệ thống.
           </p>
         </div>
 
@@ -116,10 +100,11 @@ function VerifyContractContent() {
           </div>
           <input
             type="text"
+            aria-label="Mã tra cứu hoặc số hợp đồng"
             value={contractNumber}
             onChange={(e) => setContractNumber(e.target.value)}
-            placeholder="Nhập mã hợp đồng (Ví dụ: HDLD-20261011-1234)..."
-            className="flex-1 bg-transparent px-2 text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+            placeholder="Nhập mã tra cứu hoặc số hợp đồng"
+            className="min-w-0 flex-1 bg-transparent px-2 text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400"
           />
           <button
             type="submit"
@@ -133,157 +118,29 @@ function VerifyContractContent() {
 
         {/* Verification Result Card */}
         {result && (
-          <div className="mt-8 animate-in fade-in slide-in-from-bottom-3 duration-300">
+          <div className="mt-8" aria-live="polite">
             {result.verified ? (
-              <div className="rounded-2xl border border-slate-200 bg-white shadow-md overflow-hidden">
-                {/* Result Status Banner */}
-                <div
-                  className={`px-6 py-4 flex items-center gap-3 border-b ${
-                    result.isLegallyBinding
-                      ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                      : 'bg-amber-50 text-amber-900 border-amber-200'
-                  }`}
-                >
-                  <div
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-white ${
-                      result.isLegallyBinding ? 'bg-emerald-600' : 'bg-amber-600'
-                    }`}
-                  >
-                    {result.isLegallyBinding ? (
-                      <CheckCircle2 className="size-6" />
-                    ) : (
-                      <Clock className="size-6" />
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-extrabold">
-                        {result.isLegallyBinding
-                          ? 'HỢP ĐỒNG NGUYÊN BẢN HỢP LỆ & ĐÃ ĐƯỢC NIÊM PHONG SỐ'
-                          : 'HỢP ĐỒNG ĐANG TRONG TIẾN TRÌNH XÁC THỰC KÝ KẾT'}
-                      </h3>
-                      <span className="rounded-full bg-white/80 border px-2.5 py-0.5 text-2xs font-extrabold uppercase">
-                        {result.status}
-                      </span>
-                    </div>
-                    <p className="text-xs mt-0.5 opacity-90">
-                      Mã hợp đồng: <strong>{result.contractNumber}</strong> • Vị trí: <strong>{result.jobTitle}</strong>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-6 space-y-6">
-                  {/* Parties Info */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Employer */}
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                        <Building2 className="size-4 text-blue-600" />
-                        Người sử dụng lao động (Bên A)
-                      </div>
-                      <div className="text-sm font-bold text-slate-900">
-                        {result.employer?.companyName}
-                      </div>
-                      <div className="text-xs text-slate-600 mt-1">
-                        Đại diện: {result.employer?.recruiterName || 'Người đại diện pháp luật'}
-                      </div>
-                      <div className="mt-3 flex items-center gap-2 text-2xs">
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-bold ${
-                            result.employer?.isSigned
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-slate-200 text-slate-600'
-                          }`}
-                        >
-                          {result.employer?.isSigned ? '✓ Đã ký số' : 'Chờ ký'}
-                        </span>
-                        {result.employer?.otpVerified && (
-                          <span className="rounded-full bg-blue-100 text-blue-800 px-2 py-0.5 font-semibold">
-                            ✓ Xác thực 2FA OTP
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Candidate */}
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                        <User className="size-4 text-emerald-600" />
-                        Người lao động (Bên B)
-                      </div>
-                      <div className="text-sm font-bold text-slate-900">
-                        {result.candidate?.fullName}
-                      </div>
-                      <div className="text-xs text-slate-600 mt-1">
-                        Chức danh: {result.jobTitle}
-                      </div>
-                      <div className="mt-3 flex items-center gap-2 text-2xs">
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-bold ${
-                            result.candidate?.isSigned
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-slate-200 text-slate-600'
-                          }`}
-                        >
-                          {result.candidate?.isSigned ? '✓ Đã ký số' : 'Chờ ký'}
-                        </span>
-                        {result.candidate?.otpVerified && (
-                          <span className="rounded-full bg-blue-100 text-blue-800 px-2 py-0.5 font-semibold">
-                            ✓ Xác thực 2FA OTP
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* SHA-256 Seal Proof */}
-                  {result.sha256Hash && (
-                    <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <Lock className="size-4 text-[#2563EB]" />
-                          <span className="text-xs font-bold text-slate-900">
-                            Mã băm toàn vẹn mật mã học (SHA-256 Checksum)
-                          </span>
-                        </div>
-                        <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-2xs font-extrabold">
-                          KHÔNG THỂ THAY ĐỔI
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 bg-white rounded-lg border border-blue-200 p-2.5">
-                        <code className="text-2xs font-mono text-slate-800 break-all select-all flex-1">
-                          {result.sha256Hash}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() => copyHash(result.sha256Hash!)}
-                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-2xs font-bold text-[#2563EB] hover:bg-blue-50 transition shrink-0"
-                        >
-                          {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
-                          {copied ? 'Đã chép' : 'Sao chép'}
-                        </button>
-                      </div>
-                      <p className="mt-2 text-2xs text-slate-500">
-                        Bất kỳ sự thay đổi dù chỉ 1 ký tự trong văn bản sẽ tạo ra mã băm khác biệt hoàn toàn. Hệ thống xác nhận mã băm trên khớp 100% với bản ghi lưu trữ gốc lúc ký.
-                      </p>
-                    </div>
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="flex items-center gap-2 text-base font-bold">
+                  {result.status === 'CANCELLED' ? (
+                    <ShieldAlert className="size-5 text-amber-600" />
+                  ) : (
+                    <CheckCircle2 className="size-5 text-emerald-600" />
                   )}
-
-                  {/* Legal Statement */}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-xs text-slate-600 leading-relaxed">
-                    <h4 className="font-bold text-slate-800 mb-1 flex items-center gap-1.5">
-                      <ShieldCheck className="size-4 text-blue-600" />
-                      Căn cứ giá trị pháp lý chính thức:
-                    </h4>
-                    <p className="text-2xs text-slate-600">
-                      {result.legalComplianceText}
-                    </p>
-                    <p className="text-2xs text-slate-400 mt-2 font-mono">
-                      Thời điểm tra cứu đối soát: {new Date(result.verifiedAt || '').toLocaleString('vi-VN')} (UTC+7)
-                    </p>
+                  {result.status === 'CANCELLED' ? 'Hợp đồng đã hủy' : 'Đã ghi nhận ký hoàn tất'}
+                </h2>
+                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+                  <div><dt className="text-slate-500">Mã hợp đồng</dt><dd>{result.contractNumber}</dd></div>
+                  <div>
+                    <dt className="text-slate-500">Phương thức</dt>
+                    <dd>{{ MANUAL: 'Ký tay', ELECTRONIC: 'Ký điện tử qua OTP', SMARTCA: 'VNPT SmartCA' }[result.signingMethod]}</dd>
                   </div>
-                </div>
-              </div>
+                  <div>
+                    <dt className="text-slate-500">Thời điểm ghi nhận ký</dt>
+                    <dd>{new Date(result.signedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} (UTC+7)</dd>
+                  </div>
+                </dl>
+              </section>
             ) : (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
                 <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 mb-3">

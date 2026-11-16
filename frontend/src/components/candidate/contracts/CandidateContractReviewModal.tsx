@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import {
   type ContractData,
   requestContractRevision,
+  ContractApiError,
   approveContract,
   eSignContract,
   getContractWarrantyStatus,
@@ -51,12 +52,15 @@ export function CandidateContractReviewModal({
   candidateName,
   onSuccess,
 }: CandidateContractReviewModalProps) {
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+  const [confirmedVersion, setConfirmedVersion] = useState<number>();
   const [showRevisionForm, setShowRevisionForm] = useState(false);
   const [revisionNote, setRevisionNote] = useState('');
   const [submittingRevision, setSubmittingRevision] = useState(false);
   const [approving, setApproving] = useState(false);
   const [showESignModal, setShowESignModal] = useState(false);
-  const [candidateAgreedTerms, setCandidateAgreedTerms] = useState(false);
+  const candidateAgreedTerms = confirmedVersion === contract.version;
   const [viewingPolicyCode, setViewingPolicyCode] = useState<string | null>(null);
   const [showDisputeModal, setShowDisputeModal] = useState(false);
   const [showScanViewer, setShowScanViewer] = useState(false);
@@ -72,6 +76,13 @@ export function CandidateContractReviewModal({
     }
   }, [isOpen, contract?.id, contract?.status, token]);
 
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement;
+    dialogRef.current?.focus();
+    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
+  }, [isOpen]);
+
   const manualScanPages = (contract.auditCertificate as any)?.manualScan?.pages as Array<any> | undefined;
 
   if (!isOpen) return null;
@@ -85,13 +96,17 @@ export function CandidateContractReviewModal({
 
     setSubmittingRevision(true);
     try {
-      await requestContractRevision(token, contract.id, revisionNote.trim());
+      await requestContractRevision(token, contract.id, revisionNote.trim(), contract.version);
       toast.info('Bạn đã gửi yêu cầu chỉnh sửa điều khoản tới Nhà tuyển dụng.');
       setShowRevisionForm(false);
       setRevisionNote('');
       await onSuccess();
       onClose();
     } catch (err) {
+      if (err instanceof ContractApiError && err.status === 409) {
+        setConfirmedVersion(undefined);
+        await onSuccess();
+      }
       toast.error(err instanceof Error ? err.message : 'Không thể gửi yêu cầu');
     } finally {
       setSubmittingRevision(false);
@@ -105,13 +120,17 @@ export function CandidateContractReviewModal({
     }
     setApproving(true);
     try {
-      await approveContract(token, contract.id);
+      await approveContract(token, contract.id, contract.version);
       toast.success('Bạn đã đồng ý toàn bộ điều khoản trong hợp đồng lao động!');
       await onSuccess();
       if (contract.signingMethod === 'ELECTRONIC') {
         setShowESignModal(true);
       }
     } catch (err) {
+      if (err instanceof ContractApiError && err.status === 409) {
+        setConfirmedVersion(undefined);
+        await onSuccess();
+      }
       toast.error(err instanceof Error ? err.message : 'Không thể phê duyệt');
     } finally {
       setApproving(false);
@@ -130,12 +149,19 @@ export function CandidateContractReviewModal({
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-        <div className="flex h-[92vh] w-full max-w-5xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl font-sans overflow-hidden">
+        <div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          tabIndex={-1}
+          onKeyDown={(event) => { if (event.key === 'Escape' && !viewingPolicyCode && !showESignModal) onClose(); }}
+          className="flex h-[92dvh] w-full max-w-5xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl font-sans overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/50">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900">
+                <h2 id={titleId} className="text-base font-bold text-slate-900">
                   Xem xét Hợp đồng lao động
                 </h2>
                 <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
@@ -158,7 +184,7 @@ export function CandidateContractReviewModal({
 
           {/* Body Viewer */}
           <div className="flex-1 overflow-y-auto p-6 bg-slate-100/60 space-y-4">
-            {contract.signingMethod === 'SMARTCA' && <SmartCaPanel key={contract.id} token={token} contractId={contract.id} onSigned={onSuccess} />}
+            {contract.signingMethod === 'SMARTCA' && <SmartCaPanel key={`${contract.id}:${contract.version}:${contract.status}`} token={token} contractId={contract.id} onSigned={onSuccess} />}
             {contract.contractPdfUrl && contract.signingMethod !== 'SMARTCA' && (
               <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-[#EFF6FF] p-4 shadow-xs">
                 <div className="flex items-center gap-3">
@@ -326,7 +352,11 @@ export function CandidateContractReviewModal({
                   Đóng
                 </button>
               </div>
-            ) : showRevisionForm ? (
+            ) : contract.status === 'CANCELLED' || contract.status === 'REJECTED' || contract.status === 'DRAFT' ? (
+              <p className="text-sm text-slate-600">
+                {contract.status === 'DRAFT' ? 'HR đang soạn hợp đồng.' : 'Hợp đồng đã đóng.'}
+              </p>
+            ) : showRevisionForm && contract.status === 'PENDING_REVIEW' ? (
               <form onSubmit={handleRequestRevision} className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
@@ -369,13 +399,13 @@ export function CandidateContractReviewModal({
               </form>
             ) : (
               <div className="flex flex-col gap-3">
-                {contract.status !== 'APPROVED' && (
+                {contract.allowedActions?.review && (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/40 p-3">
                     <label className="flex items-start gap-2.5 cursor-pointer group">
                       <input
                         type="checkbox"
                         checked={candidateAgreedTerms}
-                        onChange={(e) => setCandidateAgreedTerms(e.target.checked)}
+                        onChange={(e) => setConfirmedVersion(e.target.checked ? contract.version : undefined)}
                         className="mt-0.5 size-4 rounded border-slate-300 text-[#2563EB] focus:ring-blue-500 cursor-pointer"
                       />
                       <span className="text-xs text-slate-700 leading-snug group-hover:text-slate-900 select-none">
@@ -407,7 +437,7 @@ export function CandidateContractReviewModal({
                   </div>
 
                   <div className="flex items-center gap-3">
-                    {contract.status !== 'APPROVED' && (
+                    {contract.allowedActions?.review && (
                       <button
                         type="button"
                         onClick={() => setShowRevisionForm(true)}
@@ -417,7 +447,9 @@ export function CandidateContractReviewModal({
                       </button>
                     )}
 
-                    {contract.status === 'APPROVED' && contract.signingMethod === 'ELECTRONIC' ? (
+                    {contract.status === 'APPROVED' && contract.signingMethod === 'ELECTRONIC' && contract.candidateSignedAt ? (
+                      <span className="text-sm text-slate-700">Bạn đã ký. Đang chờ HR ký.</span>
+                    ) : contract.allowedActions?.signOtp ? (
                       <button
                         type="button"
                         onClick={() => setShowESignModal(true)}
@@ -428,9 +460,11 @@ export function CandidateContractReviewModal({
                     ) : contract.status === 'APPROVED' && contract.signingMethod === 'SMARTCA' ? null : contract.status === 'APPROVED' && contract.signingMethod === 'MANUAL' ? (
                       <span className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800">
                         <CheckCircle2 className="size-4 text-emerald-600" />
-                        Đã thống nhất điều khoản — Chờ HR tải lên bản scan hợp đồng
+                        {contract.scanReview?.status === 'SCAN_PENDING_REVIEW' ? 'Chờ admin duyệt bản scan'
+                          : contract.scanReview?.status === 'SCAN_REJECTED' ? 'HR cần nộp lại bản scan'
+                          : 'Chờ HR nộp bản scan hợp đồng'}
                       </span>
-                    ) : (
+                    ) : contract.allowedActions?.review ? (
                       <button
                         type="button"
                         onClick={handleApprove}
@@ -444,7 +478,7 @@ export function CandidateContractReviewModal({
                         )}
                         Đồng ý nội dung hợp đồng
                       </button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               </div>

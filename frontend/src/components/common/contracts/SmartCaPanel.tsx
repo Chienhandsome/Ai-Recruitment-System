@@ -59,7 +59,7 @@ export function SmartCaPanel({ token, contractId, onSigned }: { token: string; c
   return (
     <section className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-sm">
       <h3 className="font-semibold text-slate-950">Ký số VNPT SmartCA</h3>
-      <p>Doanh nghiệp: {statusLabels[employer?.status ?? ''] ?? 'Chưa ký'} · Ứng viên: {statusLabels[candidate?.status ?? ''] ?? 'Chưa ký'}</p>
+      <p aria-live="polite">Doanh nghiệp: {statusLabels[employer?.status ?? ''] ?? 'Chưa ký'} · Ứng viên: {statusLabels[candidate?.status ?? ''] ?? 'Chưa ký'}</p>
       {[employer, candidate].map(attempt => attempt?.status === 'NEEDS_RECONCILIATION' && (
         <p key={attempt.id} className="break-all text-xs text-slate-600">Mã lượt ký để đối soát · {attempt.id}</p>
       ))}
@@ -68,8 +68,8 @@ export function SmartCaPanel({ token, contractId, onSigned }: { token: string; c
         <button type="button" className={styles} disabled={busy} onClick={() => void run(async () => {
           const result = await requestSmartCa<{ url: string }>(token, `${contractId}/pdf`);
           setPdfUrl(result.url);
-        })}>Lấy liên kết PDF</button>
-        {pdfUrl && <a className={styles} href={pdfUrl} target="_blank" rel="noreferrer">Mở PDF</a>}
+        })}>{pdfUrl ? 'Làm mới liên kết PDF' : 'Lấy liên kết PDF dùng để ký'}</button>
+        {pdfUrl && <a className={styles} href={pdfUrl} target="_blank" rel="noreferrer">Mở PDF dùng để ký</a>}
         <button type="button" className={styles} disabled={busy} onClick={() => void run(async () => {
           if (current?.status === 'PENDING') {
             await requestSmartCa<Attempt>(token, `${contractId}/attempts/${current.id}/refresh`, { method: 'POST' });

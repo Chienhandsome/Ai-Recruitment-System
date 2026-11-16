@@ -514,7 +514,7 @@ export default function AdminContractsPage() {
                 <span className="text-2xl font-black text-emerald-900">{warrantyMetrics.approved}</span>
                 <CheckCircle2 className="size-5 text-emerald-600" />
               </div>
-              <span className="text-3xs text-emerald-700 mt-1 block">Đã bồi hoàn & gia hạn tin đăng</span>
+              <span className="text-3xs text-emerald-700 mt-1 block">Đã duyệt yêu cầu bảo hành</span>
             </div>
 
             <div className="rounded-2xl border border-rose-100 bg-rose-50/60 p-4 shadow-2xs">
@@ -555,7 +555,7 @@ export default function AdminContractsPage() {
                     : s === 'PENDING'
                     ? `⏳ Chờ xử lý (${warrantyMetrics.pending})`
                     : s === 'APPROVED'
-                    ? '✓ Đã bồi hoàn'
+                    ? '✓ Đã duyệt'
                     : '✕ Đã từ chối'}
                 </button>
               ))}
@@ -661,7 +661,7 @@ export default function AdminContractsPage() {
                             </span>
                           ) : claim.status === 'APPROVED' ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-2xs font-extrabold text-emerald-700">
-                              <CheckCircle2 className="size-3" /> Đã bồi hoàn (+1)
+                              <CheckCircle2 className="size-3" /> {claim.creditRefunded > 0 ? `Đã hoàn +${claim.creditRefunded} lượt` : 'Đã duyệt · Không hoàn lượt'}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-2xs font-extrabold text-rose-700">

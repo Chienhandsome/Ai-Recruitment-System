@@ -703,12 +703,12 @@ export function ContractDocumentView({
               </div>
 
               <Link
-                href={`/verify-contract?number=${encodeURIComponent(contract.contractNumber)}`}
+                href={`/verify-contract?number=${encodeURIComponent(contract.publicLookupCode ?? contract.contractNumber)}`}
                 target="_blank"
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white border border-blue-300 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50 shadow-sm transition shrink-0"
               >
                 <ExternalLink className="size-3.5" />
-                Đối Soát Tính Toàn Vẹn
+                Tra cứu trạng thái ký
               </Link>
             </div>
           </div>

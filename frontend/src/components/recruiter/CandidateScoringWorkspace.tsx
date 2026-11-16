@@ -1107,8 +1107,13 @@ export function CandidateScoringWorkspace({
                                       : workspaceContract.status === 'REVISION_REQUESTED'
                                         ? '⚠️ Ứng viên yêu cầu điều chỉnh'
                                         : workspaceContract.status === 'APPROVED'
-                                          ? '🤝 Đã thống nhất - Chờ ký'
-                                          : '📝 Bản nháp hợp đồng'}
+                                          ? workspaceContract.scanReview?.status === 'SCAN_PENDING_REVIEW' ? 'Chờ admin duyệt bản scan'
+                                            : workspaceContract.scanReview?.status === 'SCAN_REJECTED' ? 'Cần nộp lại bản scan'
+                                            : workspaceContract.signingMethod === 'MANUAL' ? 'Chờ HR nộp bản scan'
+                                            : workspaceContract.signingMethod === 'ELECTRONIC' && workspaceContract.employerSignedAt ? 'Chờ ứng viên ký'
+                                            : 'Đã thống nhất · Chờ ký'
+                                          : workspaceContract.status === 'CANCELLED' ? 'Đã hủy'
+                                          : workspaceContract.status === 'REJECTED' ? 'Đã từ chối' : 'Bản nháp hợp đồng'}
                                 </span>
                                 {workspaceContract.status === 'SIGNED' && (
                                   <span
@@ -1142,23 +1147,26 @@ export function CandidateScoringWorkspace({
                               ? `Mã: ${workspaceContract.contractNumber} (v${workspaceContract.version}) • Hình thức: ${workspaceContract.signingMethod === 'SMARTCA' ? 'VNPT SmartCA' : workspaceContract.signingMethod === 'ELECTRONIC' ? 'Ký điện tử' : 'In ký tay / scan'}`
                               : 'Tạo bản thảo hợp đồng lao động chính thức từ thông tin offer đã chấp thuận.'}
                           </p>
+                          {workspaceContract?.scanReview?.status === 'SCAN_REJECTED' && workspaceContract.scanReview.note && (
+                            <p className="mt-1 text-xs text-rose-700">{workspaceContract.scanReview.note}</p>
+                          )}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 flex-wrap">
-                        {workspaceContract?.signingMethod === 'SMARTCA' && <SmartCaPanel key={workspaceContract.id} token={token} contractId={workspaceContract.id} onSigned={loadWorkspaceContract} />}
-                        {workspaceContract && workspaceContract.signingMethod === 'MANUAL' && workspaceContract.status !== 'SIGNED' && (
+                        {workspaceContract?.signingMethod === 'SMARTCA' && <SmartCaPanel key={`${workspaceContract.id}:${workspaceContract.version}:${workspaceContract.status}`} token={token} contractId={workspaceContract.id} onSigned={loadWorkspaceContract} />}
+                        {workspaceContract?.allowedActions?.submitScan && (
                           <button
                             type="button"
                             onClick={() => setShowUploadScanModal(true)}
                             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50 transition-colors shadow-2xs cursor-pointer"
                           >
                             <FileText className="size-3.5" />
-                            Upload Bản Scan Đã Ký
+                            {workspaceContract.scanReview?.status === 'SCAN_REJECTED' ? 'Nộp lại bản scan' : 'Nộp bản scan đã ký'}
                           </button>
                         )}
 
-                        {workspaceContract && workspaceContract.signingMethod === 'ELECTRONIC' && workspaceContract.status !== 'SIGNED' && !workspaceContract.employerSignatureUrl && (
+                        {workspaceContract?.allowedActions?.signOtp && (
                           <button
                             type="button"
                             onClick={() => setShowRecruiterESignModal(true)}
@@ -1182,7 +1190,9 @@ export function CandidateScoringWorkspace({
                           ) : (
                             <>
                               <Edit3 className="size-3.5" />
-                              {workspaceContract ? 'Xem & Điều Chỉnh Hợp Đồng' : 'Tạo Hợp Đồng Lao Động'}
+                              {!workspaceContract ? 'Tạo hợp đồng lao động'
+                                : workspaceContract.allowedActions?.edit ? 'Xem và chỉnh sửa hợp đồng'
+                                : 'Xem hợp đồng'}
                             </>
                           )}
                         </button>
@@ -2370,7 +2380,7 @@ export function CandidateScoringWorkspace({
             jobTitle={job.title}
             offerData={detail.offer}
             existingContract={workspaceContract}
-            readOnly={workspaceContract?.status === 'SIGNED'}
+            readOnly={Boolean(workspaceContract && !workspaceContract.allowedActions?.edit)}
             onSuccess={async () => {
               await loadWorkspaceContract();
               onRefresh();

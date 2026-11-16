@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import type { ContractData } from '@/lib/contract-api';
+import { ContractDocumentView } from './ContractDocumentView';
 
 type Kind = 'CANDIDATE' | 'COMPANY' | 'SIGNER';
 type Status = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED';
@@ -178,11 +180,12 @@ export function VerificationAdminWorkspace() {
 type PendingScan = {
   id: string; contractId: string; contractNumber: string; performedByUserId: string;
   candidateName: string; signerName: string; companyName: string;
-  pageCount: number;
+  pageCount: number; version: number;
 };
 
 function PendingScans() {
   const [scans, setScans] = useState<PendingScan[]>([]);
+  const [comparison, setComparison] = useState<{ scanId: string; contract: ContractData }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -194,6 +197,20 @@ function PendingScans() {
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+
+  async function openComparison(scan: PendingScan) {
+    setError('');
+    setComparison(undefined);
+    try {
+      const { contract } = await request<{ contract: ContractData }>(scan.contractId, undefined, 'contracts');
+      if (contract.version !== scan.version || contract.status !== 'APPROVED') {
+        throw new Error('Hợp đồng đã thay đổi. Hãy từ chối bản scan và yêu cầu HR nộp lại.');
+      }
+      setComparison({ scanId: scan.id, contract });
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }
 
   async function openPage(scan: PendingScan, page: number) {
     setError('');
@@ -215,6 +232,10 @@ function PendingScans() {
     const choice = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
     const reason = new FormData(event.currentTarget).get('reason');
     if (!choice) return;
+    if (choice === 'reject' && (typeof reason !== 'string' || !reason.trim())) {
+      setError('Vui lòng nhập lý do để HR biết cần sửa gì khi nộp lại.');
+      return;
+    }
     setError('');
     setBusy(true);
     try {
@@ -222,6 +243,7 @@ function PendingScans() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ approved: choice === 'approve', reason }),
       }, 'contracts');
+      setComparison(undefined);
       await refresh();
     } catch (error) {
       setError(errorText(error));
@@ -235,8 +257,17 @@ function PendingScans() {
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {!scans.length && <p>Không có bản scan chờ duyệt.</p>}
     {scans.map((scan) => <div key={scan.id} className="space-y-2 border-t pt-3">
-      <p className="font-semibold">{scan.contractNumber} · {scan.companyName}</p>
+      <p className="font-semibold">{scan.contractNumber} · v{scan.version} · {scan.companyName}</p>
       <p>Đối chiếu chữ ký của {scan.candidateName} và {scan.signerName} trên bản scan.</p>
+      <button type="button" className="text-blue-700 underline" onClick={() => {
+        if (comparison?.scanId === scan.id) setComparison(undefined);
+        else void openComparison(scan);
+      }}>{comparison?.scanId === scan.id ? 'Ẩn hợp đồng đã thống nhất' : 'Xem hợp đồng đã thống nhất'}</button>
+      {comparison?.scanId === scan.id && (
+        <div className="max-h-[65dvh] overflow-auto rounded-lg border border-slate-200">
+          <ContractDocumentView contract={comparison.contract} showDownloadButton={false} />
+        </div>
+      )}
       <div className="flex flex-wrap gap-3">
         {Array.from({ length: scan.pageCount }, (_, index) => index + 1).map((page) =>
           <button className="text-blue-700 underline" key={page} onClick={() => void openPage(scan, page)}>Tải trang {page}</button>,

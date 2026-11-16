@@ -23,6 +23,7 @@ export interface ContractHistoryItem {
 export interface ContractData {
   id: string;
   contractNumber: string;
+  publicLookupCode?: string;
   applicationId: string;
   offerId?: string | null;
   status: ContractStatus;
@@ -81,6 +82,8 @@ export interface ContractData {
   isWarrantyClaimed?: boolean;
   warrantyClaim?: any;
   histories?: ContractHistoryItem[];
+  allowedActions?: { edit: boolean; review: boolean; signOtp: boolean; submitScan: boolean };
+  scanReview?: { status: 'SCAN_PENDING_REVIEW' | 'SCAN_APPROVED' | 'SCAN_REJECTED'; note?: string | null } | null;
 }
 
 export interface CreateContractInput {
@@ -107,6 +110,7 @@ export interface CreateContractInput {
 export type CreateContractPayload = CreateContractInput;
 
 export interface UpdateContractInput {
+  expectedVersion: number;
   contractType?: ContractType;
   signingMethod?: ContractSigningMethod;
   jobTitle?: string;
@@ -129,13 +133,19 @@ export type UpdateContractPayload = UpdateContractInput;
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
+export class ContractApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     const message = Array.isArray(json.message)
       ? json.message.join(', ')
       : json.message || `Lỗi yêu cầu: ${res.status}`;
-    throw new Error(message);
+    throw new ContractApiError(message, res.status);
   }
   return json as T;
 }
@@ -222,12 +232,15 @@ export async function updateContract(
 export async function sendContract(
   token: string,
   contractId: string,
+  expectedVersion: number,
 ): Promise<ContractData> {
   const res = await fetch(`${API_BASE}/contracts/${contractId}/send`, {
     method: 'POST',
     headers: {
+      'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
+    body: JSON.stringify({ expectedVersion }),
   });
   return handleResponse<ContractData>(res);
 }
@@ -236,6 +249,7 @@ export async function requestContractRevision(
   token: string,
   contractId: string,
   note: string,
+  expectedVersion: number,
 ): Promise<ContractData> {
   const res = await fetch(`${API_BASE}/contracts/${contractId}/request-revision`, {
     method: 'POST',
@@ -243,7 +257,7 @@ export async function requestContractRevision(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ note }),
+    body: JSON.stringify({ note, expectedVersion }),
   });
   return handleResponse<ContractData>(res);
 }
@@ -251,12 +265,15 @@ export async function requestContractRevision(
 export async function approveContract(
   token: string,
   contractId: string,
+  expectedVersion: number,
 ): Promise<ContractData> {
   const res = await fetch(`${API_BASE}/contracts/${contractId}/approve`, {
     method: 'POST',
     headers: {
+      'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
+    body: JSON.stringify({ expectedVersion }),
   });
   return handleResponse<ContractData>(res);
 }
@@ -320,30 +337,15 @@ export interface ContractOtpResponse {
   demoOtp?: string;
 }
 
-export interface PublicContractVerification {
-  verified: boolean;
-  message?: string;
-  contractNumber?: string;
-  jobTitle?: string;
-  status?: ContractStatus;
-  isLegallyBinding?: boolean;
-  sha256Hash?: string | null;
-  candidate?: {
-    fullName: string;
-    signedAt?: string | null;
-    isSigned: boolean;
-    otpVerified: boolean;
-  };
-  employer?: {
-    companyName: string;
-    recruiterName?: string;
-    signedAt?: string | null;
-    isSigned: boolean;
-    otpVerified: boolean;
-  };
-  legalComplianceText?: string;
-  verifiedAt?: string;
-}
+export type PublicContractVerification =
+  | { verified: false; message?: string }
+  | {
+      verified: true;
+      contractNumber: string;
+      status: 'SIGNED' | 'CANCELLED';
+      signingMethod: ContractSigningMethod;
+      signedAt: string;
+    };
 
 export interface ContractSigningReadiness {
   ready: boolean;

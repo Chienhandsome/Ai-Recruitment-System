@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
+export class SmartCaPdfRejectedError extends Error {}
+
 @Injectable()
 export class SmartCaPdfVerifier {
   async verify(input: Buffer, output: Buffer, fingerprints: string[]) {
@@ -18,7 +20,7 @@ export class SmartCaPdfVerifier {
       output.length <= input.length ||
       !output.subarray(0, input.length).equals(input)
     ) {
-      throw new ServiceUnavailableException(
+      throw new SmartCaPdfRejectedError(
         'SmartCA không trả về bản PDF nối tiếp đúng phiên bản.',
       );
     }
@@ -39,12 +41,15 @@ export class SmartCaPdfVerifier {
         ],
         { timeout: 20000, maxBuffer: 8192, windowsHide: true },
       );
-    } catch {
+    } catch (error) {
+      if ((error as { code?: unknown }).code === 42) {
+        throw new SmartCaPdfRejectedError('PDF SmartCA không đạt kiểm tra nội dung hoặc chữ ký.');
+      }
       throw new ServiceUnavailableException(
         'Không xác thực được đầy đủ chữ ký trong PDF SmartCA.',
       );
     } finally {
-      await rm(workspace, { recursive: true, force: true });
+      await rm(workspace, { recursive: true, force: true }).catch(() => undefined);
     }
   }
 }

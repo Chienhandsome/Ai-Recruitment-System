@@ -2,6 +2,7 @@
 import {
   ApplicationProcessingStatus,
   ApplicationStage,
+  ContractStatus,
   HrDecision,
   MatchLevel,
 } from '@prisma/client';
@@ -22,6 +23,8 @@ function createStageDependencies(
     hrNotes: null,
   };
   const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    contract: { findUnique: jest.fn().mockResolvedValue(null) },
     application: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findUniqueOrThrow: jest.fn().mockResolvedValue({
@@ -56,6 +59,23 @@ function createStageDependencies(
 }
 
 describe('ApplicationsService decision workflow', () => {
+  it('blocks leaving OFFERED after signing while the hiring event is pending', async () => {
+    const { prisma, access, tx } = createStageDependencies(ApplicationStage.OFFERED);
+    tx.contract.findUnique.mockResolvedValue({ status: ContractStatus.SIGNED });
+    const service = new ApplicationsService(
+      prisma as never, {} as never, access as never, {} as never, {} as never,
+    );
+
+    await expect(service.updateStage('user-1', 'application-1', {
+      expectedStage: ApplicationStage.OFFERED,
+      targetStage: ApplicationStage.REJECTED,
+      note: 'Recruiter decision',
+    })).rejects.toThrow('Hợp đồng đã ký');
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.application.updateMany).not.toHaveBeenCalled();
+    expect(tx.applicationStatusHistory.create).not.toHaveBeenCalled();
+  });
+
   it('atomically updates stage, HR decision and history', async () => {
     const { prisma, access, tx } = createStageDependencies();
     const service = new ApplicationsService(

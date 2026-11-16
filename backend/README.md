@@ -115,6 +115,7 @@ Chạy migration Prisma trước khi deploy code có enum SmartCA. Chỉ bật t
 - `SMARTCA_TOKEN_KEY` là khóa ngẫu nhiên lưu ngoài repo, mã hóa hex gồm 64 ký tự. Phiên cấp quyền lưu access token đã mã hóa và yêu cầu kết nối lại khi hết hạn.
 - `SMARTCA_NOTIFY_URL` trỏ tới `/api/contracts/smartca/notify` nếu cấu hình nhận thông báo. Backend xác nhận lại bằng `gettraninfo`.
 - `SMARTCA_PYTHON` trỏ tới Python đã cài `scripts/requirements-smartca.txt`. `SMARTCA_TRUST_ROOTS` trỏ tới PEM trust bundle được xác nhận với VNPT. Chạy backend từ thư mục `backend`.
+- Nếu VNPT báo ký thành công nhưng PDF bị từ chối, lượt ký chuyển sang `NEEDS_RECONCILIATION` và lịch sử hợp đồng lưu lý do cùng mã giao dịch. Admin có thể kiểm tra lại giao dịch trong mục Đối soát lượt ký. Sau khi xác nhận với VNPT rằng có thể ký lại, admin nhập kết quả xác nhận và đóng lượt ký có PDF lỗi để người ký mở lượt mới.
 - Cấu hình Supabase Storage riêng tư cho bucket `contract-smartca-private`. Backend lưu PDF gốc và mỗi PDF đã ký, đồng thời chỉ cấp link đọc ngắn hạn cho người có quyền.
 
 MVP yêu cầu HR tải PDF trước khi gửi duyệt. Admin đối chiếu và duyệt dấu vân tay SHA-256 của từng chứng thư theo tài khoản đã xác minh. Doanh nghiệp ký trước, ứng viên ký tiếp trên bản PDF kết quả.
@@ -124,6 +125,8 @@ Luồng hiện chỉ chấp nhận kết quả PDF Base64 từ `documents[0].dat
 ### Đồng bộ tuyển dụng sau khi ký hợp đồng
 
 Áp dụng migration `20261116200000_contract_signed_delivery` trước khi chạy backend mới. Cấu hình RabbitMQ để gửi sự kiện `contracts.signed.v1`. Backend lưu sự kiện khi hoàn tất ký và gửi lại các sự kiện chưa publish mỗi 5 giây. Recruitment ghi kết quả xử lý trong `recruitment_contract_inbox`. Theo dõi outbox chưa publish, các bản ghi `APPLICATION_MISSING` hoặc `STAGE_CONFLICT` và queue `recruitment_contract_signed_dead` để đối soát.
+
+Với `STAGE_CONFLICT`, xác nhận hợp đồng vẫn ở trạng thái `SIGNED` và đối chiếu lý do hồ sơ đã đổi giai đoạn. Nếu nghiệp vụ xác nhận hồ sơ cần được ghi nhận trúng tuyển, khôi phục điều kiện `OFFERED` với offer `ACCEPTED` qua quy trình xử lý dữ liệu nội bộ, rồi phát lại payload gốc từ outbox với cùng `eventId`. Consumer chỉ nhận xử lý lại bản ghi xung đột khớp hợp đồng và hồ sơ. Sau khi thành `APPLIED`, các bản giao trùng sẽ được bỏ qua.
 
 Áp dụng thêm migration `20261116210000_offer_accepted_delivery` khi triển khai luồng tạo nháp mới. Recruitment phát `recruitment.offer.accepted.v1` qua outbox và Contracts lưu dấu nhận theo mã sự kiện. Kiểm tra điều kiện tạo nháp gọi trực tiếp ranh giới Recruitment, nên vẫn hoạt động khi sự kiện chưa tới.
 

@@ -52,6 +52,7 @@ export function SmartCaPanel({ token, contractId, onSigned }: { token: string; c
   const candidate = signing?.attempts.find(attempt => attempt.side === 'CANDIDATE');
   const current = signing?.side === 'EMPLOYER' ? employer : signing?.side === 'CANDIDATE' ? candidate : undefined;
   const waiting = current && ['SUBMITTING', 'PENDING', 'NEEDS_RECONCILIATION'].includes(current.status);
+  const canRefreshAttempt = current?.status === 'PENDING' || current?.status === 'NEEDS_RECONCILIATION';
   const canStart = !!signing?.side && signing?.contractStatus === 'APPROVED'
     && current?.status !== 'SUCCESS' && !waiting
     && (signing.side === 'EMPLOYER' || employer?.status === 'SUCCESS');
@@ -71,18 +72,18 @@ export function SmartCaPanel({ token, contractId, onSigned }: { token: string; c
         })}>{pdfUrl ? 'Làm mới liên kết PDF' : 'Lấy liên kết PDF dùng để ký'}</button>
         {pdfUrl && <a className={styles} href={pdfUrl} target="_blank" rel="noreferrer">Mở PDF dùng để ký</a>}
         <button type="button" className={styles} disabled={busy} onClick={() => void run(async () => {
-          if (current?.status === 'PENDING') {
+          if (canRefreshAttempt) {
             await requestSmartCa<Attempt>(token, `${contractId}/attempts/${current.id}/refresh`, { method: 'POST' });
           }
           const updated = await reload();
-          if (updated.contractStatus === 'SIGNED' || (current?.status === 'PENDING' &&
+          if (updated.contractStatus === 'SIGNED' || (canRefreshAttempt &&
               updated.attempts.some(attempt => attempt.id === current.id && attempt.status === 'SUCCESS'))) {
             setPdfUrl('');
             await onSigned?.();
           }
         })}>Kiểm tra lại</button>
       </div>
-      {(canStart || current?.status === 'PENDING') && (
+      {(canStart || canRefreshAttempt) && (
         <div className="space-y-2">
           <button type="button" className={styles} disabled={busy} onClick={() => void run(async () => {
             setAuthorization(await requestSmartCa<Authorization>(token, `${contractId}/connect`, { method: 'POST' }));

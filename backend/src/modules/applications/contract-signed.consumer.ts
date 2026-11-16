@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { ApplicationStage, HrDecision, JobCloseReason, JobStatus, OfferStatus } from '@prisma/client';
+import { ApplicationStage, ContractStatus, HrDecision, JobCloseReason, JobStatus, OfferStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { contractSignedEventSchema } from '../../infrastructure/rabbitmq/contract-signed.event';
 import { RABBITMQ_QUEUES, RABBITMQ_ROUTING_KEYS } from '../../infrastructure/rabbitmq/rabbitmq.constants';
@@ -33,7 +33,18 @@ export class RecruitmentContractSignedConsumer implements OnApplicationBootstrap
         data: { eventId, contractId, applicationId, outcome: 'PENDING' },
         skipDuplicates: true,
       });
-      if (!inserted.count) return 'DUPLICATE';
+      if (!inserted.count) {
+        const contract = await tx.contract.findFirst({
+          where: { id: contractId, applicationId, status: ContractStatus.SIGNED },
+          select: { id: true },
+        });
+        if (!contract) return 'DUPLICATE';
+        const reclaimed = await tx.recruitmentContractInbox.updateMany({
+          where: { eventId, contractId, applicationId, outcome: 'STAGE_CONFLICT' },
+          data: { outcome: 'PENDING' },
+        });
+        if (!reclaimed.count) return 'DUPLICATE';
+      }
 
       const application = await tx.application.findUnique({
         where: { id: applicationId },

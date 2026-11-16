@@ -84,6 +84,24 @@ export class SmartCaController {
     await this.service.recover(attemptId, tranId.trim());
   }
 
+  @Post('admin/reconcile/:attemptId/close-rejected-pdf')
+  @Roles('ADMIN')
+  @HttpCode(204)
+  async closeRejectedPdf(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('attemptId', ParseUUIDPipe) attemptId: string,
+    @Body('tranId') tranId: unknown,
+    @Body('note') note: unknown,
+  ) {
+    if (typeof tranId !== 'string' || !tranId.trim() || tranId.length > 200) {
+      throw new BadRequestException('Mã giao dịch VNPT không hợp lệ.');
+    }
+    if (typeof note !== 'string' || !note.trim() || note.length > 500) {
+      throw new BadRequestException('Ghi kết quả đối soát với VNPT, tối đa 500 ký tự.');
+    }
+    await this.service.closeRejectedPdf(user.id, attemptId, tranId.trim(), note.trim());
+  }
+
   @Post('admin/bindings/:userId')
   @Roles('ADMIN')
   bind(

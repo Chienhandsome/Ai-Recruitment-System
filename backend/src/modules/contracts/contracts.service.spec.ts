@@ -6,6 +6,7 @@ import {
   ContractStatus,
   JobCloseReason,
   JobStatus,
+  OfferStatus,
   Prisma,
   WarrantyClaimStatus,
 } from '@prisma/client';
@@ -34,6 +35,7 @@ describe('ContractsService concurrency & transaction safety', () => {
     employerSignerUserAgent: null as string | null,
     employerOtpVerifiedAt: null as Date | null,
     auditCertificate: null as any,
+    histories: [],
     application: {
       id: 'app-1',
       candidate: {
@@ -80,6 +82,7 @@ describe('ContractsService concurrency & transaction safety', () => {
         id: 'app-1',
         jobId: 'job-1',
         currentStage: ApplicationStage.OFFERED,
+        offer: { status: OfferStatus.ACCEPTED },
         job: contractRow.application.job,
       },
     };
@@ -613,6 +616,28 @@ describe('ContractsService concurrency & transaction safety', () => {
         { ip: '127.0.0.1', userAgent: 'Jest' },
       ),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('rolls back the final OTP signature when recruitment rejected the application first', async () => {
+    const { service, prisma, mutateContract, getState, queryRawCalls } = buildServiceHarness();
+    mutateContract({
+      employerSignatureUrl: 'data:image/png;base64,emp',
+      employerSignedAt: new Date(),
+    });
+    getState().appRows['app-1'].currentStage = ApplicationStage.REJECTED;
+
+    await expect(service.eSignContract(
+      'cand-user-1',
+      'contract-1',
+      { otpCode: '123456', signatureDataUrl: 'data:image/png;base64,cand' },
+      { ip: '127.0.0.1', userAgent: 'Jest' },
+    )).rejects.toThrow('Hồ sơ phải ở giai đoạn đề nghị');
+
+    expect(queryRawCalls[0]).toContain('FOR UPDATE OF a');
+    expect(queryRawCalls[1]).toContain('FROM contracts WHERE');
+    expect(getState().contractRow.status).toBe(ContractStatus.APPROVED);
+    expect(getState().otpRow.isUsed).toBe(false);
+    expect(prisma.contractSignedOutbox.create).not.toHaveBeenCalled();
   });
 
   it('stores PDF and >6MB contract scan pages in shared object storage with SHA-256 checksums and streams without local disk', async () => {

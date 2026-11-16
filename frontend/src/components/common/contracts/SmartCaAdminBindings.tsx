@@ -41,14 +41,19 @@ export function SmartCaAdminBindings({ token }: { token: string }) {
   async function reconcile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const close = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'close';
+    const attemptId = encodeURIComponent(String(data.get('attemptId')).trim());
+    const tranId = String(data.get('tranId')).trim();
+    const note = String(data.get('note')).trim();
     setBusy(true);
     setMessage('');
     try {
-      await requestSmartCa(token, `admin/reconcile/${encodeURIComponent(String(data.get('attemptId')).trim())}`, {
-        method: 'POST', body: JSON.stringify({ tranId: String(data.get('tranId')).trim() }),
+      if (close && !note) throw new Error('Ghi kết quả đối soát với VNPT trước khi đóng lượt ký.');
+      await requestSmartCa(token, `admin/reconcile/${attemptId}${close ? '/close-rejected-pdf' : ''}`, {
+        method: 'POST', body: JSON.stringify(close ? { tranId, note } : { tranId }),
       });
       setFailed(false);
-      setMessage('VNPT đã xác nhận mã giao dịch. Kiểm tra lại trạng thái hợp đồng.');
+      setMessage(close ? 'Đã đóng lượt ký. Người ký có thể tạo lượt mới.' : 'Đã đối soát giao dịch. Kiểm tra lại trạng thái hợp đồng.');
     } catch (error) {
       setFailed(true);
       setMessage(error instanceof Error ? error.message : 'Không thể đối soát lượt ký.');
@@ -75,7 +80,11 @@ export function SmartCaAdminBindings({ token }: { token: string }) {
         <p className="font-medium">Đối soát lượt ký</p>
         <label className="block">Mã lượt ký<input name="attemptId" required className="mt-1 block w-full rounded border border-slate-300 px-2 py-1.5" /></label>
         <label className="block">Mã giao dịch do VNPT cấp<input name="tranId" required maxLength={200} className="mt-1 block w-full rounded border border-slate-300 px-2 py-1.5" /></label>
-        <button type="submit" disabled={busy} className="rounded-lg border border-slate-300 px-3 py-2 font-medium">Đối soát với VNPT</button>
+        <label className="block">Kết quả đối soát xác nhận có thể ký lại<textarea name="note" maxLength={500} className="mt-1 block w-full rounded border border-slate-300 px-2 py-1.5" /></label>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" value="reconcile" disabled={busy} className="rounded-lg border border-slate-300 px-3 py-2 font-medium">Đối soát với VNPT</button>
+          <button type="submit" value="close" disabled={busy} className="rounded-lg border border-slate-300 px-3 py-2 font-medium">Đóng lượt ký có PDF lỗi</button>
+        </div>
       </form>
       {message && <p className="mt-3" role={failed ? 'alert' : 'status'}>{message}</p>}
     </details>

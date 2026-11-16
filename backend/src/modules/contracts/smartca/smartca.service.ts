@@ -12,7 +12,7 @@ import { PrismaService } from '../../../database/prisma.service';
 import { SupabaseStorageService } from '../../../infrastructure/supabase/supabase-storage.service';
 import { ContractsService } from '../contracts.service';
 import { sha256, SmartCaGateway } from './smartca.gateway';
-import { SmartCaPdfVerifier } from './smartca-pdf-verifier.service';
+import { SmartCaPdfRejectedError, SmartCaPdfVerifier } from './smartca-pdf-verifier.service';
 
 const BUCKET = 'contract-smartca-private';
 const MAX_PDF = 15 * 1024 * 1024;
@@ -359,15 +359,44 @@ export class SmartCaService {
   async recover(attemptId: string, tranId: string) {
     this.gateway.assertEnabled();
     await this.notify(attemptId, tranId);
-    const attempt = await this.prisma.smartCaAttempt.findUnique({
-      where: { id: attemptId },
-      select: { tranId: true },
-    });
+    const attempt = await this.prisma.smartCaAttempt.findUnique({ where: { id: attemptId } });
     if (attempt?.tranId !== tranId) {
       throw new ConflictException(
         'VNPT chưa xác nhận mã giao dịch này cho lượt ký.',
       );
     }
+    if (attempt.status === 'NEEDS_RECONCILIATION') {
+      const result = await this.reconcile(attempt);
+      if (result.status === 'NEEDS_RECONCILIATION') {
+        throw new ConflictException('PDF chưa đạt xác thực. Đối chiếu kết quả với VNPT trước khi mở lượt ký mới.');
+      }
+    }
+  }
+
+  async closeRejectedPdf(adminId: string, attemptId: string, tranId: string, note: string) {
+    this.gateway.assertEnabled();
+    await this.prisma.$transaction(async (tx) => {
+      const attempt = await tx.smartCaAttempt.findUnique({
+        where: { id: attemptId },
+        select: { contractId: true },
+      });
+      if (!attempt) throw new NotFoundException('Không tìm thấy lượt ký.');
+      await tx.$queryRaw`SELECT id FROM contracts WHERE id = ${attempt.contractId} FOR UPDATE`;
+      const result = await tx.smartCaAttempt.updateMany({
+        where: { id: attemptId, tranId, status: 'NEEDS_RECONCILIATION', activeKey: { not: null } },
+        data: { status: 'FAILED', activeKey: null, completedAt: new Date() },
+      });
+      if (!result.count) throw new ConflictException('Lượt ký không còn chờ đối soát hoặc mã giao dịch không khớp.');
+      await tx.contractHistory.create({
+        data: {
+          contractId: attempt.contractId,
+          performedByUserId: adminId,
+          action: 'SMARTCA_PDF_REJECTION_RESOLVED',
+          note,
+          snapshot: { attemptId, tranId },
+        },
+      });
+    });
   }
 
   private async reconcile(attempt: Prisma.SmartCaAttemptGetPayload<object>) {
@@ -379,7 +408,7 @@ export class SmartCaService {
       createdAt: attempt.createdAt,
       completedAt: attempt.completedAt,
     };
-    if (attempt.status !== 'PENDING' || !tranId) return existing;
+    if (!tranId || (attempt.status !== 'PENDING' && attempt.status !== 'NEEDS_RECONCILIATION')) return existing;
     const token = await this.token(attempt.userId, contractId);
     const result = await this.gateway.transaction(token, tranId);
     if (
@@ -401,7 +430,7 @@ export class SmartCaService {
       const status = terminal[result.tranStatus];
       if (status) {
         await this.prisma.smartCaAttempt.updateMany({
-          where: { id, status: 'PENDING' },
+          where: { id, status: attempt.status },
           data: { status, activeKey: null, completedAt: new Date() },
         });
       }
@@ -414,13 +443,13 @@ export class SmartCaService {
       result.documents?.length === 1
         ? result.documents[0].dataSigned
         : undefined;
-    if (
-      typeof output !== 'string' ||
-      output.length > Math.ceil(MAX_PDF / 3) * 4
-    ) {
+    if (typeof output !== 'string') {
       throw new ServiceUnavailableException(
         'SmartCA chưa trả về PDF đã ký ở định dạng tích hợp.',
       );
+    }
+    if (output.length > Math.ceil(MAX_PDF / 3) * 4) {
+      return this.flagRejectedPdf(attempt, 'INVALID_PDF');
     }
     const ctx = await this.contracts.smartCaSigningContext(
       attempt.userId,
@@ -428,7 +457,6 @@ export class SmartCaService {
     );
     if (ctx.termsKey !== attempt.termsKey)
       throw new ConflictException('Phiên bản hợp đồng đã thay đổi.');
-    const bytes = this.pdf(Buffer.from(output, 'base64'));
     const first = await this.employerSuccess(contractId, attempt.termsKey);
     const source = await this.source(ctx.contract.contractPdfUrl);
     if (ctx.sourcePdfHash && source.sha256 !== ctx.sourcePdfHash) {
@@ -439,18 +467,32 @@ export class SmartCaService {
     if (!inputPath || (attempt.side === 'CANDIDATE' && !first)) {
       throw new ConflictException('Thiếu bản PDF đầu vào đã được xác nhận.');
     }
-    await this.verifier.verify(
-      await this.read(inputPath, attempt.inputSha256),
-      bytes,
-      attempt.side === 'EMPLOYER'
-        ? [attempt.fingerprint]
-        : [first!.fingerprint, attempt.fingerprint],
-    );
+    const input = await this.read(inputPath, attempt.inputSha256);
+    let bytes: Buffer;
+    try {
+      bytes = this.pdf(Buffer.from(output, 'base64'));
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) throw error;
+      return this.flagRejectedPdf(attempt, 'INVALID_PDF');
+    }
+    try {
+      await this.verifier.verify(
+        input,
+        bytes,
+        attempt.side === 'EMPLOYER'
+          ? [attempt.fingerprint]
+          : [first!.fingerprint, attempt.fingerprint],
+      );
+    } catch (error) {
+      if (!(error instanceof SmartCaPdfRejectedError)) throw error;
+      return this.flagRejectedPdf(attempt, 'VERIFICATION_FAILED');
+    }
     const outputPath = `signed/${id}-${randomUUID()}.pdf`;
     const outputSha256 = sha256(bytes);
     await this.store(outputPath, bytes);
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
+        await this.contracts.lockApplicationForSigning(tx, contractId);
         await tx.$queryRaw`SELECT id FROM contracts WHERE id = ${contractId} FOR UPDATE`;
         if (attempt.side === 'CANDIDATE' && first) {
           await this.assertEmployerEvidence(tx, first, ctx.evidence, true);
@@ -463,7 +505,7 @@ export class SmartCaService {
           );
         }
         const saved = await tx.smartCaAttempt.updateMany({
-          where: { id, status: 'PENDING' },
+          where: { id, status: attempt.status },
           data: {
             status: 'SUCCESS',
             outputPath,
@@ -490,6 +532,34 @@ export class SmartCaService {
     }
     return this.prisma.smartCaAttempt.findUniqueOrThrow({
       where: { id },
+      select: statusFields,
+    });
+  }
+
+  private async flagRejectedPdf(
+    attempt: Prisma.SmartCaAttemptGetPayload<object>,
+    reason: 'INVALID_PDF' | 'VERIFICATION_FAILED',
+  ) {
+    if (attempt.status === 'PENDING') {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM contracts WHERE id = ${attempt.contractId} FOR UPDATE`;
+        const flagged = await tx.smartCaAttempt.updateMany({
+          where: { id: attempt.id, status: 'PENDING' },
+          data: { status: 'NEEDS_RECONCILIATION' },
+        });
+        if (!flagged.count) return;
+        await tx.contractHistory.create({
+          data: {
+            contractId: attempt.contractId,
+            action: 'SMARTCA_PDF_REJECTED',
+            note: reason,
+            snapshot: { attemptId: attempt.id, tranId: attempt.tranId },
+          },
+        });
+      });
+    }
+    return this.prisma.smartCaAttempt.findUniqueOrThrow({
+      where: { id: attempt.id },
       select: statusFields,
     });
   }

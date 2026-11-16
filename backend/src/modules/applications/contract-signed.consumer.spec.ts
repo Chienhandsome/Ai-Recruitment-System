@@ -9,7 +9,9 @@ function setup() {
     recruitmentContractInbox: {
       createMany: jest.fn().mockResolvedValue({ count: 1 }),
       update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
+    contract: { findFirst: jest.fn().mockResolvedValue({ id: event.contractId }) },
     application: {
       findUnique: jest.fn().mockResolvedValue({ jobId: 'job-1', currentStage: ApplicationStage.OFFERED }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -46,6 +48,20 @@ describe('RecruitmentContractSignedConsumer', () => {
     tx.recruitmentContractInbox.createMany.mockResolvedValue({ count: 0 });
     await consumer.handle(event);
     expect(tx.application.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('reapplies a reconciled stage conflict only once', async () => {
+    const { tx, consumer } = setup();
+    tx.recruitmentContractInbox.createMany.mockResolvedValue({ count: 0 });
+    tx.recruitmentContractInbox.updateMany.mockResolvedValueOnce({ count: 1 });
+    await consumer.handle(event);
+    await consumer.handle(event);
+    expect(tx.recruitmentContractInbox.updateMany).toHaveBeenCalledWith({
+      where: { eventId: event.eventId, contractId: event.contractId, applicationId: event.applicationId, outcome: 'STAGE_CONFLICT' },
+      data: { outcome: 'PENDING' },
+    });
+    expect(tx.applicationStatusHistory.create).toHaveBeenCalledTimes(1);
+    expect(tx.jobPosting.update).toHaveBeenCalledTimes(1);
   });
 
   it('records a withdrawn application for reconciliation without creating hiring history', async () => {

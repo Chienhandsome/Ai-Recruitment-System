@@ -12,6 +12,7 @@ import {
   AiInterviewStatus,
   ApplicationProcessingStatus,
   ApplicationStage,
+  ContractStatus,
   InterviewStatus,
   JobStatus,
   NotificationStatus,
@@ -1101,6 +1102,9 @@ export class ApplicationsService {
     const hrDecision = hrDecisionForStage(dto.targetStage);
 
     const result = await this.prisma.$transaction(async (prisma) => {
+      if (dto.expectedStage === ApplicationStage.OFFERED) {
+        await this.assertNoSignedContract(prisma, applicationId);
+      }
       const updated = await prisma.application.updateMany({
         where: {
           id: applicationId,
@@ -1286,6 +1290,17 @@ export class ApplicationsService {
     return this.withdraw(userId, applicationId);
   }
 
+  private async assertNoSignedContract(tx: Prisma.TransactionClient, applicationId: string) {
+    await tx.$queryRaw`SELECT id FROM applications WHERE id = ${applicationId} FOR UPDATE`;
+    const contract = await tx.contract.findUnique({
+      where: { applicationId },
+      select: { status: true },
+    });
+    if (contract?.status === ContractStatus.SIGNED) {
+      throw new ConflictException('Hợp đồng đã ký. Không thể thay đổi giai đoạn hồ sơ.');
+    }
+  }
+
   async withdraw(userId: string, applicationId: string) {
     const candidateId = await this.accessService.candidateProfileId(userId);
     const application = await this.prisma.application.findFirst({
@@ -1325,6 +1340,9 @@ export class ApplicationsService {
     const hrDecision = hrDecisionForStage(ApplicationStage.WITHDRAWN);
 
     const result = await this.prisma.$transaction(async (prisma) => {
+      if (previousStage === ApplicationStage.OFFERED) {
+        await this.assertNoSignedContract(prisma, applicationId);
+      }
       const updated = await prisma.application.updateMany({
         where: {
           id: applicationId,

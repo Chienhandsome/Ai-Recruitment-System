@@ -23,6 +23,7 @@ import {
   HrDecision,
   JobCloseReason,
   JobStatus,
+  OfferStatus,
   Prisma,
   WarrantyClaimStatus,
   WarrantyCompensationType,
@@ -305,16 +306,28 @@ export class ContractsService {
     return `HDLD-${dateStr}-${randomSuffix}`;
   }
 
-  /**
-   * Helper: Finalize application stage to HIRED and check job quota auto-close
-   * Triggered only when the contract is officially SIGNED by both parties.
-   */
-  private recordContractSigned(
+  async lockApplicationForSigning(tx: Prisma.TransactionClient, contractId: string) {
+    await tx.$queryRaw`
+      SELECT a.id FROM applications a
+      JOIN contracts c ON c.application_id = a.id
+      WHERE c.id = ${contractId} FOR UPDATE OF a
+    `;
+  }
+
+  private async recordContractSigned(
     tx: Prisma.TransactionClient,
     contractId: string,
     applicationId: string,
     actorId: string,
   ) {
+    const application = await tx.application.findUnique({
+      where: { id: applicationId },
+      select: { currentStage: true, offer: { select: { status: true } } },
+    });
+    if (application?.currentStage !== ApplicationStage.OFFERED
+      || application.offer?.status !== OfferStatus.ACCEPTED) {
+      throw new ConflictException('Hồ sơ phải ở giai đoạn đề nghị và đã chấp nhận offer để hoàn tất ký hợp đồng.');
+    }
     return tx.contractSignedOutbox.create({ data: { contractId, applicationId, actorId } });
   }
 
@@ -370,6 +383,9 @@ export class ContractsService {
     const { isCandidate, isRecruiter } = access;
     if (isCandidate && !isRecruiter && contract.status === ContractStatus.DRAFT) {
       throw new NotFoundException('Hợp đồng chưa được gửi.');
+    }
+    if (!access.isAdmin) {
+      contract.histories = contract.histories.filter(({ action }) => !action.startsWith('SMARTCA_PDF_'));
     }
     return { contract, ...access };
   }
@@ -555,7 +571,10 @@ export class ContractsService {
 
     const scan = contract.histories.find(({ action }) => ['SCAN_PENDING_REVIEW', 'SCAN_APPROVED', 'SCAN_REJECTED'].includes(action));
     const scanReview = scan ? { status: scan.action, note: isRecruiter || isAdmin ? scan.note : null } : null;
-    const histories = contract.histories.map((history) => {
+    const visibleHistories = isAdmin
+      ? contract.histories
+      : contract.histories.filter(({ action }) => !action.startsWith('SMARTCA_PDF_'));
+    const histories = visibleHistories.map((history) => {
       if (!history.action.startsWith('SCAN_')) return history;
       return { ...history, snapshot: null, note: isRecruiter || isAdmin ? history.note : null };
     });
@@ -1021,6 +1040,7 @@ export class ContractsService {
       const review = await tx.contractHistory.findUnique({ where: { id: reviewId } });
       if (!review || review.action !== 'SCAN_PENDING_REVIEW') throw new NotFoundException('Không tìm thấy bản scan chờ duyệt.');
       if (review.performedByUserId === adminId) throw new ForbiddenException('Không thể tự duyệt bản scan của mình.');
+      if (approved) await this.lockApplicationForSigning(tx, review.contractId);
       await tx.$queryRaw`SELECT id FROM contracts WHERE id = ${review.contractId} FOR UPDATE`;
       const decision = await tx.contractHistory.updateMany({
         where: { id: reviewId, action: 'SCAN_PENDING_REVIEW' },
@@ -1539,10 +1559,8 @@ export class ContractsService {
     // 2. Lock contract row, consume OTP, compute seal from latest state, update with optimistic version & finalize
     const { updated, freshContract, willBeFullySigned, sha256Seal } =
       await this.prisma.$transaction(async (tx) => {
-        if ((tx as any).$queryRaw) {
-          await (tx as any)
-            .$queryRaw`SELECT id FROM contracts WHERE id = ${contractId} FOR UPDATE`;
-        }
+        await this.lockApplicationForSigning(tx, contractId);
+        await tx.$queryRaw`SELECT id FROM contracts WHERE id = ${contractId} FOR UPDATE`;
 
         const fresh = await tx.contract.findUnique({
           where: { id: contractId },

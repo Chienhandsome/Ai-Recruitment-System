@@ -42,11 +42,13 @@ import {
   type ContractSigningMethod,
   type ContractStatus,
   type ContractForensicDossier,
+  type ContractScanPage,
   type WarrantyClaimInfo,
   type WarrantyClaimStatus,
   getAdminContracts,
   getContractForensics,
   getAdminWarrantyClaims,
+  openContractScanPage,
 } from '@/lib/contract-api';
 import { AdminWarrantyReviewModal } from '@/components/admin/contracts/AdminWarrantyReviewModal';
 
@@ -124,6 +126,8 @@ export default function AdminContractsPage() {
         setToken(session.access_token);
         loadContracts(session.access_token, methodFilter, statusFilter, searchTerm);
         loadWarrantyClaims(session.access_token, warrantyStatusFilter, warrantySearch);
+      } else {
+        setLoading(false);
       }
     });
   }, []);
@@ -897,36 +901,63 @@ export default function AdminContractsPage() {
                               Xem bản soạn thảo gốc
                             </button>
                             {dossier.forensicSummary.signedPdfUrl && (
-                              <a
-                                href={dossier.forensicSummary.signedPdfUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition"
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const pages = (
+                                    dossier.contract?.auditCertificate as { manualScan?: { pages?: ContractScanPage[] } } | undefined
+                                  )?.manualScan?.pages;
+                                  const firstPage = pages?.[0]?.pageNumber ?? 1;
+                                  void openContractScanPage(
+                                    token,
+                                    dossier.contract.id,
+                                    firstPage,
+                                    dossier.forensicSummary.signedPdfUrl,
+                                  ).catch((err) => {
+                                    toast.error(err instanceof Error ? err.message : 'Không thể mở bản scan hợp đồng.');
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition cursor-pointer"
                               >
                                 <ExternalLink className="size-3.5" />
                                 Mở bản scan gốc
-                              </a>
+                              </button>
                             )}
                           </div>
                         </div>
 
                         {/* If multiple pages are uploaded */}
-                        {(dossier.contract?.auditCertificate as any)?.manualScan?.pages && (dossier.contract?.auditCertificate as any)?.manualScan?.pages?.length > 0 && (
-                          <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                            <span className="text-2xs font-bold text-slate-500">Các trang ảnh đã niêm phong:</span>
-                            {(dossier.contract?.auditCertificate as any)?.manualScan?.pages.map((p: any, idx: number) => (
-                              <a
-                                key={idx}
-                                href={p.url || p.dataUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-2xs font-bold text-[#2563EB] hover:bg-blue-100 transition"
-                              >
-                                Trang {p.pageNumber || idx + 1}
-                              </a>
-                            ))}
-                          </div>
-                        )}
+                        {(() => {
+                          const manualPages = (
+                            dossier.contract?.auditCertificate as { manualScan?: { pages?: ContractScanPage[] } } | undefined
+                          )?.manualScan?.pages;
+                          if (!manualPages?.length) return null;
+                          return (
+                            <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                              <span className="text-2xs font-bold text-slate-500">Các trang ảnh đã niêm phong:</span>
+                              {manualPages.map((p, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => {
+                                    const pageNumber = p.pageNumber || idx + 1;
+                                    void openContractScanPage(
+                                      token,
+                                      dossier.contract.id,
+                                      pageNumber,
+                                      p.dataUrl || p.url,
+                                    ).catch((err) => {
+                                      toast.error(err instanceof Error ? err.message : `Không thể mở trang ${pageNumber}.`);
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-2xs font-bold text-[#2563EB] hover:bg-blue-100 transition cursor-pointer"
+                                >
+                                  Trang {p.pageNumber || idx + 1}
+                                </button>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Advisory Notice when Scan is Blurry or Illegible */}

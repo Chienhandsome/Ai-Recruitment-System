@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
+import { SkipThrottle } from '@nestjs/throttler';
 import { AppService } from './app.service';
 import { PrismaService } from './database/prisma.service';
 import { SupabaseStorageService } from './infrastructure/supabase/supabase-storage.service';
@@ -26,6 +27,7 @@ export class AppController {
   }
 
   @Get('health')
+  @SkipThrottle()
   @ApiOperation({ summary: 'System-wide health check endpoint' })
   @ApiResponse({
     status: 200,

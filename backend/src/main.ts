@@ -26,6 +26,13 @@ async function bootstrap() {
         : ['log', 'warn', 'error', 'debug', 'verbose'],
   });
 
+  // Trust single reverse-proxy hop (Render / Nginx) so req.ip reflects the real client IP for rate limiting
+  const httpAdapter = app.getHttpAdapter();
+  const instance = httpAdapter.getInstance?.();
+  if (instance && typeof instance.set === 'function') {
+    instance.set('trust proxy', 1);
+  }
+
   // 1. Configure Global Prefix
   app.setGlobalPrefix('api');
 

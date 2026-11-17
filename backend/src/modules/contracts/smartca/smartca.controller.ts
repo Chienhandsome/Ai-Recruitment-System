@@ -14,6 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { SkipThrottle } from '@nestjs/throttler';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Public } from '../../auth/decorators/public.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -63,6 +64,7 @@ export class SmartCaController {
 
   @Public()
   @Post('notify')
+  @SkipThrottle()
   @HttpCode(204)
   async notify(
     @Body('refTranId', ParseUUIDPipe) refTranId: string,

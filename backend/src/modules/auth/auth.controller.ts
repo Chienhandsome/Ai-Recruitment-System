@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -25,6 +26,7 @@ export class AuthController {
 
   @Post('bootstrap')
   @Bootstrap()
+  @Throttle({ short: { ttl: 10_000, limit: 5 }, medium: { ttl: 60_000, limit: 15 } })
   @ApiOperation({
     summary: 'Create or refresh the application profile for a Supabase user',
   })

@@ -8,6 +8,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { requireSupabasePublicConfig } from "@/lib/supabase/config";
 import type { PublicSignupRole } from "@/types/auth";
 
+export const dynamic = "force-dynamic";
+
 function parseRole(value: string | null): PublicSignupRole | undefined {
   return value === "CANDIDATE" || value === "RECRUITER" ? value : undefined;
 }

@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { PrismaModule } from './database/prisma.module';
 import { SupabaseModule } from './infrastructure/supabase/supabase.module';
 import { RabbitMQModule } from './infrastructure/rabbitmq/rabbitmq.module';
@@ -38,6 +41,29 @@ import { DisputesModule } from './modules/disputes/disputes.module';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const readPositiveInt = (key: string, fallback: number) => {
+          const parsed = Number(config.get<string>(key));
+          return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+        };
+        return {
+          throttlers: [
+            {
+              name: 'short',
+              ttl: readPositiveInt('THROTTLE_SHORT_TTL_MS', 1_000),
+              limit: readPositiveInt('THROTTLE_SHORT_LIMIT', 20),
+            },
+            {
+              name: 'medium',
+              ttl: readPositiveInt('THROTTLE_MEDIUM_TTL_MS', 60_000),
+              limit: readPositiveInt('THROTTLE_MEDIUM_LIMIT', 120),
+            },
+          ],
+        };
+      },
+    }),
     ScheduleModule.forRoot(),
     JobCacheModule,
     CacheModule.register({
@@ -72,6 +98,12 @@ import { DisputesModule } from './modules/disputes/disputes.module';
     TalentInvitationsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: AppThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

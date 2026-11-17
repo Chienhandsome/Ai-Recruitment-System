@@ -109,10 +109,14 @@ export function CreateOrEditContractModal({
           : new Date().toISOString().split('T')[0];
         setStartDate(defaultStart);
 
-        // Default 1 year end date
+        // Default 1 year end date (guard against malformed offer startDate)
         const d = new Date(defaultStart);
-        d.setFullYear(d.getFullYear() + 1);
-        setEndDate(d.toISOString().split('T')[0]);
+        if (!Number.isNaN(d.getTime())) {
+          d.setFullYear(d.getFullYear() + 1);
+          setEndDate(d.toISOString().split('T')[0]);
+        } else {
+          setEndDate('');
+        }
 
         setWorkLocation(offerData?.workLocation || '');
         setWorkingHours('Thứ 2 - Thứ 6 (8h30 - 17h30)');
@@ -128,6 +132,16 @@ export function CreateOrEditContractModal({
       setActiveTab(readOnly ? 'preview' : 'form');
     }
   }, [isOpen, existingContract, offerData, readOnly]);
+
+  // Keep all hooks unconditionally before the early return so toggling `isOpen` preserves hook order.
+  useEffect(() => {
+    if (!isOpen || !token) return;
+    const controller = new AbortController();
+    void requestSmartCa<{ enabled: boolean }>(token, 'availability', { signal: controller.signal })
+      .then((result) => setSmartCaEnabled(result.enabled))
+      .catch(() => { if (!controller.signal.aborted) setSmartCaEnabled(false); });
+    return () => controller.abort();
+  }, [isOpen, token]);
 
   if (!isOpen) return null;
 
@@ -183,15 +197,6 @@ export function CreateOrEditContractModal({
   const documentContract: ContractData =
     readOnly && existingContract ? existingContract : previewContract;
 
-  useEffect(() => {
-    if (!isOpen || !token) return;
-    const controller = new AbortController();
-    void requestSmartCa<{ enabled: boolean }>(token, 'availability', { signal: controller.signal })
-      .then((result) => setSmartCaEnabled(result.enabled))
-      .catch(() => { if (!controller.signal.aborted) setSmartCaEnabled(false); });
-    return () => controller.abort();
-  }, [isOpen, token]);
-
   async function previewSmartCaPdf() {
     if (!existingContract?.id) return;
     const popup = window.open('', '_blank');
@@ -239,15 +244,28 @@ export function CreateOrEditContractModal({
     }
   };
 
-  const handleSaveDraft = async () => {
+  const validateContractForm = (): boolean => {
     if (!salary || isNaN(Number(salary)) || Number(salary) <= 0) {
       toast.error('Vui lòng nhập mức lương hợp lệ.');
-      return;
+      return false;
     }
     if (!startDate) {
       toast.error('Vui lòng chọn ngày bắt đầu làm việc.');
-      return;
+      return false;
     }
+    if (!Number.isInteger(probationMonths) || probationMonths < 0 || probationMonths > 6) {
+      toast.error('Thời gian thử việc phải từ 0 đến 6 tháng theo Điều 25 Bộ luật Lao động 2019.');
+      return false;
+    }
+    if (!Number.isInteger(probationSalaryRate) || probationSalaryRate < 85 || probationSalaryRate > 100) {
+      toast.error('Mức hưởng lương thử việc phải từ 85% đến 100% theo Điều 26 Bộ luật Lao động 2019.');
+      return false;
+    }
+    return true;
+  };
+
+  const handleSaveDraft = async () => {
+    if (!validateContractForm()) return;
 
     setSubmitting(true);
     try {
@@ -296,14 +314,7 @@ export function CreateOrEditContractModal({
   };
 
   const handleSendToCandidate = async () => {
-    if (!salary || isNaN(Number(salary)) || Number(salary) <= 0) {
-      toast.error('Vui lòng nhập mức lương hợp lệ.');
-      return;
-    }
-    if (!startDate) {
-      toast.error('Vui lòng chọn ngày bắt đầu làm việc.');
-      return;
-    }
+    if (!validateContractForm()) return;
     if (!recruiterAgreedCompliance) {
       toast.error('Vui lòng tích chọn cam kết tuân thủ Bộ luật Lao động 2019 và Quy chuẩn tuyển dụng minh bạch.');
       return;
@@ -666,7 +677,7 @@ export function CreateOrEditContractModal({
                     <input
                       type="number"
                       min={0}
-                      max={12}
+                      max={6}
                       value={probationMonths}
                       onChange={(e) => setProbationMonths(Number(e.target.value))}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
@@ -674,11 +685,11 @@ export function CreateOrEditContractModal({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Hưởng lương thử việc (%)
+                      Hưởng lương thử việc (%, tối thiểu 85%)
                     </label>
                     <input
                       type="number"
-                      min={50}
+                      min={85}
                       max={100}
                       value={probationSalaryRate}
                       onChange={(e) => setProbationSalaryRate(Number(e.target.value))}

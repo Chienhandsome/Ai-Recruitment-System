@@ -6,6 +6,8 @@ import {
 } from "@/lib/auth-api";
 import { createClient } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 const supportedTypes = new Set<EmailOtpType>([
   "invite",
   "recovery",

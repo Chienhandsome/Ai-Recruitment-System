@@ -15,6 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import type { Express, Response } from 'express';
 import {
   ApiBearerAuth,
@@ -45,6 +46,7 @@ export class DisputesController {
   constructor(private readonly disputesService: DisputesService) {}
 
   @Post('upload-evidence')
+  @Throttle({ short: { ttl: 10_000, limit: 3 }, medium: { ttl: 60_000, limit: 15 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Upload tamper-proof evidence files or images (max 15MB each, up to 10 files)' })
   @ApiConsumes('multipart/form-data')
@@ -71,6 +73,7 @@ export class DisputesController {
   }
 
   @Post()
+  @Throttle({ short: { ttl: 10_000, limit: 3 }, medium: { ttl: 60_000, limit: 15 } })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Submit a new dispute or report against offer/contract/recruiter' })
   createDispute(

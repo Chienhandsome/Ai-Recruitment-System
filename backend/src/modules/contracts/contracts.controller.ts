@@ -19,6 +19,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import {
   ContractSigningMethod,
@@ -328,6 +329,7 @@ export class ContractsController {
 
   @Post(':id/request-otp')
   @Roles('RECRUITER', 'CANDIDATE')
+  @Throttle({ short: { ttl: 10_000, limit: 2 }, medium: { ttl: 60_000, limit: 5 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request 6-digit OTP code to verify signer identity before e-signing' })
   requestContractOtp(
@@ -340,6 +342,7 @@ export class ContractsController {
 
   @Post(':id/e-sign')
   @Roles('RECRUITER', 'CANDIDATE')
+  @Throttle({ short: { ttl: 10_000, limit: 3 }, medium: { ttl: 60_000, limit: 10 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Sign contract electronically with digital signature & OTP verification (DocuSign Model)' })
   eSignContract(
@@ -359,6 +362,7 @@ export class ContractsController {
 
   @Public()
   @Get('verify/:contractNumber')
+  @Throttle({ short: { ttl: 10_000, limit: 5 }, medium: { ttl: 60_000, limit: 20 } })
   @ApiOperation({ summary: 'Public contract signing status' })
   verifyContract(
     @Param('contractNumber') contractNumber: string,

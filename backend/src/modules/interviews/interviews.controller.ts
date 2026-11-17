@@ -35,6 +35,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { Public } from '../auth/decorators/public.decorator';
+import { SkipThrottle } from '@nestjs/throttler';
 import { AiInterviewsService } from './ai-interviews.service';
 import { CreateAiInterviewDto } from './dto/create-ai-interview.dto';
 import { InterviewProcessService } from './interview-process.service';
@@ -163,6 +164,7 @@ export class InterviewsController {
 
   @Post('ai/callback')
   @Public()
+  @SkipThrottle()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Nhận callback có chữ ký từ Interview Service' })
   async receiveAiInterviewCallback(

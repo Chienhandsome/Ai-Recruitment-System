@@ -289,6 +289,75 @@ export async function downloadContractScanPage(token: string, contractId: string
   return res.blob();
 }
 
+function isProtectedScanPageUrl(url?: string | null): boolean {
+  return Boolean(url && /\/contracts\/[^/]+\/scan-page\/\d+/.test(url));
+}
+
+function inferExtensionFromMime(mimeType?: string): string {
+  if (!mimeType) return 'bin';
+  if (mimeType === 'application/pdf') return 'pdf';
+  const subtype = mimeType.split('/')[1]?.split(';')[0];
+  return subtype || 'bin';
+}
+
+/**
+ * Fetches a contract scan page (using Bearer auth when pointing to the protected API)
+ * and opens it in a new browser tab.
+ */
+export async function openContractScanPage(
+  token: string,
+  contractId: string,
+  page: number,
+  fallbackUrl?: string | null,
+): Promise<void> {
+  if (fallbackUrl && !isProtectedScanPageUrl(fallbackUrl)) {
+    window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  const popup = window.open('about:blank', '_blank');
+  if (!popup) {
+    throw new Error('Trình duyệt đang chặn cửa sổ mới. Vui lòng cho phép popup để xem bản scan.');
+  }
+  popup.opener = null;
+  try {
+    const blob = await downloadContractScanPage(token, contractId, page);
+    const objectUrl = URL.createObjectURL(blob);
+    popup.location.replace(objectUrl);
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+  } catch (err) {
+    popup.close();
+    throw err;
+  }
+}
+
+/**
+ * Fetches a contract scan page with Bearer auth and triggers a local file download.
+ */
+export async function saveContractScanPage(
+  token: string,
+  contractId: string,
+  page: number,
+  fileNameBase: string,
+  fallbackUrl?: string | null,
+): Promise<void> {
+  if (fallbackUrl && !isProtectedScanPageUrl(fallbackUrl)) {
+    const link = document.createElement('a');
+    link.href = fallbackUrl;
+    link.download = fileNameBase;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    link.click();
+    return;
+  }
+  const blob = await downloadContractScanPage(token, contractId, page);
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = `${fileNameBase}.${inferExtensionFromMime(blob.type)}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
+}
+
 export interface ContractScanPage {
   pageNumber: number;
   fileName: string;

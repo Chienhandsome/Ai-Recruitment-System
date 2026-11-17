@@ -26,6 +26,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { QueryTalentPoolDto } from './dto/query-talent-pool.dto';
 import { Public } from '../auth/decorators/public.decorator';
+import { SkipThrottle } from '@nestjs/throttler';
 
 /**
  * Shared billing HTTP surface. Candidate and HR both use BillingService core.
@@ -130,6 +131,7 @@ export class BillingController {
 
   @Post('webhook/payos')
   @Public()
+  @SkipThrottle()
   @ApiOperation({
     summary:
       'PayOS webhook notification for automated bank payment confirmation',

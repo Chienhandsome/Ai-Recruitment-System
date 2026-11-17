@@ -21,11 +21,15 @@ import {
 import { toast } from 'sonner';
 import {
   type ContractData,
+  type ContractScanPage,
   requestContractRevision,
   ContractApiError,
   approveContract,
   eSignContract,
   getContractWarrantyStatus,
+  downloadContractScanPage,
+  openContractScanPage,
+  saveContractScanPage,
   type ContractWarrantyStatus,
 } from '@/lib/contract-api';
 import { ContractDocumentView } from '@/components/common/contracts/ContractDocumentView';
@@ -65,6 +69,12 @@ export function CandidateContractReviewModal({
   const [showDisputeModal, setShowDisputeModal] = useState(false);
   const [showScanViewer, setShowScanViewer] = useState(false);
   const [activeScanPageIndex, setActiveScanPageIndex] = useState(0);
+  const [scanPreview, setScanPreview] = useState<{
+    key: string;
+    url: string | null;
+    error: string | null;
+  } | null>(null);
+  const [scanActionBusy, setScanActionBusy] = useState(false);
   const [showWarrantyFeedbackModal, setShowWarrantyFeedbackModal] = useState(false);
   const [warrantyStatus, setWarrantyStatus] = useState<ContractWarrantyStatus | null>(null);
 
@@ -83,9 +93,85 @@ export function CandidateContractReviewModal({
     return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
   }, [isOpen]);
 
-  const manualScanPages = (contract.auditCertificate as any)?.manualScan?.pages as Array<any> | undefined;
+  const manualScanPages = (
+    contract.auditCertificate as { manualScan?: { pages?: ContractScanPage[] } } | undefined
+  )?.manualScan?.pages;
+  const activeScanPage = manualScanPages?.[activeScanPageIndex];
+  const activeScanPageNum = activeScanPage?.pageNumber ?? activeScanPageIndex + 1;
+  const activeScanKey =
+    isOpen && showScanViewer && activeScanPage && !activeScanPage.dataUrl
+      ? `${contract.id}:${activeScanPageNum}`
+      : null;
+
+  React.useEffect(() => {
+    if (!activeScanKey) return;
+
+    let cancelled = false;
+    let createdObjectUrl: string | null = null;
+
+    downloadContractScanPage(token, contract.id, activeScanPageNum)
+      .then((blob) => {
+        if (cancelled) return;
+        createdObjectUrl = URL.createObjectURL(blob);
+        setScanPreview({ key: activeScanKey, url: createdObjectUrl, error: null });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setScanPreview({
+          key: activeScanKey,
+          url: null,
+          error: err instanceof Error ? err.message : 'Không thể tải trang scan hợp đồng.',
+        });
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdObjectUrl) {
+        URL.revokeObjectURL(createdObjectUrl);
+      }
+    };
+  }, [activeScanKey, token, contract.id, activeScanPageNum]);
+
+  const scanPreviewUrl = activeScanPage?.dataUrl
+    ? activeScanPage.dataUrl
+    : activeScanKey && scanPreview?.key === activeScanKey
+      ? scanPreview.url
+      : null;
+  const scanPreviewError =
+    activeScanKey && scanPreview?.key === activeScanKey ? scanPreview.error : null;
+  const scanPreviewLoading = Boolean(activeScanKey && scanPreview?.key !== activeScanKey);
 
   if (!isOpen) return null;
+
+  const handleOpenPrimaryScan = async () => {
+    setScanActionBusy(true);
+    try {
+      const firstPage = manualScanPages?.[0]?.pageNumber ?? 1;
+      await openContractScanPage(token, contract.id, firstPage, contract.signedPdfUrl);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể mở bản scan hợp đồng.');
+    } finally {
+      setScanActionBusy(false);
+    }
+  };
+
+  const handleDownloadPrimaryScan = async () => {
+    setScanActionBusy(true);
+    try {
+      const firstPage = manualScanPages?.[0]?.pageNumber ?? 1;
+      await saveContractScanPage(
+        token,
+        contract.id,
+        firstPage,
+        `${contract.contractNumber}-scan-${firstPage}`,
+        contract.signedPdfUrl,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể tải bản scan hợp đồng.');
+    } finally {
+      setScanActionBusy(false);
+    }
+  };
 
   const handleRequestRevision = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -296,25 +382,24 @@ export function CandidateContractReviewModal({
 
                     {contract.signedPdfUrl && (
                       <>
-                        <a
-                          href={contract.signedPdfUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                        <button
+                          type="button"
+                          disabled={scanActionBusy}
+                          onClick={() => void handleOpenPrimaryScan()}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer"
                         >
                           <ExternalLink className="size-3.5 text-[#2563EB]" />
                           Mở bản scan gốc
-                        </a>
-                        <a
-                          href={contract.signedPdfUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          download
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition"
+                        </button>
+                        <button
+                          type="button"
+                          disabled={scanActionBusy}
+                          onClick={() => void handleDownloadPrimaryScan()}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 transition cursor-pointer"
                         >
                           <Download className="size-3.5" />
                           Tải về máy
-                        </a>
+                        </button>
                       </>
                     )}
 
@@ -613,20 +698,29 @@ export function CandidateContractReviewModal({
                 </>
               )}
 
-              {manualScanPages[activeScanPageIndex]?.mimeType === 'application/pdf' ? (
+              {scanPreviewLoading ? (
+                <div className="flex flex-col items-center gap-2 text-slate-300 text-xs">
+                  <Loader2 className="size-7 animate-spin text-blue-400" />
+                  <span>Đang tải trang scan có xác thực...</span>
+                </div>
+              ) : scanPreviewError ? (
+                <div className="rounded-xl border border-rose-400/40 bg-rose-950/60 px-4 py-3 text-xs text-rose-200">
+                  {scanPreviewError}
+                </div>
+              ) : scanPreviewUrl && manualScanPages[activeScanPageIndex]?.mimeType === 'application/pdf' ? (
                 <iframe
-                  src={manualScanPages[activeScanPageIndex]?.dataUrl || manualScanPages[activeScanPageIndex]?.url}
+                  src={scanPreviewUrl}
                   className="w-full h-[65vh] rounded-xl bg-white"
                   title={`Trang scan ${activeScanPageIndex + 1}`}
                 />
-              ) : (
+              ) : scanPreviewUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={manualScanPages[activeScanPageIndex]?.dataUrl || manualScanPages[activeScanPageIndex]?.url}
+                  src={scanPreviewUrl}
                   alt={`Trang scan ${activeScanPageIndex + 1}`}
                   className="max-h-[68vh] max-w-full rounded-xl object-contain shadow-2xl"
                 />
-              )}
+              ) : null}
             </div>
 
             {/* Footer with page hash info */}

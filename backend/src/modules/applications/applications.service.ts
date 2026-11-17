@@ -290,8 +290,13 @@ export class ApplicationsService {
       job.recruiter.userId,
     );
 
+    const scopedCandidateProfile =
+      this.payloadBuilder.scopeCandidateProfileToResume(
+        candidateProfile,
+        resume.id,
+      );
     const baseProfileSnapshot = this.buildProfileSnapshot(
-      candidateProfile,
+      scopedCandidateProfile,
       resume,
       job,
       now,
@@ -1493,7 +1498,10 @@ export class ApplicationsService {
           appliedAt: true,
           updatedAt: true,
           notifications: {
-            where: { status: NotificationStatus.UNREAD },
+            where: {
+              status: NotificationStatus.UNREAD,
+              recipientUserId: userId,
+            },
             select: { id: true },
           },
           job: {
@@ -1539,7 +1547,6 @@ export class ApplicationsService {
               scheduledAt: true,
               durationMinutes: true,
               locationOrLink: true,
-              interviewerNotes: true,
               createdAt: true,
             },
           },

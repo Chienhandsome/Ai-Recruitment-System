@@ -9,6 +9,7 @@ import { CandidateApplicationInterviews } from '@/components/candidate/Candidate
 import { CandidateOfferCard } from '@/components/candidate/offers/CandidateOfferCard';
 import { CandidatePremiumActions } from '@/components/candidate/CandidatePremiumActions';
 import { createClient } from '@/lib/supabase/server';
+import { requireProfile } from '@/lib/server-profile';
 import { ApplicationStageFilter } from './application-stage-filter';
 
 export const dynamic = 'force-dynamic';
@@ -70,6 +71,7 @@ export default async function CandidateApplicationsPage({
   const parsedPage = Number(first(params.page));
   const page = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
+  await requireProfile('CANDIDATE');
   const supabase = await createClient();
   const {
     data: { session },

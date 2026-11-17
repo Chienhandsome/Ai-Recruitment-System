@@ -501,6 +501,10 @@ export interface UpdateCandidateProfileInput {
     degree?: string | null;
     startDate?: string | null;
     endDate?: string | null;
+    description?: string | null;
+    gpa?: number | null;
+    gpaScale?: number | null;
+    academicHonors?: string | null;
   }>;
   projects?: Array<{
     id?: string;

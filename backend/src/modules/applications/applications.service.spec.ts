@@ -5,7 +5,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { NotificationStatus, Prisma } from '@prisma/client';
 import { ApplicationsService } from './applications.service';
 import { EvaluationPayloadBuilder } from '../evaluation/evaluation-payload.builder';
 
@@ -493,15 +493,18 @@ function invitationApplicationDependencies() {
     createNotificationOnce: jest.fn().mockResolvedValue({ count: 1 }),
     createNotification: jest.fn().mockResolvedValue({}),
   };
+  const accessService = {
+    candidateProfileId: jest.fn().mockResolvedValue('candidate-profile-1'),
+  };
   const service = new ApplicationsService(
     prisma as never,
     dependencies.evaluationService as never,
-    {} as never,
+    accessService as never,
     dependencies.entitlements as never,
     new EvaluationPayloadBuilder() as never,
     notifications as never,
   );
-  return { ...dependencies, prisma, tx, notifications, service };
+  return { ...dependencies, prisma, tx, notifications, accessService, service };
 }
 
 describe('ApplicationsService invitation acceptance', () => {
@@ -859,5 +862,80 @@ describe('ApplicationsService invitation acceptance', () => {
     ]);
     expect(tx.application.create).toHaveBeenCalledTimes(1);
     expect(evaluationService.dispatchNewApplication).toHaveBeenCalledTimes(1);
+  });
+
+  describe('Candidate query protection and scoping (BUG-03, BUG-05, BUG-08)', () => {
+    it('findMine omits interviewerNotes from interview select and filters unread notifications by recipientUserId (BUG-03, BUG-05)', async () => {
+      const { service, prisma } = invitationApplicationDependencies();
+      prisma.candidateProfile.findUnique = jest.fn().mockResolvedValue({ id: 'candidate-profile-1' });
+      prisma.application.findMany = jest.fn().mockResolvedValue([]);
+      prisma.application.count = jest.fn().mockResolvedValue(0);
+
+      await service.findMine('candidate-user-1', { page: 1, limit: 10 });
+
+      expect(prisma.application.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            notifications: {
+              where: {
+                status: NotificationStatus.UNREAD,
+                recipientUserId: 'candidate-user-1',
+              },
+              select: { id: true },
+            },
+            interviews: expect.objectContaining({
+              select: expect.not.objectContaining({
+                interviewerNotes: true,
+              }),
+            }),
+          }),
+        }),
+      );
+    });
+
+    it('applyForJob scopes candidate profile to the selected resume (BUG-08)', async () => {
+      const { service, prisma, tx } = invitationApplicationDependencies();
+      prisma.candidateProfile.findUnique = jest.fn().mockResolvedValue({
+        ...candidateProfile,
+        workExperiences: [
+          { id: 'exp-1', resumeId: 'old-cv-id', companyName: 'Old Co', positionTitle: 'Dev', startDate: new Date('2024-01-01'), isCurrent: true },
+          { id: 'exp-2', resumeId: 'other-cv-id', companyName: 'Other Co', positionTitle: 'Dev', startDate: new Date('2024-01-01'), isCurrent: true },
+        ],
+        educations: [],
+        projects: [],
+        certificates: [],
+        candidateSkills: [],
+      });
+      prisma.resume.findFirst = jest.fn().mockResolvedValue({
+        id: 'old-cv-id',
+        source: 'MANUAL',
+        originalFileName: 'old.pdf',
+        mimeType: 'application/pdf',
+        fileSizeBytes: 1000,
+        parsingStatus: 'PARSED',
+        createdAt: now,
+      });
+
+      let createdSnapshot: any = null;
+      tx.application.create = jest.fn().mockImplementation((args: any) => {
+        createdSnapshot = args.data.profileSnapshot;
+        return { id: 'app-scoped-1' };
+      });
+
+      await service.applyForJob(
+        candidateProfile.userId,
+        { jobId: job.id, resumeId: 'old-cv-id' },
+        now,
+      );
+
+      expect(createdSnapshot).toBeDefined();
+      const expList = createdSnapshot.evaluationInput.candidate_profile.work_experiences;
+      expect(expList).toEqual(
+        expect.arrayContaining([expect.objectContaining({ company_name: 'Old Co' })]),
+      );
+      expect(expList).not.toEqual(
+        expect.arrayContaining([expect.objectContaining({ company_name: 'Other Co' })]),
+      );
+    });
   });
 });

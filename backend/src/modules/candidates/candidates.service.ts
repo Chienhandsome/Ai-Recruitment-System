@@ -172,18 +172,6 @@ export class CandidatesService {
       );
     }
 
-    // Update user-level fields (fullName, phone) on the User table
-    if (dto.fullName || dto.phone !== undefined) {
-      const userData: Record<string, unknown> = {};
-      if (dto.fullName) userData.fullName = dto.fullName;
-      if (dto.phone !== undefined) userData.phone = dto.phone || null;
-
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: userData,
-      });
-    }
-
     // Update candidate profile fields
     const profileData: Record<string, unknown> = {};
     if (dto.fullName) profileData.fullName = dto.fullName;
@@ -205,6 +193,7 @@ export class CandidatesService {
       profileData.expectedMaxSalary = dto.expectedMaxSalary ?? null;
     if (dto.preferredModel !== undefined)
       profileData.preferredModel = dto.preferredModel ?? null;
+
     const clearsRequiredField = [dto.desiredTitle, dto.professionalSummary].some(
       (value) => value !== undefined && !value?.trim(),
     );
@@ -216,6 +205,18 @@ export class CandidatesService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      // 0. Update user-level fields (fullName, phone) atomically on User table
+      if (dto.fullName || dto.phone !== undefined) {
+        const userData: Record<string, unknown> = {};
+        if (dto.fullName) userData.fullName = dto.fullName;
+        if (dto.phone !== undefined) userData.phone = dto.phone || null;
+
+        await tx.user.update({
+          where: { id: userId },
+          data: userData,
+        });
+      }
+
       // 1. Update Profile scalars
       const p = await tx.candidateProfile.update({
         where: { id: profile.id },
@@ -319,6 +320,10 @@ export class CandidatesService {
               degree: edu.degree || null,
               startDate: edu.startDate ? new Date(edu.startDate) : null,
               endDate: edu.endDate ? new Date(edu.endDate) : null,
+              description: edu.description || null,
+              gpa: edu.gpa !== undefined && edu.gpa !== null ? Number(edu.gpa) : null,
+              gpaScale: edu.gpaScale !== undefined && edu.gpaScale !== null ? Number(edu.gpaScale) : null,
+              academicHonors: edu.academicHonors || null,
             })),
           });
         }

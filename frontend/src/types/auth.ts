@@ -38,6 +38,9 @@ export interface EducationData {
   startDate: string | null;
   endDate: string | null;
   description: string | null;
+  gpa?: number | null;
+  gpaScale?: number | null;
+  academicHonors?: string | null;
   source?: ProfileDataSource;
 }
 

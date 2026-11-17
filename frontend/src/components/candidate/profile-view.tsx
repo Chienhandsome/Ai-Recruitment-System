@@ -284,6 +284,21 @@ export function ProfileView({
                       Bằng cấp: <span className="font-semibold text-[#0F172A]">{edu.degree}</span>
                     </p>
                   )}
+                  {edu.gpa !== undefined && edu.gpa !== null && (
+                    <p className="text-xs text-[#64748B]">
+                      GPA: <span className="font-semibold text-[#0F172A]">{edu.gpa}{edu.gpaScale ? `/${edu.gpaScale}` : ''}</span>
+                    </p>
+                  )}
+                  {edu.academicHonors && (
+                    <p className="text-xs text-[#059669] font-medium">
+                      Danh hiệu: {edu.academicHonors}
+                    </p>
+                  )}
+                  {edu.description && (
+                    <p className="text-xs text-[#475569] pt-1 whitespace-pre-line leading-relaxed">
+                      {edu.description}
+                    </p>
+                  )}
                   {(edu.startDate || edu.endDate) && (
                     <p className="text-[11px] text-[#64748B] flex items-center gap-1 pt-1 font-medium">
                       <Calendar className="h-3 w-3 text-[#2563EB]" />

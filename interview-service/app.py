@@ -377,13 +377,21 @@ def health() -> dict[str, str | bool]:
     }
 
 
-def _ensure_demo_routes_enabled() -> None:
+def _ensure_demo_routes_enabled(raw_request: Request | None = None) -> None:
     env_mode = os.getenv("ENV", os.getenv("NODE_ENV", "development")).strip().lower()
     if env_mode == "production" and os.getenv("ENABLE_DEMO_INTERVIEW_ROUTES", "false").strip().lower() != "true":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Demo interview endpoints are disabled in production.",
         )
+    api_key = os.getenv("INTERNAL_API_KEY", "").strip()
+    if api_key and raw_request is not None:
+        auth_header = raw_request.headers.get("authorization", "") or raw_request.headers.get("x-api-key", "")
+        if auth_header != api_key and auth_header != f"Bearer {api_key}":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Unauthorized: invalid internal API key.",
+            )
 
 
 @app.post("/v1/interviews", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)

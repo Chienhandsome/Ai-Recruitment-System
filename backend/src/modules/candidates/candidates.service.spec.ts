@@ -320,4 +320,76 @@ describe('CandidatesService unified skill editing', () => {
       service.removeCandidateSkill('candidate', 'verified-skill'),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  describe('CandidatesService atomic profile update & education persistence (BUG-04, BUG-06)', () => {
+    it('updates user atomically inside transaction and preserves education description, gpa, academicHonors', async () => {
+      const userUpdate = jest.fn().mockResolvedValue({ id: 'user-1' });
+      const candidateProfileUpdate = jest.fn().mockResolvedValue({ id: 'candidate-1' });
+      const educationDeleteMany = jest.fn().mockResolvedValue({ count: 1 });
+      const educationCreateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const educationFindMany = jest.fn().mockResolvedValue([]);
+
+      const tx = {
+        user: { update: userUpdate },
+        candidateProfile: { update: candidateProfileUpdate },
+        education: {
+          deleteMany: educationDeleteMany,
+          createMany: educationCreateMany,
+          findMany: educationFindMany,
+        },
+      };
+
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'candidate-1' }),
+        },
+        user: {
+          update: jest.fn(), // Should not be called outside transaction
+        },
+        $transaction: jest.fn().mockImplementation((callback) => callback(tx)),
+      };
+
+      const service = new CandidatesService(prisma as unknown as PrismaService);
+
+      await service.updateProfile('user-1', {
+        fullName: 'Nguyen Van A',
+        phone: '0901234567',
+        educations: [
+          {
+            schoolName: 'Bach Khoa University',
+            major: 'Computer Science',
+            degree: 'Bachelor',
+            startDate: '2020-09-01',
+            endDate: '2024-06-30',
+            description: 'Major in Software Engineering with focus on distributed systems.',
+            gpa: 3.85,
+            gpaScale: 4.0,
+            academicHonors: 'Summa Cum Laude',
+            source: 'MANUAL',
+          },
+        ],
+      });
+
+      // BUG-06 verification: User update was executed within the transaction client (tx), not outside
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(userUpdate).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { fullName: 'Nguyen Van A', phone: '0901234567' },
+      });
+
+      // BUG-04 verification: Education extra fields are persisted
+      expect(educationCreateMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            candidateProfileId: 'candidate-1',
+            schoolName: 'Bach Khoa University',
+            description: 'Major in Software Engineering with focus on distributed systems.',
+            gpa: 3.85,
+            gpaScale: 4.0,
+            academicHonors: 'Summa Cum Laude',
+          }),
+        ],
+      });
+    });
+  });
 });

@@ -203,6 +203,23 @@ export async function getContractByApplication(
   return handleResponse<{ contract: ContractData | null; isRecruiter?: boolean; isCandidate?: boolean }>(res);
 }
 
+export function getContractDownloadUrl(contractId: string): string {
+  return `${API_BASE}/contracts/${contractId}/download-signed`;
+}
+
+export async function getMyContracts(token: string): Promise<ContractData[]> {
+  const res = await fetch(`${API_BASE}/contracts/my`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    return [];
+  }
+  return res.json();
+}
+
 export async function getContractById(
   token: string,
   contractId: string,

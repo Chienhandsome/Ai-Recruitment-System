@@ -10,6 +10,7 @@ import {
   X,
   Briefcase,
   FileText,
+  FileCheck,
   Mail,
   User,
   LogOut,
@@ -57,6 +58,7 @@ export function CandidateHeader({
     ...(isAuthenticated
       ? [
           { href: '/candidate/applications', label: 'Đơn ứng tuyển', icon: FileText },
+          { href: '/candidate/contracts', label: 'Hợp đồng', icon: FileCheck },
           { href: '/candidate/invitations', label: 'Lời mời ứng tuyển', icon: Mail },
           { href: '/candidate/verification', label: 'Xác minh', icon: User },
           { href: '/candidate/profile', label: 'Hồ sơ', icon: User },

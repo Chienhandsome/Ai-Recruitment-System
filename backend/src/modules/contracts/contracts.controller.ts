@@ -239,6 +239,24 @@ export class ContractsController {
     return this.contractsService.adminRejectWarranty(user.id, claimId, dto);
   }
 
+  @Get('my')
+  @Roles('CANDIDATE')
+  @ApiOperation({ summary: 'Candidate: Get all contracts for current candidate' })
+  getMyContracts(@CurrentUser() user: AuthenticatedUser) {
+    return this.contractsService.getMyContracts(user.id);
+  }
+
+  @Get(':id/download-signed')
+  @Roles('CANDIDATE', 'RECRUITER', 'ADMIN')
+  @ApiOperation({ summary: 'Download executed signed contract PDF' })
+  downloadSignedContract(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    return this.contractsService.downloadSignedContract(user.id, id, res);
+  }
+
   @Get(':id')
   @Roles('RECRUITER', 'CANDIDATE', 'ADMIN')
   @ApiOperation({ summary: 'Get contract by contract ID' })

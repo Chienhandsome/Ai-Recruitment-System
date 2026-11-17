@@ -859,6 +859,110 @@ export class ContractsService {
     return { ...result, contract: await this.contractDocument(result.contract) };
   }
 
+  async getMyContracts(userId: string) {
+    const profile = await this.prisma.candidateProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    if (!profile) {
+      return [];
+    }
+
+    const contracts = await this.prisma.contract.findMany({
+      where: {
+        application: {
+          candidateId: profile.id,
+        },
+      },
+      include: {
+        application: {
+          include: {
+            job: {
+              select: {
+                id: true,
+                title: true,
+                location: true,
+                recruiter: {
+                  select: {
+                    userId: true,
+                    user: { select: { fullName: true, email: true, phone: true } },
+                    company: { select: { id: true, name: true, logoUrl: true, address: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+        warrantyClaim: true,
+        histories: {
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return Promise.all(
+      contracts.map(async (c) => {
+        const doc = await this.contractDocument(c);
+        return {
+          ...c,
+          ...doc,
+          warrantyClaim: c.warrantyClaim,
+        };
+      }),
+    );
+  }
+
+  async downloadSignedContract(userId: string, contractId: string, res: Response) {
+    const { contract } = await this.findContractWithAccess(userId, contractId);
+    if (!contract) {
+      throw new NotFoundException('Hợp đồng không tồn tại.');
+    }
+    const pdfUrl = contract.signedPdfUrl || contract.contractPdfUrl;
+    if (!pdfUrl) {
+      throw new NotFoundException('Chưa có tệp PDF cho hợp đồng này.');
+    }
+
+    if (pdfUrl.startsWith('http://') || pdfUrl.startsWith('https://')) {
+      return res.redirect(pdfUrl);
+    }
+
+    if (pdfUrl.startsWith('/api/contracts/template-pdf/')) {
+      const parts = pdfUrl.split('/');
+      const fileName = parts.pop();
+      const uploaderId = parts.pop();
+      if (uploaderId && fileName) {
+        return this.streamTemplatePdf(userId, uploaderId, fileName, res);
+      }
+    }
+
+    const contractsBucket = process.env.SUPABASE_CONTRACTS_BUCKET || 'contracts';
+    if (this.supabaseStorage?.isConfigured()) {
+      const buffer = await this.supabaseStorage.downloadObject(contractsBucket, pdfUrl);
+      if (buffer) {
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${contract.contractNumber || 'contract'}.pdf"`,
+        );
+        return res.send(buffer);
+      }
+    }
+
+    const localPath = path.join(process.cwd(), 'uploads', pdfUrl);
+    if (fs.existsSync(localPath)) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${contract.contractNumber || 'contract'}.pdf"`,
+      );
+      return res.sendFile(localPath);
+    }
+
+    throw new NotFoundException('Không thể tải tệp PDF của hợp đồng.');
+  }
+
   /**
    * 4. Update contract terms (Recruiter only, in DRAFT or REVISION_REQUESTED)
    */

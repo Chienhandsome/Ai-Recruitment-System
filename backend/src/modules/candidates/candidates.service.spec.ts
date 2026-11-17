@@ -391,5 +391,65 @@ describe('CandidatesService unified skill editing', () => {
         ],
       });
     });
+
+    it('rejects profile update when expectedMinSalary is greater than expectedMaxSalary (BUG-14)', async () => {
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'candidate-1', userId: 'user-1' }),
+        },
+      };
+      const service = new CandidatesService(prisma as unknown as PrismaService);
+
+      await expect(
+        service.updateProfile('user-1', {
+          expectedMinSalary: 50000000,
+          expectedMaxSalary: 20000000,
+        }),
+      ).rejects.toThrow('Mức lương kỳ vọng tối thiểu không thể lớn hơn mức lương tối đa.');
+    });
+
+    it('rejects profile update when work experience startDate is after endDate (BUG-14)', async () => {
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'candidate-1', userId: 'user-1' }),
+        },
+      };
+      const service = new CandidatesService(prisma as unknown as PrismaService);
+
+      await expect(
+        service.updateProfile('user-1', {
+          workExperiences: [
+            {
+              companyName: 'Tech Corp',
+              positionTitle: 'Developer',
+              startDate: '2024-01-01',
+              endDate: '2023-01-01',
+              isCurrent: false,
+            },
+          ],
+        }),
+      ).rejects.toThrow('Kinh nghiệm làm việc tại "Tech Corp": Ngày bắt đầu không thể sau ngày kết thúc.');
+    });
+
+    it('rejects profile update when education startDate is after endDate (BUG-14)', async () => {
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'candidate-1', userId: 'user-1' }),
+        },
+      };
+      const service = new CandidatesService(prisma as unknown as PrismaService);
+
+      await expect(
+        service.updateProfile('user-1', {
+          educations: [
+            {
+              schoolName: 'University of Science',
+              startDate: '2024-09-01',
+              endDate: '2020-06-30',
+            },
+          ],
+        }),
+      ).rejects.toThrow('Học vấn tại "University of Science": Ngày bắt đầu không thể sau ngày kết thúc.');
+    });
   });
 });

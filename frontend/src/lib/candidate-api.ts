@@ -181,6 +181,19 @@ export interface CandidateApplicationItem {
   offer?: import('./offer-api').OfferData | null;
   appliedAt: string;
   updatedAt: string;
+  statusHistories?: Array<{
+    id: string;
+    fromStage: string | null;
+    toStage: string;
+    createdAt: string;
+  }>;
+  resume?: {
+    id: string;
+    originalFileName: string;
+    mimeType?: string;
+    fileSizeBytes?: number;
+    createdAt?: string;
+  } | null;
 }
 
 export interface CandidateApplicationsResponse {
@@ -564,6 +577,8 @@ export interface ResumeStatusResponse {
   originalFileName: string;
   parsingStatus: 'PENDING' | 'PROCESSING' | 'PARSED' | 'SUPERSEDED' | 'FAILED';
   parsingErrorMessage: string | null;
+  fileSizeBytes?: number | null;
+  mimeType?: string | null;
   createdAt: string;
   updatedAt: string;
 }

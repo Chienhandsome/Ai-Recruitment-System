@@ -1497,6 +1497,25 @@ export class ApplicationsService {
           processingStatus: true,
           appliedAt: true,
           updatedAt: true,
+          statusHistories: {
+            orderBy: { createdAt: 'desc' },
+            select: {
+              id: true,
+              previousStage: true,
+              newStage: true,
+              note: true,
+              createdAt: true,
+            },
+          },
+          resume: {
+            select: {
+              id: true,
+              originalFileName: true,
+              mimeType: true,
+              fileSizeBytes: true,
+              createdAt: true,
+            },
+          },
           notifications: {
             where: {
               status: NotificationStatus.UNREAD,
@@ -1621,6 +1640,8 @@ export class ApplicationsService {
         interviewProcess: application.interviewProcess,
         aiInterviewSessions: application.aiInterviewSessions,
         offer: application.offer,
+        statusHistories: application.statusHistories,
+        resume: application.resume,
         appliedAt: application.appliedAt,
         updatedAt: application.updatedAt,
       })),

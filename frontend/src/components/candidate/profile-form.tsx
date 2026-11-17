@@ -239,6 +239,58 @@ export function ProfileForm({
         return
       }
 
+      // Validate date order for work experiences
+      for (const w of workExps) {
+        if (!w.isCurrent && w.startDate && w.endDate) {
+          if (new Date(w.startDate) > new Date(w.endDate)) {
+            setSaveMessage(`Kinh nghiệm làm việc tại "${w.companyName || 'mục chưa đặt tên'}": Ngày bắt đầu không thể sau ngày kết thúc.`)
+            setIsSaving(false)
+            return
+          }
+        }
+      }
+
+      // Validate date order for educations
+      for (const e of educations) {
+        if (e.startDate && e.endDate) {
+          if (new Date(e.startDate) > new Date(e.endDate)) {
+            setSaveMessage(`Học vấn tại "${e.schoolName || 'mục chưa đặt tên'}": Ngày bắt đầu không thể sau ngày kết thúc.`)
+            setIsSaving(false)
+            return
+          }
+        }
+      }
+
+      // Validate date order for projects
+      for (const p of projects) {
+        if (p.startDate && p.endDate) {
+          if (new Date(p.startDate) > new Date(p.endDate)) {
+            setSaveMessage(`Dự án "${p.projectName || 'mục chưa đặt tên'}": Ngày bắt đầu không thể sau ngày kết thúc.`)
+            setIsSaving(false)
+            return
+          }
+        }
+      }
+
+      // Validate date order for certificates
+      for (const c of certificates) {
+        if (c.issueDate && c.expiryDate) {
+          if (new Date(c.issueDate) > new Date(c.expiryDate)) {
+            setSaveMessage(`Chứng chỉ "${c.certificateName || 'mục chưa đặt tên'}": Ngày cấp không thể sau ngày hết hạn.`)
+            setIsSaving(false)
+            return
+          }
+        }
+      }
+
+      const minSalaryInput = formData.get("expectedMinSalary") ? Number(formData.get("expectedMinSalary")) : null;
+      const maxSalaryInput = formData.get("expectedMaxSalary") ? Number(formData.get("expectedMaxSalary")) : null;
+      if (minSalaryInput && maxSalaryInput && minSalaryInput > maxSalaryInput) {
+        setSaveMessage("Mức lương kỳ vọng tối thiểu không thể lớn hơn mức lương tối đa.")
+        setIsSaving(false)
+        return
+      }
+
       // Filter out empty rows
       const validWorkExps = workExps
         .filter((w) => w.companyName.trim() && w.positionTitle.trim())
@@ -335,8 +387,6 @@ export function ProfileForm({
           };
         });
 
-      const minSalaryInput = formData.get("expectedMinSalary") ? Number(formData.get("expectedMinSalary")) : null;
-      const maxSalaryInput = formData.get("expectedMaxSalary") ? Number(formData.get("expectedMaxSalary")) : null;
       const prefModelInput = (formData.get("preferredModel") as any) || null;
 
       await updateCandidateProfile(session.access_token, {

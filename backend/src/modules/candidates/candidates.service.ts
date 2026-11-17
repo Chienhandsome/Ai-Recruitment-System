@@ -204,6 +204,66 @@ export class CandidatesService {
       profileData.jobSeekingEntitlementId = null;
     }
 
+    if (
+      dto.expectedMinSalary !== undefined &&
+      dto.expectedMinSalary !== null &&
+      dto.expectedMaxSalary !== undefined &&
+      dto.expectedMaxSalary !== null &&
+      dto.expectedMinSalary > dto.expectedMaxSalary
+    ) {
+      throw new BadRequestException(
+        'Mức lương kỳ vọng tối thiểu không thể lớn hơn mức lương tối đa.',
+      );
+    }
+
+    if (Array.isArray(dto.workExperiences)) {
+      for (const exp of dto.workExperiences) {
+        if (!exp.isCurrent && exp.startDate && exp.endDate) {
+          if (new Date(exp.startDate) > new Date(exp.endDate)) {
+            throw new BadRequestException(
+              `Kinh nghiệm làm việc tại "${exp.companyName || ''}": Ngày bắt đầu không thể sau ngày kết thúc.`,
+            );
+          }
+        }
+      }
+    }
+
+    if (Array.isArray(dto.educations)) {
+      for (const edu of dto.educations) {
+        if (edu.startDate && edu.endDate) {
+          if (new Date(edu.startDate) > new Date(edu.endDate)) {
+            throw new BadRequestException(
+              `Học vấn tại "${edu.schoolName || ''}": Ngày bắt đầu không thể sau ngày kết thúc.`,
+            );
+          }
+        }
+      }
+    }
+
+    if (Array.isArray(dto.projects)) {
+      for (const proj of dto.projects) {
+        if (proj.startDate && proj.endDate) {
+          if (new Date(proj.startDate) > new Date(proj.endDate)) {
+            throw new BadRequestException(
+              `Dự án "${proj.projectName || ''}": Ngày bắt đầu không thể sau ngày kết thúc.`,
+            );
+          }
+        }
+      }
+    }
+
+    if (Array.isArray(dto.certificates)) {
+      for (const cert of dto.certificates) {
+        if (cert.issueDate && cert.expiryDate) {
+          if (new Date(cert.issueDate) > new Date(cert.expiryDate)) {
+            throw new BadRequestException(
+              `Chứng chỉ "${cert.certificateName || ''}": Ngày cấp không thể sau ngày hết hạn.`,
+            );
+          }
+        }
+      }
+    }
+
     const updated = await this.prisma.$transaction(async (tx) => {
       // 0. Update user-level fields (fullName, phone) atomically on User table
       if (dto.fullName || dto.phone !== undefined) {

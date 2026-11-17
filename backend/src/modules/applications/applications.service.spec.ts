@@ -149,6 +149,7 @@ function createDependencies() {
       findUnique: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'application-1' }),
       count: jest.fn().mockResolvedValue(0),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     jobPosting: {
       findFirst: jest.fn().mockResolvedValue({

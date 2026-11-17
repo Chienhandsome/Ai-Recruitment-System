@@ -24,6 +24,7 @@ interface ProfilePageClientProps {
   expectedMinSalary?: number | null
   expectedMaxSalary?: number | null
   preferredModel?: "ON_SITE" | "HYBRID" | "REMOTE" | "SHIFT" | null
+  primaryResumeId?: string | null
   workExperiences?: WorkExperienceData[]
   educations?: EducationData[]
   projects?: ProjectData[]
@@ -46,6 +47,7 @@ export function ProfilePageClient({
   expectedMinSalary = null,
   expectedMaxSalary = null,
   preferredModel = null,
+  primaryResumeId = null,
   workExperiences = [],
   educations = [],
   projects = [],
@@ -175,6 +177,10 @@ export function ProfilePageClient({
         githubUrl={githubUrl}
         linkedinUrl={linkedinUrl}
         portfolioUrl={portfolioUrl}
+        expectedMinSalary={expectedMinSalary}
+        expectedMaxSalary={expectedMaxSalary}
+        preferredModel={preferredModel}
+        primaryResumeId={primaryResumeId}
         workExperiences={workExperiences}
         educations={educations}
         projects={projects}

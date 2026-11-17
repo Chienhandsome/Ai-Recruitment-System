@@ -313,6 +313,19 @@ export class AuthService {
             ? Number(candidateProfile.expectedMaxSalary)
             : null,
           preferredModel: candidateProfile.preferredModel ?? null,
+          primaryResumeId: candidateProfile.primaryResumeId ?? null,
+          isProfilePublic: candidateProfile.isProfilePublic ?? false,
+          jobSeekingEnabled: candidateProfile.jobSeekingEnabled ?? false,
+          reliabilityScore:
+            candidateProfile.reliabilityScore !== undefined &&
+            candidateProfile.reliabilityScore !== null
+              ? Number(candidateProfile.reliabilityScore)
+              : null,
+          strikeCount: candidateProfile.strikeCount ?? 0,
+          suspendedUntil: candidateProfile.suspendedUntil
+            ? candidateProfile.suspendedUntil.toISOString()
+            : null,
+          isTalentPoolBanned: candidateProfile.isTalentPoolBanned ?? false,
           workExperiences: this.currentProfileRecords(
             workExperiences,
             candidateProfile.primaryResumeId,

@@ -86,6 +86,13 @@ export interface AuthProfile {
     expectedMinSalary?: number | null;
     expectedMaxSalary?: number | null;
     preferredModel?: "ON_SITE" | "HYBRID" | "REMOTE" | "SHIFT" | null;
+    primaryResumeId?: string | null;
+    isProfilePublic?: boolean;
+    jobSeekingEnabled?: boolean;
+    reliabilityScore?: number | null;
+    strikeCount?: number;
+    suspendedUntil?: string | null;
+    isTalentPoolBanned?: boolean;
     workExperiences?: WorkExperienceData[];
     educations?: EducationData[];
     projects?: ProjectData[];

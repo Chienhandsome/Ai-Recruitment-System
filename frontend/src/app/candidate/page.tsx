@@ -35,6 +35,16 @@ type JobsSearchParams = Promise<Record<string, string | string[] | undefined>>;
 const employmentTypes = Object.keys(employmentTypeLabels) as CandidateEmploymentType[];
 const workingModels = Object.keys(workingModelLabels) as CandidateWorkingModel[];
 
+const experienceLevelOptions = [
+  { value: 'INTERN', label: 'Thực tập sinh' },
+  { value: 'FRESHER', label: 'Mới tốt nghiệp (Fresher)' },
+  { value: 'JUNIOR', label: 'Junior (1-2 năm)' },
+  { value: 'MIDDLE', label: 'Middle (3-4 năm)' },
+  { value: 'SENIOR', label: 'Senior (5+ năm)' },
+  { value: 'LEAD', label: 'Trưởng nhóm / Lead' },
+  { value: 'DIRECTOR', label: 'Giám đốc / Quản lý cấp cao' },
+];
+
 function firstValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -65,11 +75,17 @@ export default async function CandidateHomePage({
   searchParams: JobsSearchParams;
 }) {
   const params = await searchParams;
+  const rawMinSalary = firstValue(params.minSalary);
+  const rawMaxSalary = firstValue(params.maxSalary);
   const query: CandidateJobQuery = {
     search: firstValue(params.search)?.trim() || undefined,
     categoryId: firstValue(params.categoryId) || undefined,
     employmentType: enumValue(firstValue(params.employmentType), employmentTypes),
     workingModel: enumValue(firstValue(params.workingModel), workingModels),
+    experienceLevel: firstValue(params.experienceLevel)?.trim() || undefined,
+    minSalary: rawMinSalary && !isNaN(Number(rawMinSalary)) ? Number(rawMinSalary) : undefined,
+    maxSalary: rawMaxSalary && !isNaN(Number(rawMaxSalary)) ? Number(rawMaxSalary) : undefined,
+    sort: enumValue(firstValue(params.sort), ['newest', 'salary_desc'] as const),
     location: firstValue(params.location)?.trim() || undefined,
     page: positiveInteger(firstValue(params.page), 1),
     limit: 12,
@@ -98,8 +114,12 @@ export default async function CandidateHomePage({
     query.categoryId,
     query.employmentType,
     query.workingModel,
+    query.experienceLevel,
+    query.minSalary,
+    query.maxSalary,
+    query.sort,
     query.location,
-  ].filter(Boolean).length;
+  ].filter((v) => v !== undefined && v !== '').length;
   const resetHref = isRecommendedTab ? '/candidate?tab=recommended' : '/candidate?tab=all';
 
   return (
@@ -221,22 +241,20 @@ export default async function CandidateHomePage({
                 <div className="inline-flex w-fit rounded-xl bg-slate-100 p-1 text-sm">
                   <Link
                     href={jobsHref(query, 1, 'recommended')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-[background-color,color,box-shadow,transform] active:translate-y-px ${
-                      isRecommendedTab
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-[background-color,color,box-shadow,transform] active:translate-y-px ${isRecommendedTab
                         ? 'bg-white text-[#1D4ED8] shadow-sm'
                         : 'text-slate-500 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     <Sparkles className="size-3.5" />
                     Dành cho bạn
                   </Link>
                   <Link
                     href={jobsHref(query, 1, 'all')}
-                    className={`inline-flex items-center rounded-lg px-3.5 py-2 text-sm font-semibold transition-[background-color,color,box-shadow,transform] active:translate-y-px ${
-                      !isRecommendedTab
+                    className={`inline-flex items-center rounded-lg px-3.5 py-2 text-sm font-semibold transition-[background-color,color,box-shadow,transform] active:translate-y-px ${!isRecommendedTab
                         ? 'bg-white text-slate-900 shadow-sm'
                         : 'text-slate-500 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     Tất cả việc làm
                   </Link>
@@ -375,6 +393,43 @@ function FilterForm({
             {workingModelLabels[model]}
           </option>
         ))}
+      </FilterSelect>
+
+      <FilterSelect id={`experienceLevel-${idSuffix}`} name="experienceLevel" label="Cấp bậc kinh nghiệm" defaultValue={query.experienceLevel}>
+        <option value="">Tất cả cấp bậc</option>
+        {experienceLevelOptions.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </FilterSelect>
+
+      <div className="space-y-2">
+        <label className="text-sm font-semibold text-slate-800">Mức lương (VNĐ)</label>
+        <div className="grid grid-cols-2 gap-2">
+          <Input
+            id={`minSalary-${idSuffix}`}
+            name="minSalary"
+            type="number"
+            defaultValue={query.minSalary ?? ''}
+            placeholder="Tối thiểu"
+            className="h-11 rounded-xl border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus-visible:bg-white"
+          />
+          <Input
+            id={`maxSalary-${idSuffix}`}
+            name="maxSalary"
+            type="number"
+            defaultValue={query.maxSalary ?? ''}
+            placeholder="Tối đa"
+            className="h-11 rounded-xl border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus-visible:bg-white"
+          />
+        </div>
+      </div>
+
+      <FilterSelect id={`sort-${idSuffix}`} name="sort" label="Sắp xếp theo" defaultValue={query.sort}>
+        <option value="">Mặc định</option>
+        <option value="newest">Mới nhất</option>
+        <option value="salary_desc">Lương cao nhất</option>
       </FilterSelect>
 
       <div className="space-y-2">

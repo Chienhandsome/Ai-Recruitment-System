@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ResumeManagementModal } from "./ResumeManagementModal"
 import type { CandidateSkillData } from "@/lib/candidate-api"
 import type {
   WorkExperienceData,
@@ -61,6 +62,10 @@ interface ProfileViewProps {
   githubUrl: string | null
   linkedinUrl: string | null
   portfolioUrl: string | null
+  expectedMinSalary?: number | null
+  expectedMaxSalary?: number | null
+  preferredModel?: "ON_SITE" | "HYBRID" | "REMOTE" | "SHIFT" | null
+  primaryResumeId?: string | null
   workExperiences?: WorkExperienceData[]
   educations?: EducationData[]
   projects?: ProjectData[]
@@ -75,12 +80,17 @@ export function ProfileView({
   fullName,
   email,
   phone,
+  avatarUrl,
   address,
   desiredTitle,
   professionalSummary,
   githubUrl,
   linkedinUrl,
   portfolioUrl,
+  expectedMinSalary,
+  expectedMaxSalary,
+  preferredModel,
+  primaryResumeId,
   workExperiences = [],
   educations = [],
   projects = [],
@@ -99,8 +109,12 @@ export function ProfileView({
         <CardContent className="pt-0 relative px-6 pb-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 mb-4">
             <div className="flex items-end gap-4">
-              <div className="w-22 h-22 rounded-2xl bg-white border-4 border-white shadow-md flex items-center justify-center text-3xl font-black text-[#2563EB] shrink-0">
-                {fullName ? fullName.charAt(0).toUpperCase() : "U"}
+              <div className="w-22 h-22 rounded-2xl bg-white border-4 border-white shadow-md flex items-center justify-center text-3xl font-black text-[#2563EB] shrink-0 overflow-hidden">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt={fullName} className="w-full h-full object-cover" />
+                ) : (
+                  fullName ? fullName.charAt(0).toUpperCase() : "U"
+                )}
               </div>
               <div className="pb-1 space-y-0.5">
                 <h2 className="text-2xl font-bold text-[#0F172A] tracking-tight">
@@ -143,6 +157,21 @@ export function ProfileView({
                 <span className="text-[#0F172A]">{address}</span>
               </div>
             )}
+            {(expectedMinSalary || expectedMaxSalary) && (
+              <div className="flex items-center gap-1.5 bg-[#EFF6FF] px-3 py-1.5 rounded-lg border border-blue-200">
+                <span className="font-semibold text-[#2563EB]">
+                  Lương kỳ vọng: {expectedMinSalary ? `${expectedMinSalary.toLocaleString('vi-VN')} đ` : '0 đ'} - {expectedMaxSalary ? `${expectedMaxSalary.toLocaleString('vi-VN')} đ` : 'Thỏa thuận'}
+                </span>
+              </div>
+            )}
+            {preferredModel && (
+              <div className="flex items-center gap-1.5 bg-[#F8FAFC] px-3 py-1.5 rounded-lg border border-[#E2E8F0]">
+                <Briefcase className="h-3.5 w-3.5 text-[#2563EB]" />
+                <span className="text-[#0F172A]">
+                  Hình thức: {preferredModel === 'REMOTE' ? 'Làm việc từ xa' : preferredModel === 'HYBRID' ? 'Hybrid' : preferredModel === 'ON_SITE' ? 'Tại văn phòng' : 'Theo ca'}
+                </span>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -161,13 +190,16 @@ export function ProfileView({
               </p>
             </div>
           </div>
-          <Button
-            onClick={onEdit}
-            variant="outline"
-            className="bg-white border-blue-200 text-[#2563EB] hover:bg-blue-50 font-bold text-xs rounded-xl px-3 py-1.5 shrink-0"
-          >
-            Tải lên / Cập nhật CV
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <ResumeManagementModal currentPrimaryResumeId={primaryResumeId} />
+            <Button
+              onClick={onEdit}
+              variant="outline"
+              className="bg-white border-blue-200 text-[#2563EB] hover:bg-blue-50 font-bold text-xs rounded-xl px-3 py-1.5 shrink-0"
+            >
+              Chỉnh sửa chi tiết
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -425,7 +457,19 @@ export function ProfileView({
                     {cert.issueDate && (
                       <p className="text-[10px] text-[#64748B]">
                         Cấp ngày: {formatDate(cert.issueDate)}
+                        {cert.expiryDate ? ` - Hết hạn: ${formatDate(cert.expiryDate)}` : ''}
                       </p>
+                    )}
+                    {cert.credentialUrl && (
+                      <a
+                        href={cert.credentialUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#2563EB] hover:underline pt-0.5"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        <span>Xem chứng chỉ xác thực</span>
+                      </a>
                     )}
                   </div>
                 </div>

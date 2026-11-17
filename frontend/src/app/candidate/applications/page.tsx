@@ -8,6 +8,8 @@ import { applicationStageLabels, applicationStageStyles } from '@/lib/applicatio
 import { CandidateApplicationInterviews } from '@/components/candidate/CandidateApplicationInterviews';
 import { CandidateOfferCard } from '@/components/candidate/offers/CandidateOfferCard';
 import { CandidatePremiumActions } from '@/components/candidate/CandidatePremiumActions';
+import { CandidateWithdrawModal } from '@/components/candidate/CandidateWithdrawModal';
+import { ApplicationTimeline } from '@/components/candidate/ApplicationTimeline';
 import { createClient } from '@/lib/supabase/server';
 import { requireProfile } from '@/lib/server-profile';
 import { ApplicationStageFilter } from './application-stage-filter';
@@ -106,7 +108,7 @@ export default async function CandidateApplicationsPage({
               </p>
             </div>
             <Button asChild variant="outline" className="w-fit shrink-0">
-              <Link href="/candidate/jobs">
+              <Link href="/candidate">
                 Tìm việc khác
                 <ArrowRight className="ml-1.5 size-4" />
               </Link>
@@ -148,7 +150,7 @@ export default async function CandidateApplicationsPage({
             <Button asChild className="mt-5 bg-[#2563EB] hover:bg-[#1D4ED8]">
               {applicationId || stage
                 ? <Link href="/candidate/applications">Xem tất cả đơn</Link>
-                : <Link href="/candidate/jobs">Tìm việc làm</Link>}
+                : <Link href="/candidate">Tìm việc làm</Link>}
             </Button>
           </section>
         ) : (
@@ -222,18 +224,36 @@ export default async function CandidateApplicationsPage({
                         )}
                       </div>
 
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="shrink-0 border-slate-200 font-semibold text-[#1F2937] hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
-                      >
-                        <Link href={`/candidate/jobs/${application.job.id}`}>
-                          Xem công việc
-                          <ArrowRight className="ml-1 size-3.5" />
-                        </Link>
-                      </Button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {application.currentStage !== 'HIRED' &&
+                          application.currentStage !== 'REJECTED' &&
+                          application.currentStage !== 'WITHDRAWN' && (
+                            <CandidateWithdrawModal
+                              applicationId={application.id}
+                              jobTitle={application.job.title}
+                              token={session.access_token}
+                            />
+                          )}
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="shrink-0 border-slate-200 font-semibold text-[#1F2937] hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+                        >
+                          <Link href={`/candidate/jobs/${application.job.id}`}>
+                            Xem công việc
+                            <ArrowRight className="ml-1 size-3.5" />
+                          </Link>
+                        </Button>
+                      </div>
                     </div>
+
+                    <ApplicationTimeline
+                      appliedAt={application.appliedAt}
+                      currentStage={application.currentStage}
+                      statusHistories={application.statusHistories}
+                      resume={application.resume}
+                    />
 
                     {application.offer && (
                       <div className="mt-4">

@@ -19,10 +19,10 @@ export class EmailService {
       require('dotenv').config();
     } catch {}
 
-    const host = this.config.get<string>('SMTP_HOST') || process.env.SMTP_HOST || 'smtp.gmail.com';
+    const host = this.config.get<string>('SMTP_HOST');
     const port = Number(this.config.get('SMTP_PORT') || process.env.SMTP_PORT || 587);
-    const user = this.config.get<string>('SMTP_USER') || process.env.SMTP_USER;
-    const rawPass = this.config.get<string>('SMTP_PASS') || process.env.SMTP_PASS;
+    const user = this.config.get<string>('SMTP_USER');
+    const rawPass = this.config.get<string>('SMTP_PASS');
     const pass = rawPass?.replace(/\s+/g, '');
 
     if (host && user && pass) {
@@ -38,8 +38,8 @@ export class EmailService {
         this.logger.error(`Failed to initialize SMTP transporter: ${err.message}`);
       }
     } else {
-      this.logger.warn(
-        'SMTP credentials not configured. Contract OTP email delivery is unavailable.',
+      this.logger.error(
+        'SMTP_HOST, SMTP_USER, and SMTP_PASS are required. Contract OTP email delivery is unavailable.',
       );
     }
 
@@ -107,7 +107,7 @@ export class EmailService {
 `;
 
     const transporter = this.ensureTransporter();
-    const smtpUser = this.config.get<string>('SMTP_USER') || process.env.SMTP_USER;
+    const smtpUser = this.config.get<string>('SMTP_USER');
     const rawFrom = this.config.get<string>('SMTP_FROM') || process.env.SMTP_FROM || 'AI Recruitment';
     const fromAddress = rawFrom.includes('@') ? rawFrom : `"${rawFrom}" <${smtpUser}>`;
 

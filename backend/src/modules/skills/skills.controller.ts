@@ -35,7 +35,7 @@ export class SkillsController {
   }
 
   @Post('skills')
-  @Roles('ADMIN', 'RECRUITER')
+  @Roles('ADMIN')
   @UseGuards(SupabaseAuthGuard, RolesGuard)
   @ApiOperation({ summary: 'Create a new custom skill' })
   @ApiResponse({ status: 201, description: 'Skill created successfully' })

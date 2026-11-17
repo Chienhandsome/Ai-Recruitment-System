@@ -659,3 +659,94 @@ export async function setPrimaryResume(token: string, resumeId: string): Promise
     );
   }
 }
+
+export interface CandidateDashboardResponse {
+  candidate: {
+    id: string;
+    fullName: string;
+    email: string;
+    avatarUrl: string | null;
+    desiredTitle: string | null;
+    reliabilityScore: number | null;
+    isProfilePublic: boolean;
+    jobSeekingEnabled: boolean;
+    primaryResumeId?: string | null;
+  };
+  summary: {
+    totalApplications: number;
+    activeApplications: number;
+    interviewsCount: number;
+    offersCount: number;
+    unreadNotificationsCount: number;
+    pendingInvitationsCount: number;
+    stageCounts: Record<string, number>;
+  };
+  upcomingInterviews: Array<{
+    id: string;
+    applicationId: string;
+    jobTitle: string;
+    companyName: string;
+    title: string;
+    type: string;
+    status: string;
+    scheduledAt: string;
+    durationMinutes: number;
+    locationOrLink: string | null;
+    candidateResponse: string | null;
+  }>;
+  activeOffers: Array<{
+    id: string;
+    applicationId: string;
+    jobTitle: string;
+    companyName: string;
+    salary: number;
+    currency: string;
+    salaryPeriod: string;
+    status: string;
+    benefits: string | null;
+  }>;
+  recentApplications: Array<{
+    id: string;
+    jobId: string;
+    jobTitle: string;
+    companyName: string;
+    companyLogo: string | null;
+    location: string;
+    currentStage: string;
+    processingStatus: string;
+    appliedAt: string;
+    hasUnreadUpdate: boolean;
+  }>;
+  profileCompleteness: {
+    score: number;
+    hasAvatar: boolean;
+    hasResume: boolean;
+    hasTitle: boolean;
+    hasSummary: boolean;
+    hasPhone: boolean;
+    hasWorkExperience: boolean;
+    hasEducation: boolean;
+    hasSkills: boolean;
+    tips: string[];
+  };
+}
+
+export async function getCandidateDashboard(token: string): Promise<CandidateDashboardResponse> {
+  const response = await fetchWithTimeout(
+    `${API_URL}/candidates/me/dashboard`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    },
+    15000,
+    'Không thể tải dữ liệu bảng điều khiển. Vui lòng thử lại.',
+  );
+  if (!response.ok) {
+    throw new CandidateApiError(
+      await readApiError(response, 'Không tải được dữ liệu bảng điều khiển.'),
+      response.status,
+    );
+  }
+  return response.json();
+}

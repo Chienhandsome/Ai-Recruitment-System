@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import {
   CandidateProfileStatus,
+  NotificationStatus,
   SkillSource,
   WorkingModel,
 } from '@prisma/client';
@@ -731,6 +732,271 @@ export class CandidatesService {
 
       createdAt: profile.createdAt,
       updatedAt: profile.updatedAt,
+    };
+  }
+
+  async getDashboard(userId: string) {
+    const profile = await this.prisma.candidateProfile.findUnique({
+      where: { userId },
+      include: {
+        user: {
+          select: {
+            fullName: true,
+            email: true,
+            phone: true,
+            avatarUrl: true,
+          },
+        },
+        workExperiences: true,
+        educations: true,
+        candidateSkills: true,
+      },
+    });
+
+    if (!profile) {
+      throw new NotFoundException(
+        `Candidate profile for user ${userId} not found.`,
+      );
+    }
+
+    const now = new Date();
+
+    const [applications, pendingInvitationsCount, unreadNotificationsCount] =
+      await Promise.all([
+        this.prisma.application.findMany({
+          where: { candidateId: profile.id },
+          include: {
+            job: {
+              select: {
+                id: true,
+                title: true,
+                location: true,
+                recruiter: {
+                  select: {
+                    company: {
+                      select: { id: true, name: true, logoUrl: true },
+                    },
+                  },
+                },
+              },
+            },
+            interviews: {
+              where: {
+                status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+                scheduledAt: { gte: now },
+              },
+              orderBy: { scheduledAt: 'asc' },
+              select: {
+                id: true,
+                title: true,
+                type: true,
+                status: true,
+                scheduledAt: true,
+                durationMinutes: true,
+                locationOrLink: true,
+                candidateResponse: true,
+              },
+            },
+            offer: true,
+            notifications: {
+              where: {
+                status: NotificationStatus.UNREAD,
+                recipientUserId: userId,
+              },
+              select: { id: true },
+            },
+          },
+          orderBy: { appliedAt: 'desc' },
+        }),
+        this.prisma.talentInvitation.count({
+          where: {
+            candidateId: profile.id,
+            status: 'PENDING',
+            expiresAt: { gte: now },
+          },
+        }),
+        this.prisma.notification.count({
+          where: {
+            recipientUserId: userId,
+            status: NotificationStatus.UNREAD,
+          },
+        }),
+      ]);
+
+    const stageCounts: Record<string, number> = {
+      RECEIVED: 0,
+      SCREENING: 0,
+      SHORTLISTED: 0,
+      INTERVIEW_SCHEDULED: 0,
+      INTERVIEWED: 0,
+      OFFERED: 0,
+      HIRED: 0,
+      REJECTED: 0,
+      WITHDRAWN: 0,
+    };
+
+    let activeApplicationsCount = 0;
+    const upcomingInterviews: Array<{
+      id: string;
+      applicationId: string;
+      jobTitle: string;
+      companyName: string;
+      title: string;
+      type: string;
+      status: string;
+      scheduledAt: string;
+      durationMinutes: number;
+      locationOrLink: string | null;
+      candidateResponse: string | null;
+    }> = [];
+
+    const activeOffers: Array<{
+      id: string;
+      applicationId: string;
+      jobTitle: string;
+      companyName: string;
+      salary: number;
+      currency: string;
+      salaryPeriod: string;
+      status: string;
+      benefits: string | null;
+    }> = [];
+
+    for (const app of applications) {
+      if (stageCounts[app.currentStage] !== undefined) {
+        stageCounts[app.currentStage]++;
+      }
+      if (!['REJECTED', 'WITHDRAWN', 'HIRED'].includes(app.currentStage)) {
+        activeApplicationsCount++;
+      }
+
+      if (app.interviews && app.interviews.length > 0) {
+        for (const interview of app.interviews) {
+          upcomingInterviews.push({
+            id: interview.id,
+            applicationId: app.id,
+            jobTitle: app.job?.title || 'Chưa xác định',
+            companyName:
+              app.job?.recruiter?.company?.name || 'Doanh nghiệp ẩn danh',
+            title: interview.title || 'Phỏng vấn',
+            type: interview.type,
+            status: interview.status,
+            scheduledAt: interview.scheduledAt
+              ? interview.scheduledAt.toISOString()
+              : now.toISOString(),
+            durationMinutes: interview.durationMinutes ?? 45,
+            locationOrLink: interview.locationOrLink,
+            candidateResponse: interview.candidateResponse,
+          });
+        }
+      }
+
+      if (app.offer && app.offer.status === 'PENDING') {
+        activeOffers.push({
+          id: app.offer.id,
+          applicationId: app.id,
+          jobTitle: app.job?.title || 'Chưa xác định',
+          companyName:
+            app.job?.recruiter?.company?.name || 'Doanh nghiệp ẩn danh',
+          salary: Number(app.offer.salary || 0),
+          currency: app.offer.currency || 'VND',
+          salaryPeriod: app.offer.salaryPeriod || 'MONTHLY',
+          status: app.offer.status,
+          benefits: app.offer.benefits,
+        });
+      }
+    }
+
+    upcomingInterviews.sort(
+      (a, b) =>
+        new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime(),
+    );
+
+    // Profile completeness calculation
+    let completenessScore = 0;
+    const tips: string[] = [];
+
+    const hasName = !!(profile.fullName || profile.user?.fullName);
+    const hasContact = !!(profile.phone || profile.user?.phone);
+    const hasTitle = !!profile.desiredTitle;
+    const hasSummary = !!profile.professionalSummary;
+    const hasResume = !!profile.primaryResumeId;
+    const hasWorkExp = profile.workExperiences.length > 0;
+    const hasEducation = profile.educations.length > 0;
+    const hasSkills = profile.candidateSkills.length >= 3;
+
+    if (hasName) completenessScore += 10;
+    if (hasContact) completenessScore += 10;
+    else tips.push('Cập nhật số điện thoại liên hệ để nhà tuyển dụng dễ dàng kết nối');
+
+    if (hasTitle) completenessScore += 10;
+    else tips.push('Thêm chức danh mong muốn (VD: Senior Backend Engineer)');
+
+    if (hasSummary) completenessScore += 10;
+    else tips.push('Thêm tóm tắt giới thiệu bản thân để thu hút nhà tuyển dụng');
+
+    if (hasResume) completenessScore += 20;
+    else tips.push('Tải lên CV (PDF/DOCX) để mở khóa AI Matching và ứng tuyển nhanh');
+
+    if (hasWorkExp) completenessScore += 15;
+    else tips.push('Bổ sung ít nhất 1 kinh nghiệm làm việc thực tế');
+
+    if (hasEducation) completenessScore += 10;
+    else tips.push('Bổ sung thông tin học vấn và trường đào tạo');
+
+    if (hasSkills) completenessScore += 15;
+    else tips.push('Thêm ít nhất 3 kỹ năng chuyên môn cốt lõi');
+
+    const recentApplications = applications.slice(0, 5).map((app) => ({
+      id: app.id,
+      jobId: app.job?.id || '',
+      jobTitle: app.job?.title || 'Chưa xác định',
+      companyName:
+        app.job?.recruiter?.company?.name || 'Doanh nghiệp ẩn danh',
+      companyLogo: app.job?.recruiter?.company?.logoUrl || null,
+      location: app.job?.location || 'Toàn quốc',
+      currentStage: app.currentStage,
+      processingStatus: app.processingStatus,
+      appliedAt: app.appliedAt.toISOString(),
+      hasUnreadUpdate: (app.notifications?.length ?? 0) > 0,
+    }));
+
+    return {
+      candidate: {
+        id: profile.id,
+        fullName: profile.fullName || profile.user?.fullName || 'Ứng viên',
+        email: profile.email || profile.user?.email || '',
+        avatarUrl: profile.user?.avatarUrl || null,
+        desiredTitle: profile.desiredTitle,
+        reliabilityScore: profile.reliabilityScore,
+        isProfilePublic: profile.isProfilePublic,
+        jobSeekingEnabled: profile.jobSeekingEnabled,
+        primaryResumeId: profile.primaryResumeId,
+      },
+      summary: {
+        totalApplications: applications.length,
+        activeApplications: activeApplicationsCount,
+        interviewsCount: upcomingInterviews.length,
+        offersCount: activeOffers.length,
+        unreadNotificationsCount,
+        pendingInvitationsCount,
+        stageCounts,
+      },
+      upcomingInterviews,
+      activeOffers,
+      recentApplications,
+      profileCompleteness: {
+        score: completenessScore,
+        hasAvatar: !!profile.user?.avatarUrl,
+        hasResume,
+        hasTitle,
+        hasSummary,
+        hasPhone: hasContact,
+        hasWorkExperience: hasWorkExp,
+        hasEducation,
+        hasSkills,
+        tips,
+      },
     };
   }
 }

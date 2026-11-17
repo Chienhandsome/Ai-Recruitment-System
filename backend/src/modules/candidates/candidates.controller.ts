@@ -36,6 +36,14 @@ export class CandidatesController {
     private readonly jobSeeking: CandidateJobSeekingService,
   ) {}
 
+  @Get('me/dashboard')
+  @UseGuards(RolesGuard)
+  @Roles('CANDIDATE')
+  @ApiOperation({ summary: 'Get candidate dashboard aggregation data' })
+  getDashboard(@CurrentUser() user: AuthenticatedUser) {
+    return this.candidatesService.getDashboard(user.id);
+  }
+
   @Get('me/job-seeking')
   @UseGuards(RolesGuard)
   @Roles('CANDIDATE')

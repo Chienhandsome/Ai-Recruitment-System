@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import {
+  LayoutDashboard,
   BrainCircuit,
   Menu,
   X,
@@ -49,6 +50,9 @@ export function CandidateHeader({
   };
 
   const navLinks = [
+    ...(isAuthenticated
+      ? [{ href: '/candidate/dashboard', label: 'Tổng quan', icon: LayoutDashboard }]
+      : []),
     { href: '/candidate', label: 'Việc làm', icon: Briefcase },
     ...(isAuthenticated
       ? [
@@ -159,9 +163,11 @@ export function CandidateHeader({
             {navLinks.map((item) => {
               const Icon = item.icon;
               const active =
-                item.href === '/candidate'
-                  ? pathname === '/candidate' || pathname.startsWith('/candidate/jobs/')
-                  : pathname.startsWith(item.href);
+                item.href === '/candidate/dashboard'
+                  ? pathname === '/candidate/dashboard'
+                  : item.href === '/candidate'
+                    ? pathname === '/candidate' || pathname.startsWith('/candidate/jobs/')
+                    : pathname.startsWith(item.href);
 
               return (
                 <Link

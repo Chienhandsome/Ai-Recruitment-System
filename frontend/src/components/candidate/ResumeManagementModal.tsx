@@ -11,11 +11,13 @@ import { getMyResumes, setPrimaryResume, uploadResume, type ResumeStatusResponse
 interface ResumeManagementModalProps {
   currentPrimaryResumeId?: string | null;
   onSuccess?: () => void;
+  trigger?: React.ReactNode;
 }
 
 export function ResumeManagementModal({
   currentPrimaryResumeId,
   onSuccess,
+  trigger,
 }: ResumeManagementModalProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
@@ -98,15 +100,21 @@ export function ResumeManagementModal({
 
   return (
     <>
-      <Button
-        onClick={() => setIsOpen(true)}
-        variant="outline"
-        size="sm"
-        className="rounded-xl border-blue-200 bg-white text-xs font-bold text-[#2563EB] hover:bg-blue-50"
-      >
-        <FileText className="mr-1.5 size-3.5" />
-        Quản lý danh sách CV
-      </Button>
+      {trigger ? (
+        <div onClick={() => setIsOpen(true)} className="w-full cursor-pointer">
+          {trigger}
+        </div>
+      ) : (
+        <Button
+          onClick={() => setIsOpen(true)}
+          variant="outline"
+          size="sm"
+          className="rounded-xl border-blue-200 bg-white text-xs font-bold text-[#2563EB] hover:bg-blue-50"
+        >
+          <FileText className="mr-1.5 size-3.5" />
+          Quản lý danh sách CV
+        </Button>
+      )}
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">

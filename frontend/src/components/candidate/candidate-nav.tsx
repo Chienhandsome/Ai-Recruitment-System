@@ -8,6 +8,7 @@ import { getUnreadNotificationCount } from '@/lib/notification-api';
 import { createClient } from '@/lib/supabase/client';
 
 const navigation = [
+  { href: '/candidate/dashboard', label: 'Tổng quan' },
   { href: '/candidate', label: 'Việc làm' },
   { href: '/candidate/applications', label: 'Đơn ứng tuyển' },
   { href: '/candidate/invitations', label: 'Lời mời ứng tuyển' },
@@ -43,9 +44,11 @@ export function CandidateNav() {
     <nav aria-label="Điều hướng ứng viên" className="hidden items-center gap-1 xl:flex font-sans">
       {navigation.map((item) => {
         const active =
-          item.href === '/candidate'
-            ? pathname === '/candidate' || pathname.startsWith('/candidate/jobs/')
-            : pathname.startsWith(item.href);
+          item.href === '/candidate/dashboard'
+            ? pathname === '/candidate/dashboard'
+            : item.href === '/candidate'
+              ? pathname === '/candidate' || pathname.startsWith('/candidate/jobs/')
+              : pathname.startsWith(item.href);
 
         const isApplications = item.href === '/candidate/applications';
 

@@ -184,24 +184,30 @@ export class ContractsService {
     if (!file || !file.buffer || file.buffer.length === 0) {
       throw new BadRequestException('Vui lòng chọn một file PDF hợp đồng hợp lệ.');
     }
-    if (file.mimetype !== 'application/pdf') {
+
+    const rawExt = path.extname(file.originalname || '').toLowerCase();
+    if (rawExt !== '.pdf' || file.mimetype !== 'application/pdf') {
       throw new BadRequestException(
         'Chỉ chấp nhận định dạng tệp PDF (application/pdf) cho mẫu hợp đồng tải lên.',
       );
     }
 
+    if (file.buffer.length < 5 || file.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      throw new BadRequestException('Nội dung tệp không phải định dạng PDF hợp lệ.');
+    }
+
     const sha256Hash = crypto.createHash('sha256').update(file.buffer).digest('hex');
-    const safeOriginalName = (file.originalname || 'contract.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
-    const savedFileName = `contract_tpl_${Date.now()}_${sha256Hash.slice(0, 10)}_${
-      safeOriginalName.toLowerCase().endsWith('.pdf') ? safeOriginalName : `${safeOriginalName}.pdf`
-    }`;
-    const apiBase = process.env.RECRUITMENT_PUBLIC_API_URL || 'http://localhost:3001/api';
-    let url = `${apiBase}/disputes/evidence-file/${savedFileName}`;
+    const parsedName = path.parse(file.originalname || 'contract.pdf').name;
+    const collapsedDots = parsedName.replace(/\.{2,}/g, '.');
+    const sanitizedBase = collapsedDots.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+|\.+$/g, '').trim();
+    const safeOriginalName = `${sanitizedBase || 'contract'}.pdf`;
+    const savedFileName = `contract_tpl_${Date.now()}_${sha256Hash.slice(0, 10)}_${safeOriginalName}`;
+    const url = `/api/contracts/template-pdf/${userId}/${savedFileName}`;
 
     try {
       const uploadDir = fs.existsSync(path.resolve(process.cwd(), 'backend', 'uploads'))
-        ? path.resolve(process.cwd(), 'backend', 'uploads', 'evidence')
-        : path.resolve(process.cwd(), 'uploads', 'evidence');
+        ? path.resolve(process.cwd(), 'backend', 'uploads', 'contracts', 'templates', userId)
+        : path.resolve(process.cwd(), 'uploads', 'contracts', 'templates', userId);
       if (!fs.existsSync(uploadDir)) {
         fs.mkdirSync(uploadDir, { recursive: true });
       }
@@ -214,7 +220,7 @@ export class ContractsService {
       try {
         const bucket = process.env.SUPABASE_CONTRACTS_BUCKET || 'contracts';
         const objectPath = `templates/${userId}/${savedFileName}`;
-        const uploaded: any = await this.supabaseStorage.uploadObject({
+        await this.supabaseStorage.uploadObject({
           bucket,
           objectPath,
           buffer: file.buffer,
@@ -222,12 +228,10 @@ export class ContractsService {
           maxFileSizeMb: 15,
           allowedMimeTypes: ['application/pdf'],
           upsert: true,
+          requirePrivateBucket: true,
         });
-        if (uploaded?.signedUrl || uploaded?.publicUrl || uploaded?.url) {
-          url = uploaded.signedUrl || uploaded.publicUrl || uploaded.url;
-        }
       } catch (err) {
-        this.logger.warn(`Supabase upload fallback to local evidence URL for custom contract PDF: ${err}`);
+        this.logger.warn(`Failed to upload custom contract PDF to Supabase: ${err}`);
       }
     }
 
@@ -237,6 +241,157 @@ export class ContractsService {
       size: file.size,
       sha256Hash,
     };
+  }
+
+  async streamTemplatePdf(
+    userId: string,
+    uploaderId: string,
+    fileName: string,
+    res: Response,
+  ) {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uploaderId || !uuidRegex.test(uploaderId)) {
+      throw new BadRequestException('Mã người tải lên không hợp lệ.');
+    }
+    if (
+      !fileName ||
+      typeof fileName !== 'string' ||
+      fileName.includes('\0') ||
+      fileName.includes('..') ||
+      fileName.includes('/') ||
+      fileName.includes('\\')
+    ) {
+      throw new BadRequestException('Tên tệp không hợp lệ.');
+    }
+    const safeName = path.basename(fileName);
+    if (!safeName || safeName !== fileName || !safeName.toLowerCase().endsWith('.pdf')) {
+      throw new BadRequestException('Tên tệp không hợp lệ.');
+    }
+
+    if (userId !== uploaderId) {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          userRoles: { select: { role: { select: { code: true } } } },
+          recruiterProfile: { select: { companyId: true } },
+        },
+      });
+      const isAdmin = user?.userRoles?.some((ur) => ur.role.code === 'ADMIN');
+      if (!isAdmin) {
+        const tplUrl = `/api/contracts/template-pdf/${uploaderId}/${fileName}`;
+        const contracts = await this.prisma.contract.findMany({
+          where: {
+            OR: [
+              {
+                status: { not: ContractStatus.DRAFT },
+                application: { candidate: { userId } },
+              },
+              {
+                application: { job: { recruiter: { userId } } },
+              },
+              ...(user?.recruiterProfile?.companyId
+                ? [{ application: { job: { recruiter: { companyId: user.recruiterProfile.companyId } } } }]
+                : []),
+            ],
+          },
+          select: {
+            contractPdfUrl: true,
+            revisions: { select: { document: true } },
+          },
+        });
+
+        const isReferenced = contracts.some((c) => {
+          if (c.contractPdfUrl && (c.contractPdfUrl === tplUrl || c.contractPdfUrl.includes(fileName))) {
+            return true;
+          }
+          return c.revisions?.some((rev: any) => {
+            const doc = rev?.document;
+            const docPdfUrl = typeof doc === 'object' && doc !== null ? (doc as any).contractPdfUrl : null;
+            return docPdfUrl && (docPdfUrl === tplUrl || docPdfUrl.includes(fileName));
+          });
+        });
+
+        if (!isReferenced) {
+          throw new ForbiddenException('Bạn không có quyền truy cập tệp mẫu hợp đồng này.');
+        }
+      }
+    }
+
+    const contentType = 'application/pdf';
+    const dispositionType = 'inline';
+    const sanitizedDispositionName = safeName.replace(/["\\\r\n]/g, '_');
+
+    // Check Supabase Storage if configured
+    if (this.supabaseStorage?.isConfigured()) {
+      const contractsBucket = process.env.SUPABASE_CONTRACTS_BUCKET || 'contracts';
+      const buffer = await this.supabaseStorage.downloadObject(
+        contractsBucket,
+        `templates/${uploaderId}/${safeName}`,
+      );
+      if (buffer) {
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader(
+          'Content-Disposition',
+          `${dispositionType}; filename="${sanitizedDispositionName}"`,
+        );
+        res.setHeader('Content-Length', buffer.length);
+        return res.send(buffer);
+      }
+    }
+
+    // Check local disk fallback
+    const candidateDirs = [
+      path.resolve(process.cwd(), 'uploads', 'contracts', 'templates', uploaderId),
+      path.resolve(process.cwd(), 'backend', 'uploads', 'contracts', 'templates', uploaderId),
+      path.resolve(__dirname, '..', '..', '..', 'uploads', 'contracts', 'templates', uploaderId),
+      path.resolve(__dirname, '..', '..', '..', 'backend', 'uploads', 'contracts', 'templates', uploaderId),
+    ];
+
+    let filePath: string | null = null;
+    for (const dir of candidateDirs) {
+      const resolvedDir = path.resolve(dir);
+      const candidatePath = path.resolve(resolvedDir, safeName);
+      if (!candidatePath.startsWith(resolvedDir + path.sep)) {
+        continue;
+      }
+      if (fs.existsSync(candidatePath)) {
+        filePath = candidatePath;
+        break;
+      }
+    }
+
+    if (filePath) {
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader(
+        'Content-Disposition',
+        `${dispositionType}; filename="${sanitizedDispositionName}"`,
+      );
+      if (typeof (res as any).write !== 'function' && typeof (res as any).send === 'function') {
+        const buf = fs.readFileSync(filePath);
+        return res.send(buf);
+      }
+      const stream = fs.createReadStream(filePath);
+      stream.on('error', (err) => {
+        this.logger.error(`Failed to stream template PDF ${safeName}: ${err.message}`);
+        if (!res.headersSent) {
+          res.status(500).end();
+        } else {
+          res.destroy();
+        }
+      });
+      res.on('close', () => {
+        if (!stream.destroyed) {
+          stream.destroy();
+        }
+      });
+      return stream.pipe(res);
+    }
+
+    throw new NotFoundException('Mẫu hợp đồng không tồn tại hoặc đã bị gỡ bỏ.');
   }
 
   private get verificationRequired() {
@@ -390,6 +545,53 @@ export class ContractsService {
     return { contract, ...access };
   }
 
+  private async assertTemplatePdfOwnership(userId: string, contractPdfUrl?: string | null) {
+    if (!contractPdfUrl || typeof contractPdfUrl !== 'string') return;
+
+    let decoded = contractPdfUrl;
+    for (let i = 0; i < 3; i++) {
+      try {
+        const next = decodeURIComponent(decoded);
+        if (next === decoded) break;
+        decoded = next;
+      } catch {
+        break;
+      }
+    }
+
+    const match =
+      decoded.match(/\/api\/contracts\/template-pdf\/([^/]+)\/([^/?#]+)/i) ||
+      decoded.match(/(?:^|\/)templates\/([^/]+)\/([^/?#]+)/i);
+
+    if (match) {
+      const uploaderId = match[1];
+      if (uploaderId && uploaderId !== userId) {
+        if (this.prisma.user?.findUnique) {
+          const user = await this.prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+              userRoles: { select: { role: { select: { code: true } } } },
+              recruiterProfile: { select: { companyId: true } },
+            },
+          });
+          if (user?.userRoles?.some((ur) => ur.role.code === 'ADMIN')) {
+            return;
+          }
+          if (user?.recruiterProfile?.companyId) {
+            const uploader = await this.prisma.user.findUnique({
+              where: { id: uploaderId },
+              select: { recruiterProfile: { select: { companyId: true } } },
+            });
+            if (uploader?.recruiterProfile?.companyId === user.recruiterProfile.companyId) {
+              return;
+            }
+          }
+        }
+        throw new ForbiddenException('Bạn không có quyền sử dụng mẫu hợp đồng của người dùng khác.');
+      }
+    }
+  }
+
   /**
    * 1. Create contract draft from application & offer
    */
@@ -406,6 +608,8 @@ export class ContractsService {
     if (existing) {
       throw new ConflictException('Hồ sơ đã có hợp đồng. Vui lòng tải lại để xem bản hiện tại.');
     }
+
+    await this.assertTemplatePdfOwnership(recruiterUserId, dto.contractPdfUrl);
 
     if (dto.signingMethod === ContractSigningMethod.SMARTCA) {
       await this.assertSmartCaDraft(recruiterUserId, dto.contractPdfUrl || null);
@@ -671,6 +875,10 @@ export class ContractsService {
       throw new BadRequestException(
         `Không thể chỉnh sửa hợp đồng khi đang ở trạng thái ${contract.status}.`,
       );
+    }
+
+    if (dto.contractPdfUrl !== undefined) {
+      await this.assertTemplatePdfOwnership(recruiterUserId, dto.contractPdfUrl);
     }
 
     const method = dto.signingMethod ?? contract.signingMethod;
@@ -1124,6 +1332,37 @@ export class ContractsService {
     return { approved };
   }
 
+  private isValidSignedScanMagicBytes(buffer: Buffer, mimeType: string): boolean {
+    if (!buffer || buffer.length < 4) return false;
+    if (mimeType === 'application/pdf') {
+      return buffer.length >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+    }
+    if (mimeType === 'image/jpeg') {
+      return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    }
+    if (mimeType === 'image/png') {
+      return (
+        buffer.length >= 8 &&
+        buffer[0] === 0x89 &&
+        buffer[1] === 0x50 &&
+        buffer[2] === 0x4e &&
+        buffer[3] === 0x47 &&
+        buffer[4] === 0x0d &&
+        buffer[5] === 0x0a &&
+        buffer[6] === 0x1a &&
+        buffer[7] === 0x0a
+      );
+    }
+    if (mimeType === 'image/webp') {
+      return (
+        buffer.length >= 12 &&
+        buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+      );
+    }
+    return false;
+  }
+
   async uploadSignedContractFiles(
     recruiterUserId: string,
     contractId: string,
@@ -1161,13 +1400,27 @@ export class ContractsService {
       'application/pdf',
     ];
     for (const file of files) {
+      if (!file || !file.buffer || file.buffer.length === 0) {
+        throw new BadRequestException('File bản scan không được rỗng.');
+      }
       if (!allowedScanMimes.includes(file.mimetype)) {
         throw new BadRequestException(
           `Định dạng file '${file.mimetype}' không hợp lệ. Chỉ hỗ trợ PDF, JPG, PNG hoặc WEBP.`,
         );
       }
-      if (!file.buffer || file.buffer.length === 0) {
-        throw new BadRequestException('File bản scan không được rỗng.');
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      const expectedExts: Record<string, string[]> = {
+        'image/jpeg': ['.jpg', '.jpeg'],
+        'image/png': ['.png'],
+        'image/webp': ['.webp'],
+        'application/pdf': ['.pdf'],
+      };
+      const validExts = expectedExts[file.mimetype];
+      if (!validExts || !validExts.includes(ext)) {
+        throw new BadRequestException(`Phần mở rộng '${ext}' không khớp với loại tệp '${file.mimetype}'.`);
+      }
+      if (!this.isValidSignedScanMagicBytes(file.buffer, file.mimetype)) {
+        throw new BadRequestException(`Nội dung tệp '${file.originalname}' không đúng định dạng.`);
       }
     }
 

@@ -1163,7 +1163,7 @@ export default function AdminDisputesPage() {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-6 bg-slate-50/40">
-              <ContractDocumentView contract={activeContract} showPrintButton={true} />
+              <ContractDocumentView contract={activeContract} token={token} showPrintButton={true} />
             </div>
             <div className="border-t border-slate-200 bg-slate-50 px-6 py-3 flex justify-end">
               <button

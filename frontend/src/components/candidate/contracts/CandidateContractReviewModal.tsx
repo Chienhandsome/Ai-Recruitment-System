@@ -33,6 +33,7 @@ import {
   type ContractWarrantyStatus,
 } from '@/lib/contract-api';
 import { ContractDocumentView } from '@/components/common/contracts/ContractDocumentView';
+import { openAuthenticatedBackendFile } from '@/lib/dispute-api';
 import { SmartCaPanel } from '@/components/common/contracts/SmartCaPanel';
 import { DigitalSignatureModal } from '@/components/common/contracts/DigitalSignatureModal';
 import { PolicyQuickViewModal } from '@/components/common/policies/PolicyQuickViewModal';
@@ -82,7 +83,7 @@ export function CandidateContractReviewModal({
     if (isOpen && contract?.id && contract.status === 'SIGNED') {
       getContractWarrantyStatus(token, contract.id)
         .then((res) => setWarrantyStatus(res))
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [isOpen, contract?.id, contract?.status, token]);
 
@@ -292,29 +293,47 @@ export function CandidateContractReviewModal({
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <a
-                    href={contract.contractPdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs font-bold text-[#2563EB] shadow-2xs hover:bg-blue-50 transition"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void openAuthenticatedBackendFile(
+                        contract.contractPdfUrl!,
+                        token,
+                        `${contract.contractNumber}.pdf`,
+                      ).catch((err) =>
+                        toast.error(
+                          err instanceof Error ? err.message : 'Không thể mở file PDF hợp đồng',
+                        ),
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs font-bold text-[#2563EB] shadow-2xs hover:bg-blue-50 transition cursor-pointer"
                   >
                     <ExternalLink className="size-3.5" />
                     Xem PDF hợp đồng
-                  </a>
-                  <a
-                    href={contract.contractPdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    download
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#3B82F6] transition"
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void openAuthenticatedBackendFile(
+                        contract.contractPdfUrl!,
+                        token,
+                        `${contract.contractNumber}.pdf`,
+                        { download: true },
+                      ).catch((err) =>
+                        toast.error(
+                          err instanceof Error ? err.message : 'Không thể tải file PDF hợp đồng',
+                        ),
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#3B82F6] transition cursor-pointer"
                   >
                     <Download className="size-3.5" />
                     Tải PDF
-                  </a>
+                  </button>
                 </div>
               </div>
             )}
-            <ContractDocumentView contract={contract} />
+            <ContractDocumentView contract={contract} token={token} />
           </div>
 
           {/* Sticky Bottom Action Bar */}
@@ -547,7 +566,7 @@ export function CandidateContractReviewModal({
                         <CheckCircle2 className="size-4 text-emerald-600" />
                         {contract.scanReview?.status === 'SCAN_PENDING_REVIEW' ? 'Chờ admin duyệt bản scan'
                           : contract.scanReview?.status === 'SCAN_REJECTED' ? 'HR cần nộp lại bản scan'
-                          : 'Chờ HR nộp bản scan hợp đồng'}
+                            : 'Chờ HR nộp bản scan hợp đồng'}
                       </span>
                     ) : contract.allowedActions?.review ? (
                       <button
@@ -663,11 +682,10 @@ export function CandidateContractReviewModal({
                     key={idx}
                     type="button"
                     onClick={() => setActiveScanPageIndex(idx)}
-                    className={`rounded-lg px-3 py-1 text-2xs font-bold transition cursor-pointer ${
-                      activeScanPageIndex === idx
-                        ? 'bg-[#2563EB] text-white shadow-2xs'
-                        : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                    }`}
+                    className={`rounded-lg px-3 py-1 text-2xs font-bold transition cursor-pointer ${activeScanPageIndex === idx
+                      ? 'bg-[#2563EB] text-white shadow-2xs'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      }`}
                   >
                     Trang {idx + 1}
                   </button>

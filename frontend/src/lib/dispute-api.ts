@@ -324,6 +324,41 @@ export async function uploadDisputeEvidence(
   return handleResponse<UploadedEvidenceFile[]>(res);
 }
 
+const CONTRACT_PDF_PROTECTED_PATH_RE =
+  /^\/api\/contracts\/(?:template-pdf\/[^/]+\/[^/]+|template-pdf\/[^/]+|[^/]+\/(?:template-pdf|scan-page\/\d+))(?:\/|$)/;
+const NON_HTTP_SCHEME_RE = /^(?:data|blob|smartca):/i;
+const HTTP_SCHEME_RE = /^https?:\/\//i;
+
+function getBackendBase(): string {
+  return (
+    process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
+  ).replace(/\/api\/?$/, '');
+}
+
+function matchesProtectedBackendPath(
+  resolved: string,
+  matcher: (pathname: string) => boolean,
+): boolean {
+  if (!resolved) return false;
+  if (NON_HTTP_SCHEME_RE.test(resolved) || resolved.startsWith('//')) {
+    return false;
+  }
+
+  const backendBase = getBackendBase();
+
+  try {
+    const parsed = new URL(resolved);
+    const expectedOrigin = new URL(backendBase).origin;
+    return parsed.origin === expectedOrigin && matcher(parsed.pathname);
+  } catch {
+    if (backendBase === '' && resolved.startsWith('/') && !resolved.startsWith('//')) {
+      const pathname = resolved.split('?')[0].split('#')[0];
+      return matcher(pathname);
+    }
+    return false;
+  }
+}
+
 /**
  * Resolves an evidence URL (relative, API path, or filename) to a full, loadable URL
  * across Admin, Recruiter, and Candidate frontends.
@@ -331,17 +366,10 @@ export async function uploadDisputeEvidence(
 export function resolveEvidenceUrl(url?: string | null): string {
   if (!url) return '';
   const trimmed = url.trim();
-  if (
-    trimmed.startsWith('data:') ||
-    trimmed.startsWith('blob:') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('https://')
-  ) {
+  if (NON_HTTP_SCHEME_RE.test(trimmed) || HTTP_SCHEME_RE.test(trimmed)) {
     return trimmed;
   }
-  const backendBase = (
-    process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
-  ).replace(/\/api\/?$/, '');
+  const backendBase = getBackendBase();
 
   if (trimmed.startsWith('/api')) {
     return `${backendBase}${trimmed}`;
@@ -350,6 +378,151 @@ export function resolveEvidenceUrl(url?: string | null): string {
     return `${backendBase}/api${trimmed}`;
   }
   return `${backendBase}/api/disputes/evidence-file/${trimmed}`;
+}
+
+export function isProtectedEvidenceUrl(url?: string | null): boolean {
+  const resolved = resolveEvidenceUrl(url);
+  return matchesProtectedBackendPath(resolved, (pathname) =>
+    pathname.startsWith('/api/disputes/evidence-file/'),
+  );
+}
+
+export function isProtectedContractPdfUrl(url?: string | null): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (NON_HTTP_SCHEME_RE.test(trimmed)) {
+    return false;
+  }
+  if (
+    !HTTP_SCHEME_RE.test(trimmed) &&
+    !trimmed.startsWith('/api/') &&
+    !trimmed.startsWith('/contracts/')
+  ) {
+    return false;
+  }
+  const resolved = resolveEvidenceUrl(trimmed);
+  return matchesProtectedBackendPath(resolved, (pathname) =>
+    CONTRACT_PDF_PROTECTED_PATH_RE.test(pathname),
+  );
+}
+
+export function isProtectedBackendFileUrl(url?: string | null): boolean {
+  return isProtectedEvidenceUrl(url) || isProtectedContractPdfUrl(url);
+}
+
+export async function fetchAuthenticatedEvidenceBlob(
+  url: string,
+  token: string,
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; objectUrl: string; contentType: string }> {
+  const resolved = resolveEvidenceUrl(url);
+  if (!resolved) {
+    throw new Error('Đường dẫn tệp bằng chứng không hợp lệ.');
+  }
+
+  const isProtected = isProtectedBackendFileUrl(resolved);
+  if (isProtected && !token) {
+    throw new Error('Thiếu phiên đăng nhập để truy cập tệp bằng chứng.');
+  }
+
+  const res = await fetch(resolved, {
+    headers: isProtected ? { Authorization: `Bearer ${token}` } : undefined,
+    cache: isProtected ? 'no-store' : 'default',
+    signal,
+  });
+
+  if (!res.ok) {
+    throw new Error(`Không thể tải tệp bằng chứng (${res.status}).`);
+  }
+
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const contentType = res.headers.get('content-type') || blob.type || '';
+  return { blob, objectUrl, contentType };
+}
+
+function triggerBlobDownload(objectUrl: string, fileName: string): void {
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+export async function openAuthenticatedBackendFile(
+  url: string,
+  token: string,
+  fileName?: string,
+  options?: { download?: boolean },
+): Promise<void> {
+  const resolved = resolveEvidenceUrl(url);
+  if (!resolved) return;
+
+  if (!isProtectedBackendFileUrl(resolved)) {
+    if (options?.download) {
+      const link = document.createElement('a');
+      link.href = resolved;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      link.download = fileName || 'document.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return;
+    }
+    window.open(resolved, '_blank', 'noopener,noreferrer');
+    return;
+  }
+
+  if (!token) {
+    throw new Error('Thiếu phiên đăng nhập để truy cập tệp bằng chứng.');
+  }
+
+  const popup = !options?.download ? window.open('about:blank', '_blank') : null;
+  if (popup) {
+    popup.opener = null;
+  }
+
+  try {
+    const { objectUrl, contentType } = await fetchAuthenticatedEvidenceBlob(
+      resolved,
+      token,
+    );
+    const isInlinePreviewable =
+      contentType.startsWith('image/') ||
+      contentType.includes('application/pdf');
+
+    if (!options?.download && isInlinePreviewable) {
+      if (popup) {
+        popup.location.replace(objectUrl);
+      } else {
+        triggerBlobDownload(objectUrl, fileName || 'document');
+      }
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      return;
+    }
+
+    if (popup) {
+      popup.close();
+    }
+    triggerBlobDownload(objectUrl, fileName || 'document');
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+  } catch (err) {
+    if (popup) {
+      popup.close();
+    }
+    throw err;
+  }
+}
+
+export async function openAuthenticatedEvidence(
+  url: string,
+  token: string,
+  fileName?: string,
+): Promise<void> {
+  return openAuthenticatedBackendFile(url, token, fileName);
 }
 
 

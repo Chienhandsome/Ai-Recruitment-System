@@ -1,30 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X,
   AlertTriangle,
-  ShieldAlert,
   ShieldCheck,
   Clock,
   User,
   Building2,
   FileText,
-  DollarSign,
   Send,
   Loader2,
   Paperclip,
   CheckCircle2,
   XCircle,
-  HelpCircle,
   Lock,
-  ArrowRight,
-  ExternalLink,
   RefreshCw,
   Scale,
   MessageSquare,
   Printer,
-  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -36,11 +30,14 @@ import {
   getDisputeById,
   respondDispute,
   uploadDisputeEvidence,
-  type UploadedEvidenceFile,
-  resolveEvidenceUrl,
   acknowledgeDispute,
   closeDispute,
 } from '@/lib/dispute-api';
+import {
+  AuthenticatedEvidenceGallery,
+  AuthenticatedEvidenceLightbox,
+  type ZoomedEvidenceItem,
+} from './AuthenticatedEvidencePreview';
 import { DisputeResolutionMinutesModal } from './DisputeResolutionMinutesModal';
 
 interface DisputeDetailModalProps {
@@ -80,7 +77,13 @@ export function DisputeDetailModal({
     Array<{ name: string; size: number; previewUrl?: string; isImage: boolean }>
   >([]);
   const [isAppeal, setIsAppeal] = useState<boolean>(false);
-  const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
+  const [zoomedEvidence, setZoomedEvidence] = useState<ZoomedEvidenceItem | null>(null);
+  const previewUrlsRef = useRef<Set<string>>(new Set());
+
+  const revokeAllPreviewUrls = useCallback(() => {
+    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrlsRef.current.clear();
+  }, []);
 
   const fetchDetail = useCallback(async () => {
     if (!disputeId || !token) return;
@@ -97,13 +100,33 @@ export function DisputeDetailModal({
 
   useEffect(() => {
     if (isOpen && disputeId) {
+      revokeAllPreviewUrls();
       fetchDetail();
       setMessage('');
       setSelectedFiles([]);
       setFilePreviews([]);
       setIsAppeal(false);
     }
-  }, [isOpen, disputeId, fetchDetail]);
+  }, [isOpen, disputeId, fetchDetail, revokeAllPreviewUrls]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      revokeAllPreviewUrls();
+    }
+  }, [isOpen, revokeAllPreviewUrls]);
+
+  useEffect(() => {
+    return () => {
+      revokeAllPreviewUrls();
+    };
+  }, [revokeAllPreviewUrls]);
+
+  const handleClose = () => {
+    revokeAllPreviewUrls();
+    setSelectedFiles([]);
+    setFilePreviews([]);
+    onClose();
+  };
 
   if (!isOpen) return null;
 
@@ -119,22 +142,40 @@ export function DisputeDetailModal({
       validFiles.push(file);
     });
 
-    const newSelected = [...selectedFiles, ...validFiles].slice(0, 6);
-    setSelectedFiles(newSelected);
+    const remainingSlots = Math.max(0, 6 - selectedFiles.length);
+    const addedFiles = validFiles.slice(0, remainingSlots);
+    if (addedFiles.length === 0) {
+      e.target.value = '';
+      return;
+    }
 
-    const previews = newSelected.map((f) => ({
-      name: f.name,
-      size: f.size,
-      isImage: f.type.startsWith('image/'),
-      previewUrl: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined,
-    }));
-    setFilePreviews(previews);
+    const newPreviews = addedFiles.map((f) => {
+      const isImage = f.type.startsWith('image/');
+      const previewUrl = isImage ? URL.createObjectURL(f) : undefined;
+      if (previewUrl) {
+        previewUrlsRef.current.add(previewUrl);
+      }
+      return {
+        name: f.name,
+        size: f.size,
+        isImage,
+        previewUrl,
+      };
+    });
+
+    setSelectedFiles((prev) => [...prev, ...addedFiles]);
+    setFilePreviews((prev) => [...prev, ...newPreviews]);
+    e.target.value = '';
   };
 
   const removeFile = (idx: number) => {
-    const updatedFiles = selectedFiles.filter((_, i) => i !== idx);
-    setSelectedFiles(updatedFiles);
-    setFilePreviews(filePreviews.filter((_, i) => i !== idx));
+    const target = filePreviews[idx];
+    if (target?.previewUrl) {
+      URL.revokeObjectURL(target.previewUrl);
+      previewUrlsRef.current.delete(target.previewUrl);
+    }
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== idx));
+    setFilePreviews((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -161,6 +202,7 @@ export function DisputeDetailModal({
 
       setDispute(updated);
       setMessage('');
+      revokeAllPreviewUrls();
       setSelectedFiles([]);
       setFilePreviews([]);
       setIsAppeal(false);
@@ -318,7 +360,7 @@ export function DisputeDetailModal({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
             >
               <X className="size-5" />
@@ -503,53 +545,12 @@ export function DisputeDetailModal({
                               <ShieldCheck className="size-3 text-emerald-600" />
                               Tệp chứng cứ lưu vết hệ thống (SHA-256):
                             </span>
-                            <div className="flex flex-wrap gap-2.5">
-                              {dispute.evidenceUrls.map((url: string, idx: number) => {
-                                const resolvedUrl = resolveEvidenceUrl(url);
-                                const isImg =
-                                  url.startsWith('data:image/') ||
-                                  /\.(png|jpe?g|webp|gif)($|\?)/i.test(url) ||
-                                  url.includes('.png') ||
-                                  url.includes('.jpg');
-
-                                if (isImg) {
-                                  return (
-                                    <button
-                                      key={idx}
-                                      type="button"
-                                      onClick={() => setZoomedImageUrl(resolvedUrl)}
-                                      className="group relative rounded-xl border border-slate-200 overflow-hidden shadow-2xs hover:border-[#2563EB] transition-all bg-white cursor-pointer"
-                                      title="Bấm để xem ảnh phóng to"
-                                    >
-                                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                                      <img
-                                        src={resolvedUrl}
-                                        alt={`Bằng chứng #${idx + 1}`}
-                                        className="h-16 w-20 object-cover group-hover:scale-105 transition-transform"
-                                      />
-                                      <span className="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-3xs py-0.5 text-center font-bold">
-                                        Ảnh #{idx + 1}
-                                      </span>
-                                    </button>
-                                  );
-                                }
-
-                                const fileName = url.split('/').pop()?.split('_').pop() || `Tài liệu #${idx + 1}`;
-                                return (
-                                  <a
-                                    key={idx}
-                                    href={resolvedUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-2xs font-bold bg-white border border-slate-200 text-[#2563EB] hover:bg-blue-50 transition-colors shadow-2xs"
-                                  >
-                                    <FileText className="size-3.5 text-slate-500" />
-                                    <span className="max-w-[150px] truncate">{fileName}</span>
-                                    <ExternalLink className="size-2.5 text-slate-400" />
-                                  </a>
-                                );
-                              })}
-                            </div>
+                            <AuthenticatedEvidenceGallery
+                              urls={dispute.evidenceUrls}
+                              token={token}
+                              altPrefix="Bằng chứng"
+                              onZoomImage={setZoomedEvidence}
+                            />
                           </div>
                         )}
                     </div>
@@ -626,53 +627,12 @@ export function DisputeDetailModal({
                               <ShieldCheck className="size-3 text-emerald-600" />
                               Tệp chứng cứ lưu vết hệ thống (SHA-256):
                             </span>
-                            <div className="flex flex-wrap gap-2.5">
-                              {entry.evidenceUrls.map((url, i) => {
-                                const resolvedUrl = resolveEvidenceUrl(url);
-                                const isImg =
-                                  url.startsWith('data:image/') ||
-                                  /\.(png|jpe?g|webp|gif)($|\?)/i.test(url) ||
-                                  url.includes('.png') ||
-                                  url.includes('.jpg');
-
-                                if (isImg) {
-                                  return (
-                                    <button
-                                      key={i}
-                                      type="button"
-                                      onClick={() => setZoomedImageUrl(resolvedUrl)}
-                                      className="group relative rounded-xl border border-slate-200 overflow-hidden shadow-2xs hover:border-[#2563EB] transition-all bg-white"
-                                      title="Bấm để xem ảnh phóng to"
-                                    >
-                                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                                      <img
-                                        src={resolvedUrl}
-                                        alt={`Bằng chứng #${i + 1}`}
-                                        className="h-16 w-20 object-cover group-hover:scale-105 transition-transform"
-                                      />
-                                      <span className="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-3xs py-0.5 text-center font-bold">
-                                        Ảnh #{i + 1}
-                                      </span>
-                                    </button>
-                                  );
-                                }
-
-                                const fileName = url.split('/').pop()?.split('_').pop() || `Tài liệu #${i + 1}`;
-                                return (
-                                  <a
-                                    key={i}
-                                    href={resolvedUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-2xs font-bold bg-white border border-slate-200 text-[#2563EB] hover:bg-blue-50 transition-colors shadow-2xs"
-                                  >
-                                    <FileText className="size-3.5 text-slate-500" />
-                                    <span className="max-w-[150px] truncate">{fileName}</span>
-                                    <ExternalLink className="size-2.5 text-slate-400" />
-                                  </a>
-                                );
-                              })}
-                            </div>
+                            <AuthenticatedEvidenceGallery
+                              urls={entry.evidenceUrls}
+                              token={token}
+                              altPrefix="Bằng chứng"
+                              onZoomImage={setZoomedEvidence}
+                            />
                           </div>
                         )}
                       </div>
@@ -965,7 +925,7 @@ export function DisputeDetailModal({
                   <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={onClose}
+                      onClick={handleClose}
                       className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors"
                     >
                       Đóng
@@ -1001,49 +961,12 @@ export function DisputeDetailModal({
     </div>
 
       {/* Lightbox for zooming evidence images */}
-      {zoomedImageUrl && (
-        <div
-          className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 p-4 animate-in fade-in duration-200"
-          onClick={() => setZoomedImageUrl(null)}
-        >
-          <div
-            className="relative max-w-4xl max-h-[90vh] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-700 p-2 flex flex-col items-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-full flex items-center justify-between pb-2 px-2 text-white text-xs border-b border-slate-800">
-              <span className="font-semibold flex items-center gap-1.5">
-                <ShieldCheck className="size-4 text-emerald-400" />
-                Chứng Cứ Gốc Lưu Trữ Hệ Thống (Bất biến SHA-256)
-              </span>
-              <div className="flex items-center gap-3">
-                <a
-                  href={zoomedImageUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-2xs text-blue-400 hover:text-blue-300 underline"
-                >
-                  <ExternalLink className="size-3" /> Mở trong tab mới
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setZoomedImageUrl(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
-            <div className="p-2 overflow-auto max-h-[80vh] flex items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={zoomedImageUrl}
-                alt="Chứng cứ phóng to"
-                className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain shadow-md"
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <AuthenticatedEvidenceLightbox
+        item={zoomedEvidence}
+        token={token}
+        title="Chứng Cứ Gốc Lưu Trữ Hệ Thống (Bất biến SHA-256)"
+        onClose={() => setZoomedEvidence(null)}
+      />
 
       {/* Minutes Modal */}
       <DisputeResolutionMinutesModal

@@ -19,10 +19,16 @@ import {
   Check,
 } from 'lucide-react';
 import type { ContractData } from '@/lib/contract-api';
+import {
+  isProtectedBackendFileUrl,
+  openAuthenticatedBackendFile,
+} from '@/lib/dispute-api';
 import Link from 'next/link';
+import { toast } from 'sonner';
 
 interface ContractDocumentViewProps {
   contract: ContractData;
+  token?: string;
   onPrint?: () => void;
   onDownload?: () => void;
   showPrintButton?: boolean;
@@ -31,6 +37,7 @@ interface ContractDocumentViewProps {
 
 export function ContractDocumentView({
   contract,
+  token,
   onPrint,
   onDownload,
   showPrintButton = true,
@@ -106,7 +113,18 @@ export function ContractDocumentView({
     if (onDownload) {
       onDownload();
     } else if (contract.contractPdfUrl) {
-      window.open(contract.contractPdfUrl, '_blank');
+      if (isProtectedBackendFileUrl(contract.contractPdfUrl) && !token) {
+        toast.error('Thiếu phiên đăng nhập để tải tệp hợp đồng.');
+        return;
+      }
+      void openAuthenticatedBackendFile(
+        contract.contractPdfUrl,
+        token || '',
+        `${contract.contractNumber}.pdf`,
+        { download: true },
+      ).catch((err) =>
+        toast.error(err instanceof Error ? err.message : 'Không thể tải PDF hợp đồng'),
+      );
     } else if (onPrint) {
       onPrint();
     } else {

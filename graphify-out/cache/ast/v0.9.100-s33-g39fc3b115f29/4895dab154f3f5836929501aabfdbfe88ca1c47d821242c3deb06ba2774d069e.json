@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_backend_prisma_migrations_20260803030000_cleanup_stale_extracted_profile_records_migration_sql", "label": "migration.sql", "file_type": "code", "source_file": "backend/prisma/migrations/20260803030000_cleanup_stale_extracted_profile_records/migration.sql", "source_location": null}], "edges": []}

@@ -113,6 +113,17 @@ export class ContractsController {
     return this.contractsService.streamTemplatePdf(user.id, uploaderId, fileName, res);
   }
 
+  @Get(':id/download-pdf')
+  @Roles('RECRUITER', 'CANDIDATE', 'ADMIN')
+  @ApiOperation({ summary: 'Download or preview standardized A4 contract PDF' })
+  downloadContractPdf(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    return this.contractsService.downloadContractPdf(user.id, id, res);
+  }
+
   @Get('application/:applicationId')
   @Roles('RECRUITER', 'CANDIDATE', 'ADMIN')
   @ApiOperation({ summary: 'Get contract details for an application' })

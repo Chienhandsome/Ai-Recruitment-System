@@ -109,3 +109,5 @@ export interface PendingSignup {
   email: string;
   role: PublicSignupRole;
 }
+
+export type AuthenticatedUserProfile = AuthProfile;

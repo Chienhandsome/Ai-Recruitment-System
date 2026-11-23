@@ -9,12 +9,14 @@ import type { PublicSignupRole } from "@/types/auth";
 interface GoogleAuthButtonProps {
   role?: PublicSignupRole;
   disabled?: boolean;
+  next?: string;
   onError?: (message: string) => void;
 }
 
 export function GoogleAuthButton({
   role,
   disabled,
+  next,
   onError,
 }: GoogleAuthButtonProps) {
   const [isLoading, setIsLoading] = React.useState(false);
@@ -30,6 +32,9 @@ export function GoogleAuthButton({
       // alias domain would make that cookie unavailable to the callback.
       const callbackUrl = new URL("/auth/callback", window.location.origin);
       if (role) callbackUrl.searchParams.set("intent", role);
+      if (next && next.startsWith("/") && !next.startsWith("//")) {
+        callbackUrl.searchParams.set("next", next);
+      }
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",

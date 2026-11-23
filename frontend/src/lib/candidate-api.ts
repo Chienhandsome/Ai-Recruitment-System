@@ -96,7 +96,15 @@ export interface CandidateJobSummary {
   id: string;
   jobCode: string;
   title: string;
-  company: { id: string; name: string; logoUrl: string | null } | null;
+  company: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    website?: string | null;
+    address?: string | null;
+    description?: string | null;
+    isVerified?: boolean;
+  } | null;
   department: { id: string; name: string } | null;
   category: CandidateJobCategory | null;
   employmentType: CandidateEmploymentType;
@@ -108,6 +116,8 @@ export interface CandidateJobSummary {
   currency: string;
   publishedAt: string;
   expiryDate: string | null;
+  isHot?: boolean;
+  applicantCount?: number;
   skills: Array<{
     id: string;
     name: string;
@@ -136,6 +146,7 @@ export interface CandidateJobDetail extends CandidateJobSummary {
     currentStage: CandidateApplicationStage;
     appliedAt: string;
   } | null;
+  similarJobs?: CandidateJobSummary[];
 }
 
 export type CandidateApplicationStage =
@@ -183,8 +194,11 @@ export interface CandidateApplicationItem {
   updatedAt: string;
   statusHistories?: Array<{
     id: string;
-    fromStage: string | null;
-    toStage: string;
+    previousStage?: string | null;
+    newStage?: string;
+    fromStage?: string | null;
+    toStage?: string;
+    note?: string | null;
     createdAt: string;
   }>;
   resume?: {

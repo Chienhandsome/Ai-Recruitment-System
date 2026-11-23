@@ -5,7 +5,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthLayout
       title="Quên mật khẩu"
-      subtitle="Nhập email để nhận đường dẫn đặt lại mật khẩu."
+      subtitle="Nhập email để nhận mã xác thực OTP đặt lại mật khẩu."
     >
       <ForgotPasswordForm />
     </AuthLayout>

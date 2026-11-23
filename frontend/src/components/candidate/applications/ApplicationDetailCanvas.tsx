@@ -251,7 +251,10 @@ export function ApplicationDetailCanvas({
                 <p className="text-xs text-slate-500 italic">Chưa có lịch sử cập nhật trạng thái.</p>
               ) : (
                 <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                  {statusHistories.map((hist, idx) => (
+                  {statusHistories.map((hist, idx) => {
+                    const targetStage = hist.newStage ?? hist.toStage ?? '';
+                    const prevStage = hist.previousStage ?? hist.fromStage;
+                    return (
                     <div key={hist.id || idx} className="relative group">
                       {/* Timeline Dot */}
                       <span className="absolute -left-6 top-1 flex size-3.5 items-center justify-center rounded-full bg-white ring-4 ring-white">
@@ -261,20 +264,29 @@ export function ApplicationDetailCanvas({
                       <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs transition-colors hover:bg-slate-50">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold text-[#1F2937]">
-                            Chuyển sang: {applicationStageLabels[hist.toStage as keyof typeof applicationStageLabels] ?? hist.toStage}
+                            Chuyển sang:{' '}
+                            <span className="text-[#2563EB]">
+                              {applicationStageLabels[targetStage as keyof typeof applicationStageLabels] ?? targetStage}
+                            </span>
                           </span>
                           <span className="text-[11px] text-slate-400">
                             {new Date(hist.createdAt).toLocaleString('vi-VN')}
                           </span>
                         </div>
-                        {hist.fromStage && (
+                        {prevStage && (
                           <p className="mt-1 text-[11px] text-slate-500">
-                            Trạng thái trước: {applicationStageLabels[hist.fromStage as keyof typeof applicationStageLabels] ?? hist.fromStage}
+                            Trạng thái trước: {applicationStageLabels[prevStage as keyof typeof applicationStageLabels] ?? prevStage}
+                          </p>
+                        )}
+                        {hist.note && (
+                          <p className="mt-1 text-[11px] text-slate-600">
+                            Ghi chú: {hist.note}
                           </p>
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -9,6 +9,7 @@ import {
   Target,
 } from 'lucide-react';
 import { JobCard } from '@/components/candidate/job-card';
+import { JobAlertWidget } from '@/components/candidate/JobAlertWidget';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -122,6 +123,51 @@ export default async function CandidateHomePage({
   ].filter((v) => v !== undefined && v !== '').length;
   const resetHref = isRecommendedTab ? '/candidate?tab=recommended' : '/candidate?tab=all';
 
+  const quickChips = [
+    {
+      label: 'Tất cả',
+      href: resetHref,
+      active:
+        !query.workingModel &&
+        !query.location &&
+        !query.minSalary &&
+        !query.experienceLevel &&
+        !query.employmentType &&
+        !query.search &&
+        !query.categoryId,
+    },
+    {
+      label: 'Remote / Từ xa',
+      href: jobsHref({ ...query, workingModel: 'REMOTE', page: 1 }, 1, activeTab),
+      active: query.workingModel === 'REMOTE',
+    },
+    {
+      label: 'Lương > 25 Triệu',
+      href: jobsHref({ ...query, minSalary: 25000000, page: 1 }, 1, activeTab),
+      active: query.minSalary === 25000000,
+    },
+    {
+      label: 'Hà Nội',
+      href: jobsHref({ ...query, location: 'Hà Nội', page: 1 }, 1, activeTab),
+      active: query.location === 'Hà Nội',
+    },
+    {
+      label: 'TP. Hồ Chí Minh',
+      href: jobsHref({ ...query, location: 'TP. Hồ Chí Minh', page: 1 }, 1, activeTab),
+      active: query.location === 'TP. Hồ Chí Minh',
+    },
+    {
+      label: 'Fresher / Mới tốt nghiệp',
+      href: jobsHref({ ...query, experienceLevel: 'FRESHER', page: 1 }, 1, activeTab),
+      active: query.experienceLevel === 'FRESHER',
+    },
+    {
+      label: 'Toàn thời gian',
+      href: jobsHref({ ...query, employmentType: 'FULL_TIME', page: 1 }, 1, activeTab),
+      active: query.employmentType === 'FULL_TIME',
+    },
+  ];
+
   return (
     <div className="pb-14">
       <section className="border-b border-blue-100/80 bg-[linear-gradient(115deg,#f8fbff_0%,#eef5ff_55%,#f8fafc_100%)]">
@@ -219,16 +265,36 @@ export default async function CandidateHomePage({
                 idSuffix="desktop"
               />
             </div>
+            <div className="mt-6 border-t pt-5">
+              <JobAlertWidget />
+            </div>
           </aside>
 
           <section aria-labelledby="job-results-heading" className="min-w-0">
+            {/* Quick Filter Chips */}
+            <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1 text-xs no-scrollbar">
+              <span className="shrink-0 font-medium text-slate-400">Gợi ý nhanh:</span>
+              {quickChips.map((chip) => (
+                <Link
+                  key={chip.label}
+                  href={chip.href}
+                  className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 font-semibold transition ${
+                    chip.active
+                      ? 'bg-[#2563EB] text-white shadow-xs'
+                      : 'border border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-[#EFF6FF] hover:text-[#2563EB]'
+                  }`}
+                >
+                  {chip.label}
+                </Link>
+              ))}
+            </div>
+
             <div className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h2 id="job-results-heading" className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
                     {isRecommendedTab ? 'Đề xuất dựa trên hồ sơ của bạn' : 'Việc làm mới nhất'}
                   </h2>
-
                 </div>
                 <p className="mt-1.5 text-sm text-slate-500">
                   {jobs.meta.total > 0
@@ -265,7 +331,7 @@ export default async function CandidateHomePage({
             {jobs.data.length > 0 ? (
               <div className="mt-5 grid gap-5 2xl:grid-cols-2">
                 {jobs.data.map((job) => (
-                  <JobCard key={job.id} job={job} />
+                  <JobCard key={job.id} job={job} isAuthenticated={Boolean(session?.access_token)} />
                 ))}
               </div>
             ) : (

@@ -4,6 +4,7 @@ import { RabbitMQModule } from '../../infrastructure/rabbitmq/rabbitmq.module';
 import { ContractSignedOutboxService } from './contract-signed-outbox.service';
 import { ContractsController } from './contracts.controller';
 import { ContractsService } from './contracts.service';
+import { ContractPdfGeneratorService } from './contract-pdf-generator.service';
 import { AuthModule } from '../auth/auth.module';
 import { ApplicationsModule } from '../applications/applications.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -21,7 +22,7 @@ import { SmartCaPdfVerifier } from './smartca/smartca-pdf-verifier.service';
 @Module({
   imports: [AuthModule, RabbitMQModule, ApplicationsModule, NotificationsModule, EmailModule, SupabaseModule, ContractVerificationModule, BillingModule],
   controllers: [ContractsController, SmartCaController],
-  providers: [ContractsService, ContractsOfferAcceptedConsumer, ContractSignedOutboxService, SmartCaService, SmartCaGateway, SmartCaPdfVerifier],
+  providers: [ContractsService, ContractPdfGeneratorService, ContractsOfferAcceptedConsumer, ContractSignedOutboxService, SmartCaService, SmartCaGateway, SmartCaPdfVerifier],
   exports: [ContractsService],
 })
 export class ContractsModule {}

@@ -945,15 +945,16 @@ export class DisputesService {
     // Validate every file before persisting any of them
     const validatedMimes = files.map((file) => this.validateEvidenceFile(file));
 
-    const uploadDir = fs.existsSync(path.resolve(process.cwd(), 'backend', 'uploads'))
-      ? path.resolve(process.cwd(), 'backend', 'uploads', 'evidence')
-      : path.resolve(process.cwd(), 'uploads', 'evidence');
-
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-
+    const useCloudStorage = Boolean(this.supabaseStorage?.isConfigured());
     const evidenceBucket = process.env.SUPABASE_EVIDENCE_BUCKET || 'disputes-evidence';
+
+    let uploadDir: string | null = null;
+    if (!useCloudStorage) {
+      uploadDir = fs.existsSync(path.resolve(process.cwd(), 'backend', 'uploads'))
+        ? path.resolve(process.cwd(), 'backend', 'uploads', 'evidence')
+        : path.resolve(process.cwd(), 'uploads', 'evidence');
+      await fs.promises.mkdir(uploadDir, { recursive: true });
+    }
 
     const results = await Promise.all(
       files.map(async (file, idx) => {
@@ -971,11 +972,8 @@ export class DisputesService {
         const safeOriginalName = `${safeBase}${rawExt}`;
         const sha256Hash = crypto.createHash('sha256').update(file.buffer).digest('hex');
         const savedFileName = `${Date.now()}_${sha256Hash.slice(0, 10)}_${safeOriginalName}`;
-        const targetPath = path.join(uploadDir, savedFileName);
 
-        fs.writeFileSync(targetPath, file.buffer);
-
-        if (this.supabaseStorage?.isConfigured()) {
+        if (useCloudStorage && this.supabaseStorage) {
           try {
             await this.supabaseStorage.uploadObject({
               bucket: evidenceBucket,
@@ -988,8 +986,16 @@ export class DisputesService {
               requirePrivateBucket: true,
             });
           } catch (err) {
-            this.logger.warn(`Failed to replicate evidence file ${savedFileName} to Supabase Storage: ${err}`);
+            this.logger.error(
+              `Failed to upload evidence file ${savedFileName} to Supabase Storage: ${err instanceof Error ? err.message : String(err)}`,
+            );
+            throw new BadRequestException(
+              'Không thể lưu tệp bằng chứng lên hệ thống lưu trữ đám mây. Vui lòng thử lại.',
+            );
           }
+        } else if (uploadDir) {
+          const targetPath = path.join(uploadDir, savedFileName);
+          await fs.promises.writeFile(targetPath, file.buffer);
         }
 
         const url = `/api/disputes/evidence-file/${savedFileName}`;
@@ -1004,13 +1010,16 @@ export class DisputesService {
           mimeType,
           size: file.size,
           sha256Hash,
+          storageProvider: useCloudStorage ? 'SUPABASE_STORAGE' : 'LOCAL_DISK',
           url,
           dataUrl,
         };
       }),
     );
 
-    this.logger.log(`[Evidence Upload] Stored ${results.length} tamper-proof evidence file(s) for user ${userId}`);
+    this.logger.log(
+      `[Evidence Upload] Stored ${results.length} tamper-proof evidence file(s) for user ${userId} via ${useCloudStorage ? 'Supabase Storage' : 'Local Disk'}`,
+    );
     return results;
   }
 
@@ -1044,6 +1053,33 @@ export class DisputesService {
       throw new ForbiddenException('Bạn không có quyền truy cập tệp bằng chứng này.');
     }
 
+    const ext = path.extname(safeName).toLowerCase();
+    const contentType = ALLOWED_EVIDENCE_MIME_BY_EXT[ext] || 'application/octet-stream';
+    const dispositionType = INLINE_DISPOSITION_MIMES.has(contentType) ? 'inline' : 'attachment';
+    const sanitizedDispositionName = safeName.replace(/["\\\r\n]/g, '_');
+
+    // Cloud-first: redirect directly to short-lived Supabase Signed URL (offloads bandwidth/RAM from backend)
+    const evidenceBucket = process.env.SUPABASE_EVIDENCE_BUCKET || 'disputes-evidence';
+    if (
+      this.supabaseStorage?.isConfigured() &&
+      typeof this.supabaseStorage.createSignedDownloadUrl === 'function'
+    ) {
+      try {
+        const { signedUrl } = await this.supabaseStorage.createSignedDownloadUrl(
+          `evidence/${safeName}`,
+          180,
+          {
+            bucket: evidenceBucket,
+            download: dispositionType === 'attachment' ? sanitizedDispositionName : undefined,
+          },
+        );
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.redirect(302, signedUrl);
+      } catch {
+        // Fall through to local disk (legacy files) or downloadObject fallback
+      }
+    }
+
     const candidateDirs = [
       path.resolve(process.cwd(), 'uploads', 'evidence'),
       path.resolve(process.cwd(), 'backend', 'uploads', 'evidence'),
@@ -1063,11 +1099,6 @@ export class DisputesService {
         break;
       }
     }
-
-    const ext = path.extname(safeName).toLowerCase();
-    const contentType = ALLOWED_EVIDENCE_MIME_BY_EXT[ext] || 'application/octet-stream';
-    const dispositionType = INLINE_DISPOSITION_MIMES.has(contentType) ? 'inline' : 'attachment';
-    const sanitizedDispositionName = safeName.replace(/["\\\r\n]/g, '_');
 
     if (filePath) {
       res.setHeader('Content-Type', contentType);
@@ -1095,7 +1126,6 @@ export class DisputesService {
     }
 
     if (this.supabaseStorage?.isConfigured()) {
-      const evidenceBucket = process.env.SUPABASE_EVIDENCE_BUCKET || 'disputes-evidence';
       const buffer = await this.supabaseStorage.downloadObject(
         evidenceBucket,
         `evidence/${safeName}`,

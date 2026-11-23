@@ -136,7 +136,10 @@ describe('JobsService candidate browsing', () => {
 
   it('returns candidate-safe details for an available job', async () => {
     const prisma = {
-      jobPosting: { findFirst: jest.fn().mockResolvedValue(publishedJob) },
+      jobPosting: {
+        findFirst: jest.fn().mockResolvedValue(publishedJob),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       candidateProfile: { findUnique: jest.fn().mockResolvedValue(null) },
     } as any;
     const service = new JobsService(prisma, {} as never, {

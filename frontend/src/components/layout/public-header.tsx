@@ -61,8 +61,8 @@ export function PublicHeader() {
           <div className="hidden md:flex items-center gap-3">
             {hasSession ? (
               <Button asChild className="rounded-xl font-bold">
-                <Link href="/candidate" className="flex items-center gap-1.5">
-                  Vào khu vực tìm việc
+                <Link href="/candidate/dashboard" className="flex items-center gap-1.5">
+                  Vào trang tổng quan
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>

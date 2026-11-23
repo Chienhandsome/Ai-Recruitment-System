@@ -24,7 +24,14 @@ const candidateJobListInclude = {
   recruiter: {
     select: {
       company: {
-        select: { id: true, name: true, logoUrl: true },
+        select: {
+          id: true,
+          name: true,
+          logoUrl: true,
+          website: true,
+          address: true,
+          description: true,
+        },
       },
     },
   },
@@ -35,6 +42,9 @@ const candidateJobListInclude = {
       requirementType: true,
       skill: { select: { id: true, name: true } },
     },
+  },
+  _count: {
+    select: { applications: true },
   },
 } satisfies Prisma.JobPostingInclude;
 
@@ -827,17 +837,51 @@ export class JobsService {
       })),
       hasApplied: !!application,
       application,
+      similarJobs: (
+        await this.prisma.jobPosting.findMany({
+          where: {
+            id: { not: id },
+            status: JobStatus.PUBLISHED,
+            OR: [{ expiryDate: null }, { expiryDate: { gt: new Date() } }],
+            ...(job.categoryId ? { categoryId: job.categoryId } : {}),
+          },
+          include: candidateJobListInclude,
+          orderBy: { publishedAt: 'desc' },
+          take: 4,
+        })
+      ).map((sj) => this.toCandidateJobSummary(sj)),
     };
   }
 
   private toCandidateJobSummary(
     job: CandidateJobListRecord | CandidateJobDetailRecord,
   ) {
+    const rawCompany = job.recruiter.company;
+    const isVerified = Boolean(
+      rawCompany?.website || (rawCompany?.address && rawCompany?.description),
+    );
+    const applicantCount = (job as any)._count?.applications ?? 0;
+    const isHot = Boolean(
+      job.publishedAt &&
+        Date.now() - new Date(job.publishedAt).getTime() < 14 * 86400000 &&
+        applicantCount >= 2,
+    );
+
     return {
       id: job.id,
       jobCode: job.jobCode,
       title: job.title,
-      company: job.recruiter.company,
+      company: rawCompany
+        ? {
+            id: rawCompany.id,
+            name: rawCompany.name,
+            logoUrl: rawCompany.logoUrl,
+            website: rawCompany.website,
+            address: rawCompany.address,
+            description: rawCompany.description,
+            isVerified,
+          }
+        : null,
       department: job.department,
       category: job.category,
       employmentType: job.employmentType,
@@ -849,6 +893,8 @@ export class JobsService {
       currency: job.currency,
       publishedAt: job.publishedAt ?? job.createdAt,
       expiryDate: job.expiryDate,
+      applicantCount,
+      isHot,
       skills: job.jobSkills.map((jobSkill) => ({
         id: jobSkill.skill.id,
         name: jobSkill.skill.name,

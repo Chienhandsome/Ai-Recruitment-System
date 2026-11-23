@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Send, CheckCircle } from 'lucide-react';
 import { ApplyJobModal } from '@/components/candidate/ApplyJobModal';
+import { setAuthIntent, inspectAuthIntent, clearAuthIntent } from '@/lib/auth-intent';
 
 interface ApplyButtonProps {
   jobId: string;
@@ -28,9 +29,32 @@ export function ApplyButton({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const router = useRouter();
 
+  // Check pending auth intent on mount or when auth state becomes true
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const result = inspectAuthIntent();
+    if (
+      result.status === 'VALID' &&
+      result.intent.action === 'APPLY_JOB' &&
+      result.intent.jobId === jobId
+    ) {
+      clearAuthIntent();
+      setIsModalOpen(true);
+    }
+  }, [isAuthenticated, jobId]);
+
   const handleOpenApply = () => {
     if (!isAuthenticated) {
-      router.push(`/login?next=/candidate/jobs/${jobId}`);
+      const returnUrl =
+        typeof window !== 'undefined' ? window.location.pathname : `/candidate/jobs/${jobId}`;
+      setAuthIntent({
+        action: 'APPLY_JOB',
+        jobId,
+        jobTitle,
+        companyName,
+        returnUrl,
+      });
+      router.push(`/login?next=${encodeURIComponent(returnUrl)}`);
       return;
     }
     setIsModalOpen(true);
@@ -38,12 +62,12 @@ export function ApplyButton({
 
   if (hasApplied) {
     return (
-      <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-4 text-center">
+      <div className="mt-4 rounded-xl border border-blue-200 bg-[#EFF6FF] p-4 text-center">
         <div className="flex flex-col items-center gap-2">
-          <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <div className="flex size-10 items-center justify-center rounded-full bg-blue-100 text-[#2563EB]">
             <CheckCircle className="size-5" />
           </div>
-          <p className="font-semibold text-primary">Bạn đã ứng tuyển vị trí này</p>
+          <p className="font-semibold text-[#2563EB]">Bạn đã ứng tuyển vị trí này</p>
         </div>
       </div>
     );
@@ -52,7 +76,7 @@ export function ApplyButton({
   return (
     <>
       <Button
-        className="mt-4 w-full active:translate-y-px font-bold"
+        className="mt-4 w-full bg-[#2563EB] hover:bg-[#1d4ed8] text-white active:translate-y-px font-bold shadow-md shadow-blue-500/20"
         onClick={handleOpenApply}
         size="lg"
       >

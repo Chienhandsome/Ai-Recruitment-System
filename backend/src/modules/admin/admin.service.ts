@@ -7,6 +7,9 @@ import { PrismaService } from '../../database/prisma.service';
 import { JobStatus, AccountStatus, ApplicationStage, Prisma } from '@prisma/client';
 import { invalidateUserRoleCache } from '../auth/guards/roles.guard';
 import { SupabaseAuthService } from '../auth/supabase-auth.service';
+import { AdminApplicationQueryDto } from './dto/admin-application.dto';
+import { AuditLoggerService } from './audit-logger.service';
+import { AuditLogQueryDto } from './dto/audit-log-query.dto';
 
 @Injectable()
 export class AdminService {
@@ -16,6 +19,7 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly supabaseAuthService: SupabaseAuthService,
     private readonly entitlements: EntitlementsService,
+    @Optional() private readonly auditLogger?: AuditLoggerService,
     @Optional() private readonly jobCache?: JobCacheService,
     private readonly contractRetention: ContractRetentionService = new ContractRetentionService(),
   ) {}
@@ -28,6 +32,7 @@ export class AdminService {
         totalUsers,
         totalCandidates,
         totalRecruiters,
+        totalCompanies,
         totalJobs,
         activeJobs,
         totalSkills,
@@ -36,14 +41,17 @@ export class AdminService {
         totalApplications,
         recentJobs,
         topUnrecognizedSkills,
+        stageCounts,
       ] = await Promise.all([
-        this.prisma.user.count(),
+        this.prisma.user.count({ where: { deletedAt: null } }),
         this.prisma.candidateProfile.count(),
         this.prisma.recruiterProfile.count(),
-        this.prisma.jobPosting.count(),
+        this.prisma.company.count({ where: { deletedAt: null } }),
+        this.prisma.jobPosting.count({ where: { deletedAt: null } }),
         this.prisma.jobPosting.count({
           where: {
             status: JobStatus.PUBLISHED,
+            deletedAt: null,
           },
         }),
         this.prisma.skill.count(),
@@ -51,7 +59,7 @@ export class AdminService {
         this.prisma.unrecognizedSkill.count({
           where: { status: 'PENDING' },
         }),
-        this.prisma.application.count(),
+        this.prisma.application.count({ where: { deletedAt: null } }),
         this.prisma.jobPosting.findMany({
           take: 5,
           orderBy: { createdAt: 'desc' },
@@ -70,6 +78,11 @@ export class AdminService {
           where: { status: 'PENDING' },
           orderBy: { frequency: 'desc' },
         }),
+        this.prisma.application.groupBy({
+          by: ['currentStage'],
+          _count: { id: true },
+          where: { deletedAt: null },
+        }),
       ]);
 
       return {
@@ -77,6 +90,7 @@ export class AdminService {
           totalUsers,
           totalCandidates,
           totalRecruiters,
+          totalCompanies,
           totalJobs,
           activeJobs,
           totalSkills,
@@ -84,6 +98,10 @@ export class AdminService {
           pendingUnrecognizedSkills,
           totalApplications,
         },
+        stageBreakdown: stageCounts.map((sc) => ({
+          stage: sc.currentStage,
+          count: sc._count.id,
+        })),
         recentJobs: recentJobs.map((j) => ({
           id: j.id,
           title: j.title,
@@ -108,8 +126,10 @@ export class AdminService {
 
   // --- JOB MODERATION FOR ADMIN ---
 
-  async getAdminJobs(status?: string, search?: string) {
-    const whereClause: Prisma.JobPostingWhereInput = {};
+  async getAdminJobs(status?: string, search?: string, page = 1, limit = 10) {
+    const whereClause: Prisma.JobPostingWhereInput = {
+      deletedAt: null,
+    };
 
     if (status && status !== 'ALL') {
       if (!Object.values(JobStatus).includes(status as JobStatus)) {
@@ -128,23 +148,31 @@ export class AdminService {
       ];
     }
 
-    const jobs = await this.prisma.jobPosting.findMany({
-      where: whereClause,
-      include: {
-        department: true,
-        recruiter: { select: { company: { select: { name: true } } } },
-        moderationSubmittedBy: { select: { fullName: true, email: true } },
-        jobSkills: {
-          include: {
-            skill: true,
+    const currentPage = Math.max(1, page);
+    const take = Math.min(100, Math.max(1, limit));
+    const skip = (currentPage - 1) * take;
+
+    const [total, jobs] = await Promise.all([
+      this.prisma.jobPosting.count({ where: whereClause }),
+      this.prisma.jobPosting.findMany({
+        where: whereClause,
+        include: {
+          department: true,
+          recruiter: { select: { company: { select: { name: true } } } },
+          moderationSubmittedBy: { select: { fullName: true, email: true } },
+          jobSkills: {
+            include: {
+              skill: true,
+            },
           },
         },
-      },
-      orderBy: status === JobStatus.PENDING_REVIEW ? [{ moderationSubmittedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }] : { createdAt: 'desc' },
-      take: 100,
-    });
+        orderBy: status === JobStatus.PENDING_REVIEW ? [{ moderationSubmittedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }] : { createdAt: 'desc' },
+        skip,
+        take,
+      }),
+    ]);
 
-    return jobs.map((j) => ({
+    const data = jobs.map((j) => ({
       id: j.id,
       jobCode: j.jobCode,
       title: j.title,
@@ -170,6 +198,16 @@ export class AdminService {
       moderationLockedAt: j.moderationLockedAt,
       skills: j.jobSkills.map((js) => js.skill.name),
     }));
+
+    return {
+      data,
+      meta: {
+        total,
+        page: currentPage,
+        limit: take,
+        totalPages: Math.ceil(total / take) || 1,
+      },
+    };
   }
 
   async updateJobStatus(
@@ -252,10 +290,30 @@ export class AdminService {
       const applicationIds = applications.map(({ id }) => id);
       await this.contractRetention.confirmApplicationDeletion(tx, applicationIds);
 
+      const disputes = await tx.dispute.findMany({
+        where: { applicationId: { in: applicationIds } },
+        select: { id: true, disputeNumber: true },
+      });
+      if (disputes.length > 0) {
+        throw new BadRequestException(
+          `Không thể xóa bài đăng tuyển dụng do có ${disputes.length} hồ sơ khiếu nại/tranh chấp liên quan. Vui lòng đóng tin thay vì xóa.`,
+        );
+      }
+
       if (applicationIds.length) {
         await tx.notification.deleteMany({ where: { applicationId: { in: applicationIds } } });
+        await tx.application.updateMany({
+          where: { id: { in: applicationIds } },
+          data: { deletedAt: new Date() },
+        });
       }
-      const result = await tx.jobPosting.delete({ where: { id } });
+      const result = await tx.jobPosting.update({
+        where: { id },
+        data: {
+          deletedAt: new Date(),
+          status: JobStatus.CLOSED,
+        },
+      });
       await tx.auditLog.create({
         data: {
           userId: adminUserId ?? null,
@@ -275,8 +333,10 @@ export class AdminService {
 
   // --- USER MANAGEMENT FOR ADMIN ---
 
-  async getAdminUsers(role?: string, status?: string, search?: string) {
-    const whereClause: any = {};
+  async getAdminUsers(role?: string, status?: string, search?: string, page = 1, limit = 10) {
+    const whereClause: any = {
+      deletedAt: null,
+    };
 
     if (role && role !== 'ALL') {
       whereClause.userRoles = {
@@ -301,26 +361,34 @@ export class AdminService {
       ];
     }
 
-    const users = await this.prisma.user.findMany({
-      where: whereClause,
-      include: {
-        userRoles: {
-          include: {
-            role: true,
-          },
-        },
-        candidateProfile: true,
-        recruiterProfile: {
-          include: {
-            company: true,
-          },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
+    const currentPage = Math.max(1, page);
+    const take = Math.min(100, Math.max(1, limit));
+    const skip = (currentPage - 1) * take;
 
-    return users.map((u) => {
+    const [total, users] = await Promise.all([
+      this.prisma.user.count({ where: whereClause }),
+      this.prisma.user.findMany({
+        where: whereClause,
+        include: {
+          userRoles: {
+            include: {
+              role: true,
+            },
+          },
+          candidateProfile: true,
+          recruiterProfile: {
+            include: {
+              company: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      }),
+    ]);
+
+    const data = users.map((u) => {
       const roles = u.userRoles.map((ur) => ur.role.code);
       const companyName = u.recruiterProfile?.company?.name;
 
@@ -336,6 +404,16 @@ export class AdminService {
         lastLoginAt: u.lastLoginAt,
       };
     });
+
+    return {
+      data,
+      meta: {
+        total,
+        page: currentPage,
+        limit: take,
+        totalPages: Math.ceil(total / take) || 1,
+      },
+    };
   }
 
   async updateUserStatus(
@@ -388,10 +466,23 @@ export class AdminService {
       throw new NotFoundException('Không tìm thấy người dùng');
     }
 
+    const userDispute = await this.prisma.dispute.findFirst({
+      where: { reportedByUserId: id },
+    });
+    if (userDispute) {
+      throw new BadRequestException(
+        'Không thể xóa người dùng do có hồ sơ khiếu nại/tranh chấp liên quan. Vui lòng khóa tài khoản thay vì xóa.',
+      );
+    }
+
     let deletedUser;
     try {
-      deletedUser = await this.prisma.user.delete({
+      deletedUser = await this.prisma.user.update({
         where: { id },
+        data: {
+          deletedAt: new Date(),
+          status: AccountStatus.LOCKED,
+        },
       });
     } catch (error: unknown) {
       if (
@@ -434,7 +525,7 @@ export class AdminService {
     return deletedUser;
   }
 
-  async getAdminBillingOrders(status?: string, search?: string) {
+  async getAdminBillingOrders(status?: string, search?: string, page = 1, limit = 10) {
     const whereClause: Record<string, any> = {};
 
     if (status && status !== 'ALL') {
@@ -451,24 +542,323 @@ export class AdminService {
       ];
     }
 
-    return (this.prisma as any).packageOrder.findMany({
-      where: whereClause,
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            fullName: true,
-            phone: true,
+    const currentPage = Math.max(1, page);
+    const take = Math.min(100, Math.max(1, limit));
+    const skip = (currentPage - 1) * take;
+
+    const [total, orders] = await Promise.all([
+      (this.prisma as any).packageOrder.count({ where: whereClause }),
+      (this.prisma as any).packageOrder.findMany({
+        where: whereClause,
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              fullName: true,
+              phone: true,
+            },
+          },
+          package: true,
+          transactions: {
+            select: {
+              id: true,
+              orderId: true,
+              amountVnd: true,
+              status: true,
+              provider: true,
+              providerTxnId: true,
+              paidAt: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+            orderBy: { createdAt: 'desc' },
           },
         },
-        package: true,
-        transactions: {
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      }),
+    ]);
+
+    return {
+      data: orders,
+      meta: {
+        total,
+        page: currentPage,
+        limit: take,
+        totalPages: Math.ceil(total / take) || 1,
+      },
+    };
+  }
+
+  async getAdminApplications(query: AdminApplicationQueryDto) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 10));
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.ApplicationWhereInput = {
+      deletedAt: null,
+    };
+
+    if (query.status && query.status !== 'ALL') {
+      if (Object.values(ApplicationStage).includes(query.status as ApplicationStage)) {
+        where.currentStage = query.status as ApplicationStage;
+      }
+    }
+
+    if (query.jobId) {
+      where.jobId = query.jobId;
+    }
+
+    if (query.candidateId) {
+      where.candidateId = query.candidateId;
+    }
+
+    if (query.search && query.search.trim()) {
+      const s = query.search.trim();
+      where.OR = [
+        { candidate: { user: { fullName: { contains: s, mode: 'insensitive' } } } },
+        { candidate: { user: { email: { contains: s, mode: 'insensitive' } } } },
+        { job: { title: { contains: s, mode: 'insensitive' } } },
+        { job: { jobCode: { contains: s, mode: 'insensitive' } } },
+      ];
+    }
+
+    const [total, applications] = await this.prisma.$transaction([
+      this.prisma.application.count({ where }),
+      this.prisma.application.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { appliedAt: 'desc' },
+        select: {
+          id: true,
+          jobId: true,
+          candidateId: true,
+          resumeId: true,
+          currentStage: true,
+          hrDecision: true,
+          hrNotes: true,
+          processingStatus: true,
+          appliedAt: true,
+          updatedAt: true,
+          candidate: {
+            select: {
+              id: true,
+              desiredTitle: true,
+              user: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  email: true,
+                  phone: true,
+                  avatarUrl: true,
+                },
+              },
+            },
+          },
+          job: {
+            select: {
+              id: true,
+              jobCode: true,
+              title: true,
+              employmentType: true,
+              location: true,
+              recruiter: {
+                select: {
+                  company: {
+                    select: {
+                      id: true,
+                      name: true,
+                      logoUrl: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          resume: {
+            select: {
+              id: true,
+              originalFileName: true,
+              storageBucket: true,
+              objectPath: true,
+              fileSizeBytes: true,
+              mimeType: true,
+              parsingStatus: true,
+            },
+          },
+          aiMatchingResults: {
+            orderBy: { version: 'desc' },
+            take: 1,
+            select: {
+              id: true,
+              overallScore: true,
+              matchLevel: true,
+              skillScore: true,
+              experienceScore: true,
+              educationScore: true,
+              reasoningSummary: true,
+            },
+          },
+          contract: {
+            select: {
+              id: true,
+              contractNumber: true,
+              status: true,
+            },
+          },
+          disputes: {
+            select: {
+              id: true,
+              status: true,
+              title: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      data: applications,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    };
+  }
+
+  async getAdminApplicationById(id: string) {
+    const app = await this.prisma.application.findFirst({
+      where: { id, deletedAt: null },
+      include: {
+        candidate: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                fullName: true,
+                email: true,
+                phone: true,
+                avatarUrl: true,
+                createdAt: true,
+              },
+            },
+          },
+        },
+        job: {
+          include: {
+            recruiter: {
+              include: {
+                company: true,
+                user: {
+                  select: {
+                    fullName: true,
+                    email: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        resume: true,
+        aiMatchingResults: {
+          orderBy: { version: 'desc' },
+        },
+        statusHistories: {
           orderBy: { createdAt: 'desc' },
         },
+        interviews: {
+          orderBy: { createdAt: 'desc' },
+        },
+        contract: true,
+        disputes: true,
       },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
     });
+
+    if (!app) {
+      throw new NotFoundException(`Không tìm thấy đơn ứng tuyển với ID: ${id}`);
+    }
+
+    return app;
+  }
+
+  async updateUserRoles(id: string, roles: string[], adminUserId?: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      include: { userRoles: { include: { role: true } } },
+    });
+    if (!user) throw new NotFoundException('Không tìm thấy người dùng');
+
+    const oldRoles = user.userRoles.map((ur) => ur.role.code);
+
+    // Verify requested roles exist
+    const dbRoles = await this.prisma.role.findMany({
+      where: { code: { in: roles } },
+    });
+    if (dbRoles.length !== roles.length) {
+      throw new BadRequestException('Một hoặc nhiều vai trò không tồn tại trong hệ thống');
+    }
+
+    // Replace in transaction
+    await this.prisma.$transaction([
+      this.prisma.userRole.deleteMany({ where: { userId: id } }),
+      this.prisma.userRole.createMany({
+        data: dbRoles.map((r) => ({
+          userId: id,
+          roleId: r.id,
+        })),
+      }),
+    ]);
+
+    // Invalidate role cache
+    invalidateUserRoleCache(id);
+
+    // Write audit log
+    await this.auditLogger?.log({
+      userId: adminUserId,
+      action: 'UPDATE_USER_ROLES',
+      entityName: 'User',
+      entityId: id,
+      oldValues: { roles: oldRoles },
+      newValues: { roles },
+    });
+
+    return {
+      success: true,
+      userId: id,
+      roles,
+    };
+  }
+
+  async forceLogoutUser(id: string, adminUserId?: string) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) throw new NotFoundException('Không tìm thấy người dùng');
+
+    // Invalidate role & token cache
+    invalidateUserRoleCache(id);
+
+    await this.auditLogger?.log({
+      userId: adminUserId,
+      action: 'FORCE_LOGOUT_USER',
+      entityName: 'User',
+      entityId: id,
+      newValues: { forcedAt: new Date().toISOString() },
+    });
+
+    return {
+      success: true,
+      message: `Đã thu hồi phiên và xóa cache vai trò người dùng ${user.fullName} (${user.email})`,
+    };
+  }
+
+  async getAuditLogs(query: AuditLogQueryDto) {
+    if (!this.auditLogger) {
+      return { data: [], meta: { total: 0, page: 1, limit: 10, totalPages: 1 } };
+    }
+    return this.auditLogger.getAuditLogs(query);
   }
 }

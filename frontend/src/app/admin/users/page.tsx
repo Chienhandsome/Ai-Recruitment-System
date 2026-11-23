@@ -14,14 +14,24 @@ import {
   Loader2,
   Check,
   AlertCircle,
+  KeyRound,
+  Shield,
+  X,
+  LogOut,
+  Download,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   fetchAdminUsers,
   updateAdminUserStatus,
   deleteAdminUser,
+  updateAdminUserRoles,
+  forceLogoutAdminUser,
   AdminUserData,
 } from "@/lib/admin-api";
+import { AdminPagination } from "@/components/admin/AdminPagination";
+import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
+import { exportToCsv } from "@/lib/export-csv";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUserData[]>([]);
@@ -29,11 +39,24 @@ export default function AdminUsersPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
+  // Role Management Modal
+  const [selectedUserForRoles, setSelectedUserForRoles] = useState<AdminUserData | null>(null);
+  const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
+
+  // Delete Confirm Modal
+  const [deleteTargetUser, setDeleteTargetUser] = useState<{ id: string; fullName: string } | null>(null);
+
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRoleFilter, setSelectedRoleFilter] = useState("ALL");
   const [selectedStatusFilter, setSelectedStatusFilter] = useState("ALL");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
 
   const getAuthToken = async () => {
     const supabase = createClient();
@@ -41,19 +64,25 @@ export default function AdminUsersPage() {
     return data.session?.access_token ?? "";
   };
 
-  const loadUsersData = async () => {
+  const loadUsersData = async (page = currentPage, limit = pageSize) => {
     setIsLoading(true);
     setErrorMsg("");
     try {
       const token = await getAuthToken();
       if (!token) throw new Error("Phiên đăng nhập quản trị đã hết hạn");
-      const data = await fetchAdminUsers(
+      const res = await fetchAdminUsers(
         token,
         selectedRoleFilter,
         selectedStatusFilter,
-        searchQuery
+        searchQuery,
+        page,
+        limit
       );
-      setUsers(data);
+      setUsers(res.data);
+      if (res.meta) {
+        setTotalPages(res.meta.totalPages);
+        setTotalUsers(res.meta.total);
+      }
     } catch (err: unknown) {
       console.error("[AdminUsers] Error loading users:", err);
       setErrorMsg(
@@ -67,8 +96,9 @@ export default function AdminUsersPage() {
   };
 
   useEffect(() => {
+    setCurrentPage(1);
     const timeoutId = window.setTimeout(() => {
-      void loadUsersData();
+      void loadUsersData(1, pageSize);
     }, 0);
     return () => window.clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,7 +106,8 @@ export default function AdminUsersPage() {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    loadUsersData();
+    setCurrentPage(1);
+    void loadUsersData(1, pageSize);
   };
 
   const handleStatusChange = async (
@@ -104,23 +135,55 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleDeleteUser = async (userId: string, fullName: string) => {
-    if (
-      !confirm(
-        `Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản "${fullName}" khỏi CSDL? Thao tác này không thể hoàn tác!`
-      )
-    ) {
+  const executeDeleteUser = async () => {
+    if (!deleteTargetUser) return;
+    setIsSubmitting(true);
+    setErrorMsg("");
+    try {
+      const token = await getAuthToken();
+      await deleteAdminUser(token, deleteTargetUser.id);
+      setSuccessMsg(`Đã xóa tài khoản "${deleteTargetUser.fullName}" thành công!`);
+      setDeleteTargetUser(null);
+      await loadUsersData();
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Xóa tài khoản thất bại");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSaveRoles = async () => {
+    if (!selectedUserForRoles) return;
+    if (selectedRoles.length === 0) {
+      setErrorMsg("Người dùng phải có ít nhất một vai trò!");
       return;
     }
     setIsSubmitting(true);
     setErrorMsg("");
     try {
       const token = await getAuthToken();
-      await deleteAdminUser(token, userId);
-      setSuccessMsg(`Đã xóa tài khoản "${fullName}" thành công!`);
-      await loadUsersData();
+      await updateAdminUserRoles(token, selectedUserForRoles.id, selectedRoles);
+      setSuccessMsg(`Đã cập nhật vai trò cho người dùng "${selectedUserForRoles.fullName}"!`);
+      setSelectedUserForRoles(null);
+      await loadUsersData(currentPage, pageSize);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Xóa tài khoản thất bại");
+      setErrorMsg(err instanceof Error ? err.message : "Cập nhật vai trò thất bại");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleForceLogout = async () => {
+    if (!selectedUserForRoles) return;
+    setIsSubmitting(true);
+    setErrorMsg("");
+    try {
+      const token = await getAuthToken();
+      await forceLogoutAdminUser(token, selectedUserForRoles.id);
+      setSuccessMsg(`Đã thu hồi phiên và xóa cache vai trò cho "${selectedUserForRoles.fullName}"!`);
+      setSelectedUserForRoles(null);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Thu hồi phiên thất bại");
     } finally {
       setIsSubmitting(false);
     }
@@ -201,7 +264,7 @@ export default function AdminUsersPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#0F172A] tracking-tight">
+          <h1 className="text-xl font-bold text-[#1F2937] tracking-tight">
             Quản Lý Tài Khoản Người Dùng (Users Management)
           </h1>
           <p className="text-xs text-[#64748B] mt-0.5">
@@ -277,14 +340,14 @@ export default function AdminUsersPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm kiếm theo Email, Họ tên hoặc Số điện thoại..."
-              className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] text-[#0F172A]"
+              className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] text-[#1F2937]"
             />
           </div>
 
           <select
             value={selectedStatusFilter}
             onChange={(e) => setSelectedStatusFilter(e.target.value)}
-            className="w-full sm:w-56 px-3 py-2.5 text-sm bg-slate-50 border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 text-[#0F172A] font-medium"
+            className="w-full sm:w-56 px-3 py-2.5 text-sm bg-slate-50 border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 text-[#1F2937] font-medium"
           >
             <option value="ALL">Tất cả Trạng thái</option>
             <option value="ACTIVE">Đang Hoạt Động</option>
@@ -297,6 +360,25 @@ export default function AdminUsersPage() {
             className="w-full sm:w-auto px-5 py-2.5 bg-[#2563EB] text-white font-bold text-xs rounded-xl hover:bg-[#1D4ED8] transition-all shadow-sm"
           >
             Tìm Kiếm
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              exportToCsv("Danh_sach_nguoi_dung", users, [
+                { header: "ID", accessor: (u) => u.id },
+                { header: "Họ và tên", accessor: (u) => u.fullName },
+                { header: "Email", accessor: (u) => u.email },
+                { header: "Vai trò", accessor: (u) => u.roles?.join("; ") || "CANDIDATE" },
+                { header: "Công ty", accessor: (u) => u.companyName || "" },
+                { header: "Trạng thái", accessor: (u) => u.status },
+                { header: "Ngày tạo", accessor: (u) => new Date(u.createdAt).toLocaleDateString("vi-VN") },
+              ])
+            }
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition shadow-xs"
+            title="Xuất danh sách ra file CSV"
+          >
+            <Download className="w-3.5 h-3.5 text-[#2563EB]" /> Xuất CSV
           </button>
         </form>
 
@@ -338,7 +420,7 @@ export default function AdminUsersPage() {
                           {user.fullName ? user.fullName.charAt(0) : "U"}
                         </div>
                         <div>
-                          <p className="font-bold text-[#0F172A] text-sm">
+                          <p className="font-bold text-[#1F2937] text-sm">
                             {user.fullName || "Chưa đặt tên"}
                           </p>
                           <div className="flex items-center gap-2 text-xs text-[#64748B]">
@@ -420,8 +502,23 @@ export default function AdminUsersPage() {
                         )}
 
                         <button
+                          onClick={() => {
+                            setSelectedUserForRoles(user);
+                            setSelectedRoles(
+                              user.roles && user.roles.length > 0
+                                ? user.roles
+                                : ["CANDIDATE"]
+                            );
+                          }}
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                          title="Phân quyền & Thu hồi phiên"
+                        >
+                          <KeyRound className="w-4 h-4" />
+                        </button>
+
+                        <button
                           onClick={() =>
-                            handleDeleteUser(user.id, user.fullName)
+                            setDeleteTargetUser({ id: user.id, fullName: user.fullName })
                           }
                           disabled={isSubmitting}
                           className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
@@ -437,7 +534,144 @@ export default function AdminUsersPage() {
             </table>
           </div>
         )}
+
+        {!isLoading && users.length > 0 && (
+          <AdminPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalUsers}
+            pageSize={pageSize}
+            onPageChange={(p) => {
+              setCurrentPage(p);
+              void loadUsersData(p, pageSize);
+            }}
+            onPageSizeChange={(s) => {
+              setPageSize(s);
+              setCurrentPage(1);
+              void loadUsersData(1, s);
+            }}
+          />
+        )}
       </div>
+
+      {/* Role Management & Force Logout Modal */}
+      {selectedUserForRoles && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-[#E2E8F0] my-8 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] bg-slate-50">
+              <div className="flex items-center gap-2">
+                <Shield className="w-5 h-5 text-[#2563EB]" />
+                <h2 className="text-base font-bold text-[#1F2937]">
+                  Phân Quyền & Quản Lý Phiên
+                </h2>
+              </div>
+              <button
+                onClick={() => setSelectedUserForRoles(null)}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 text-xs">
+              <div>
+                <p className="font-bold text-sm text-[#1F2937]">
+                  {selectedUserForRoles.fullName}
+                </p>
+                <p className="text-slate-500 font-mono mt-0.5">
+                  {selectedUserForRoles.email}
+                </p>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-100 pt-3">
+                <span className="font-bold text-slate-700 block">
+                  Chọn các vai trò phân quyền (Roles):
+                </span>
+                {[
+                  { code: "CANDIDATE", label: "Ứng viên (CANDIDATE)", desc: "Tìm việc, nộp hồ sơ, làm bài test AI" },
+                  { code: "RECRUITER", label: "Nhà tuyển dụng (RECRUITER)", desc: "Đăng tin tuyển dụng, xem CV, phỏng vấn" },
+                  { code: "ADMIN", label: "Quản trị viên (ADMIN)", desc: "Toàn quyền quản trị hệ thống, duyệt tin & user" },
+                ].map((r) => {
+                  const isChecked = selectedRoles.includes(r.code);
+                  return (
+                    <label
+                      key={r.code}
+                      className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition ${
+                        isChecked
+                          ? "bg-[#EFF6FF] border-[#2563EB]/40"
+                          : "bg-white border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedRoles([...selectedRoles, r.code]);
+                          } else {
+                            setSelectedRoles(selectedRoles.filter((code) => code !== r.code));
+                          }
+                        }}
+                        className="mt-0.5 text-[#2563EB] rounded focus:ring-[#2563EB]"
+                      />
+                      <div>
+                        <p className="font-bold text-[#1F2937]">{r.label}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{r.desc}</p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={handleForceLogout}
+                  disabled={isSubmitting}
+                  className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded-xl font-bold transition"
+                >
+                  <LogOut className="w-3.5 h-3.5 text-amber-700" /> Thu Hồi Phiên Làm Việc (Force Logout)
+                </button>
+                <p className="text-[10px] text-slate-400 mt-1 text-center">
+                  Buộc đăng xuất tức thì và xóa toàn bộ bộ nhớ đệm phân quyền của người dùng
+                </p>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-[#E2E8F0] bg-slate-50 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedUserForRoles(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveRoles}
+                disabled={isSubmitting}
+                className="px-5 py-2 text-xs font-bold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 rounded-xl transition shadow-xs flex items-center gap-1.5"
+              >
+                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Lưu Phân Quyền
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      <AdminConfirmModal
+        isOpen={!!deleteTargetUser}
+        isDestructive
+        title="Xác nhận xóa tài khoản người dùng"
+        description={`Bạn có chắc chắn muốn xóa tài khoản "${deleteTargetUser?.fullName}"? Tài khoản sẽ được chuyển sang trạng thái khóa và bảo toàn lịch sử an toàn qua Soft Delete.`}
+        confirmText="Xóa vĩnh viễn"
+        cancelText="Hủy bỏ"
+        isLoading={isSubmitting}
+        onConfirm={executeDeleteUser}
+        onClose={() => setDeleteTargetUser(null)}
+      />
     </div>
   );
 }

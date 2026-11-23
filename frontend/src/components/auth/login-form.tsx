@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
@@ -25,6 +25,8 @@ interface LoginFormProps {
 
 export function LoginForm({ initialError = "" }: LoginFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextParam = searchParams?.get("next");
   const [showPassword, setShowPassword] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [formError, setFormError] = React.useState(initialError);
@@ -72,10 +74,30 @@ export function LoginForm({ initialError = "" }: LoginFormProps) {
 
       console.log("[login] Session obtained, calling bootstrap...");
       const profile = await bootstrapProfile(data.session.access_token);
-      const destination = dashboardPathForRoles(profile.roles);
+      const defaultDestination = dashboardPathForRoles(profile.roles);
+      let destination = defaultDestination;
+
+      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
+        if (
+          nextParam === "/candidate" ||
+          nextParam === "/candidate/" ||
+          nextParam === "/login" ||
+          nextParam === "/"
+        ) {
+          destination = defaultDestination;
+        } else if (nextParam.startsWith("/candidate") && !profile.roles.includes("CANDIDATE")) {
+          destination = defaultDestination;
+        } else if (nextParam.startsWith("/recruiter") && !profile.roles.includes("RECRUITER")) {
+          destination = defaultDestination;
+        } else if (nextParam.startsWith("/admin") && !profile.roles.includes("ADMIN")) {
+          destination = defaultDestination;
+        } else {
+          destination = nextParam;
+        }
+      }
+
       console.log("[login] Success — navigating to:", destination);
-      router.replace(destination);
-      router.refresh();
+      window.location.href = destination;
     } catch (error) {
       if (error instanceof AuthApiError && error.code === "ROLE_REQUIRED") {
         console.log("[login] Role required — redirecting to complete registration");
@@ -98,6 +120,7 @@ export function LoginForm({ initialError = "" }: LoginFormProps) {
     <div className="space-y-6">
       <GoogleAuthButton
         disabled={isLoading}
+        next={nextParam || undefined}
         onError={setFormError}
       />
 

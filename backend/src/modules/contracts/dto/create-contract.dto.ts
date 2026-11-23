@@ -43,6 +43,7 @@ export class CreateContractDto {
 
   @ApiPropertyOptional({ description: 'Official monthly salary' })
   @IsNumber()
+  @Min(0)
   @IsOptional()
   salary?: number;
 

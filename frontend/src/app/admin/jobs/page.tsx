@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteAdminJob, fetchAdminJobs, updateAdminJobStatus, type AdminJobData } from "@/lib/admin-api";
+import { AdminPagination } from "@/components/admin/AdminPagination";
 import { employmentTypeLabels, experienceLevelLabels, formatSalary, workingModelLabels } from "@/lib/job-display";
 import { createClient } from "@/lib/supabase/client";
 
@@ -241,6 +242,12 @@ export default function AdminJobsPage() {
   const [success, setSuccess] = useState("");
   const [selection, setSelection] = useState<Selection | null>(null);
 
+  // Pagination
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalJobs, setTotalJobs] = useState(0);
+
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
@@ -249,8 +256,14 @@ export default function AdminJobsPage() {
       try {
         const token = await getAuthToken();
         if (controller.signal.aborted) return;
-        const result = await fetchAdminJobs(token, filter, search, controller.signal);
-        if (!controller.signal.aborted) setJobs(result);
+        const result = await fetchAdminJobs(token, filter, search, page, pageSize, controller.signal);
+        if (!controller.signal.aborted) {
+          setJobs(result.data);
+          if (result.meta) {
+            setTotalPages(result.meta.totalPages);
+            setTotalJobs(result.meta.total);
+          }
+        }
       } catch (cause) {
         if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không thể tải danh sách tin.");
       } finally {
@@ -259,7 +272,7 @@ export default function AdminJobsPage() {
     }
     void load();
     return () => controller.abort();
-  }, [filter, search, refresh]);
+  }, [filter, search, refresh, page, pageSize]);
 
   async function save({ job, action }: Selection, reason?: string) {
     const token = await getAuthToken();
@@ -275,14 +288,14 @@ export default function AdminJobsPage() {
       <h1 className="text-xl font-bold tracking-tight text-slate-950">Kiểm duyệt tin tuyển dụng</h1>
       <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-1.5">
         {filters.map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}
+          <button key={id} type="button" aria-pressed={filter === id} onClick={() => { setFilter(id); setPage(1); }}
             className={`rounded-lg border px-3 py-2 text-sm font-medium ${filter === id
               ? "border-blue-200 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
             {label}
           </button>
         ))}
       </div>
-      <form onSubmit={(event) => { event.preventDefault(); setSearch(searchInput.trim()); setRefresh((current) => current + 1); }}
+      <form onSubmit={(event) => { event.preventDefault(); setSearch(searchInput.trim()); setPage(1); setRefresh((current) => current + 1); }}
         className="flex flex-wrap items-center gap-2" role="search">
         <div className="relative min-w-0 flex-1">
           <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
@@ -303,6 +316,19 @@ export default function AdminJobsPage() {
       ) : <p className="rounded-lg border border-dashed border-slate-300 p-5 text-sm text-slate-600">
         {filter === "PENDING_REVIEW" && !search ? "Hiện chưa có tin chờ duyệt." : "Không có tin phù hợp với bộ lọc."}
       </p>)}
+      {!loading && !error && jobs.length > 0 && (
+        <AdminPagination
+          currentPage={page}
+          totalPages={totalPages}
+          totalItems={totalJobs}
+          pageSize={pageSize}
+          onPageChange={(p) => setPage(p)}
+          onPageSizeChange={(s) => {
+            setPageSize(s);
+            setPage(1);
+          }}
+        />
+      )}
       {selection && <ReviewDialog selection={selection} onClose={() => setSelection(null)} onSave={save} />}
     </div>
   );

@@ -125,6 +125,15 @@ export function ContractDocumentView({
       ).catch((err) =>
         toast.error(err instanceof Error ? err.message : 'Không thể tải PDF hợp đồng'),
       );
+    } else if (token && contract.id && contract.id !== 'preview-id') {
+      void openAuthenticatedBackendFile(
+        `/api/contracts/${contract.id}/download-pdf`,
+        token,
+        `${contract.contractNumber}.pdf`,
+        { download: false },
+      ).catch((err) =>
+        toast.error(err instanceof Error ? err.message : 'Không thể xuất file PDF A4 hợp đồng'),
+      );
     } else if (onPrint) {
       onPrint();
     } else {

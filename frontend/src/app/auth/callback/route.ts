@@ -104,7 +104,28 @@ export async function GET(request: NextRequest) {
       intent,
     );
 
-    const destination = dashboardPathForRoles(profile.roles);
+    const defaultDestination = dashboardPathForRoles(profile.roles);
+    let destination = defaultDestination;
+
+    if (next && next.startsWith("/") && !next.startsWith("//")) {
+      if (
+        next === "/candidate" ||
+        next === "/candidate/" ||
+        next === "/login" ||
+        next === "/"
+      ) {
+        destination = defaultDestination;
+      } else if (next.startsWith("/candidate") && !profile.roles.includes("CANDIDATE")) {
+        destination = defaultDestination;
+      } else if (next.startsWith("/recruiter") && !profile.roles.includes("RECRUITER")) {
+        destination = defaultDestination;
+      } else if (next.startsWith("/admin") && !profile.roles.includes("ADMIN")) {
+        destination = defaultDestination;
+      } else {
+        destination = next;
+      }
+    }
+
     console.log("[auth/callback] Success — redirecting to:", destination);
 
     return redirectWithAuthState(new URL(destination, request.url));

@@ -48,6 +48,7 @@ import {
 import { ContractVerificationService } from '../contract-verification/contract-verification.service';
 
 import { SmartCaGateway } from './smartca/smartca.gateway';
+import { ContractPdfGeneratorService } from './contract-pdf-generator.service';
 
 type PendingScan = {
   certificate: {
@@ -75,7 +76,121 @@ export class ContractsService {
     @Optional() private readonly verification?: ContractVerificationService,
     @Optional() private readonly entitlementsService?: EntitlementsService,
     @Optional() private readonly smartCa?: SmartCaGateway,
+    @Optional() private readonly pdfGenerator?: ContractPdfGeneratorService,
   ) {}
+
+  /**
+   * Enforce Vietnam Labor Code 2019 (BLLĐ 2019) legal constraints on contract terms.
+   */
+  private validateContractLegalRules(params: {
+    contractType: ContractType;
+    salary: number;
+    startDate: Date;
+    endDate: Date | null;
+    probationPeriodMonths?: number | null;
+    probationSalaryRate?: number | null;
+  }) {
+    const { contractType, salary, startDate, endDate, probationPeriodMonths, probationSalaryRate } = params;
+
+    if (Number.isNaN(startDate.getTime())) {
+      throw new BadRequestException('Ngày bắt đầu hiệu lực hợp đồng không hợp lệ.');
+    }
+
+    if (contractType !== ContractType.INTERNSHIP && (!Number.isFinite(salary) || salary <= 0)) {
+      throw new BadRequestException('Mức lương chính thức phải lớn hơn 0 đối với hợp đồng lao động / thử việc.');
+    }
+    if (contractType === ContractType.INTERNSHIP && (!Number.isFinite(salary) || salary < 0)) {
+      throw new BadRequestException('Mức hỗ trợ thực tập không được nhỏ hơn 0.');
+    }
+
+    if (endDate) {
+      if (Number.isNaN(endDate.getTime())) {
+        throw new BadRequestException('Ngày kết thúc hợp đồng không hợp lệ.');
+      }
+      if (endDate.getTime() <= startDate.getTime()) {
+        throw new BadRequestException('Ngày kết thúc hợp đồng phải sau ngày bắt đầu hiệu lực.');
+      }
+
+      const diffDays = (endDate.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000);
+
+      // Điều 20 BLLĐ 2019: HĐLĐ xác định thời hạn tối đa 36 tháng (~1096 ngày)
+      if (contractType === ContractType.FIXED_TERM && diffDays > 36 * 31) {
+        throw new BadRequestException(
+          'Theo Điều 20 Bộ luật Lao động 2019, hợp đồng lao động xác định thời hạn không được vượt quá 36 tháng.',
+        );
+      }
+
+      // Điều 25 BLLĐ 2019: Hợp đồng thử việc tối đa 180 ngày
+      if (contractType === ContractType.PROBATION && diffDays > 180) {
+        throw new BadRequestException(
+          'Theo Điều 25 Bộ luật Lao động 2019, thời gian thử việc không được vượt quá 180 ngày.',
+        );
+      }
+    }
+
+    if (probationPeriodMonths !== undefined && probationPeriodMonths !== null) {
+      if (probationPeriodMonths < 0 || probationPeriodMonths > 6) {
+        throw new BadRequestException('Thời gian thử việc không được vượt quá 6 tháng (Điều 25 BLLĐ 2019).');
+      }
+    }
+
+    if (probationSalaryRate !== undefined && probationSalaryRate !== null) {
+      if (probationSalaryRate < 85 || probationSalaryRate > 100) {
+        throw new BadRequestException('Tiền lương thử việc phải ít nhất bằng 85% mức lương chính thức (Điều 26 BLLĐ 2019).');
+      }
+    }
+  }
+
+  /**
+   * Generate or serve standardized A4 PDF for an authorized participant.
+   */
+  async downloadContractPdf(userId: string, contractId: string, res: Response) {
+    const context = await this.findContractWithAccess(userId, contractId);
+    const contract = context.contract as any;
+
+    const generator = this.pdfGenerator ?? new ContractPdfGeneratorService();
+    const company = contract.application?.job?.recruiter?.company;
+    const recruiterUser = contract.application?.job?.recruiter?.user;
+    const candidate = contract.application?.candidate;
+
+    const pdfBuffer = await generator.generateA4Pdf({
+      contractNumber: contract.contractNumber,
+      publicLookupCode: contract.publicLookupCode,
+      status: contract.status,
+      contractType: contract.contractType,
+      signingMethod: contract.signingMethod,
+      jobTitle: contract.jobTitle,
+      salary: Number(contract.salary ?? 0),
+      currency: contract.currency,
+      startDate: contract.startDate,
+      endDate: contract.endDate,
+      workType: contract.workType,
+      workLocation: contract.workLocation,
+      workingHours: contract.workingHours,
+      probationPeriodMonths: contract.probationPeriodMonths,
+      probationSalaryRate: contract.probationSalaryRate,
+      benefits: contract.benefits,
+      customTerms: contract.customTerms,
+      candidateSignedAt: contract.candidateSignedAt,
+      employerSignedAt: contract.employerSignedAt,
+      pdfSha256Hash: contract.pdfSha256Hash,
+      companyName: company?.name ?? contract.adminCompanyName,
+      companyTaxCode: company?.taxCode,
+      companyAddress: company?.address,
+      employerRepName: recruiterUser?.fullName,
+      candidateName: candidate?.fullName ?? contract.adminCandidateName,
+      candidateEmail: candidate?.email ?? contract.adminCandidateEmail,
+      candidatePhone: candidate?.phone,
+    });
+
+    const safeFileName = `${(contract.contractNumber || 'contract').replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `inline; filename="${safeFileName}"`);
+    res.setHeader('Content-Length', pdfBuffer.length);
+    return res.send(pdfBuffer);
+  }
 
   private async assertSmartCaDraft(userId: string, pdfId?: string | null) {
     this.smartCa?.assertEnabled();
@@ -664,6 +779,15 @@ export class ContractsService {
     } else {
       probationMonths = dto.probationPeriodMonths !== undefined ? dto.probationPeriodMonths : 2;
     }
+
+    this.validateContractLegalRules({
+      contractType,
+      salary: Number(salary),
+      startDate,
+      endDate,
+      probationPeriodMonths: probationMonths,
+      probationSalaryRate: dto.probationSalaryRate ?? 85,
+    });
 
     const created = await this.prisma.$transaction(async (tx) => {
       const contract = await tx.contract.create({
@@ -1776,8 +1900,9 @@ export class ContractsService {
         where: { contractId, userId, isUsed: false },
         data: { isUsed: true },
       });
+      const hashedOtp = crypto.createHash('sha256').update(otpCode).digest('hex');
       return tx.contractSigningOtp.create({
-        data: { contractId, userId, email: recipientEmail, otpCode, expiresAt: new Date(now + 300_000), verificationKey: JSON.stringify([this.signingTermsKey(fresh), verification, ...(revision ? [revision.id] : [])]) },
+        data: { contractId, userId, email: recipientEmail, otpCode: hashedOtp, expiresAt: new Date(now + 300_000), verificationKey: JSON.stringify([this.signingTermsKey(fresh), verification, ...(revision ? [revision.id] : [])]) },
       });
     });
 
@@ -1899,7 +2024,9 @@ export class ContractsService {
     }
 
     const trimmedOtp = dto.otpCode.trim();
-    if (initialOtp.otpCode !== trimmedOtp) {
+    const hashedInput = crypto.createHash('sha256').update(trimmedOtp).digest('hex');
+    const isOtpValid = initialOtp.otpCode === hashedInput || initialOtp.otpCode === trimmedOtp;
+    if (!isOtpValid) {
       const remainingAttempts = 2 - initialOtp.attempts;
       await this.prisma.contractSigningOtp.updateMany({
         where: { id: initialOtp.id, isUsed: false, attempts: { lt: 3 } },

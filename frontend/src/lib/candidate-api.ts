@@ -96,7 +96,15 @@ export interface CandidateJobSummary {
   id: string;
   jobCode: string;
   title: string;
-  company: { id: string; name: string; logoUrl: string | null } | null;
+  company: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    website?: string | null;
+    address?: string | null;
+    description?: string | null;
+    isVerified?: boolean;
+  } | null;
   department: { id: string; name: string } | null;
   category: CandidateJobCategory | null;
   employmentType: CandidateEmploymentType;
@@ -108,6 +116,8 @@ export interface CandidateJobSummary {
   currency: string;
   publishedAt: string;
   expiryDate: string | null;
+  isHot?: boolean;
+  applicantCount?: number;
   skills: Array<{
     id: string;
     name: string;
@@ -136,6 +146,7 @@ export interface CandidateJobDetail extends CandidateJobSummary {
     currentStage: CandidateApplicationStage;
     appliedAt: string;
   } | null;
+  similarJobs?: CandidateJobSummary[];
 }
 
 export type CandidateApplicationStage =
@@ -181,6 +192,22 @@ export interface CandidateApplicationItem {
   offer?: import('./offer-api').OfferData | null;
   appliedAt: string;
   updatedAt: string;
+  statusHistories?: Array<{
+    id: string;
+    previousStage?: string | null;
+    newStage?: string;
+    fromStage?: string | null;
+    toStage?: string;
+    note?: string | null;
+    createdAt: string;
+  }>;
+  resume?: {
+    id: string;
+    originalFileName: string;
+    mimeType?: string;
+    fileSizeBytes?: number;
+    createdAt?: string;
+  } | null;
 }
 
 export interface CandidateApplicationsResponse {
@@ -501,6 +528,10 @@ export interface UpdateCandidateProfileInput {
     degree?: string | null;
     startDate?: string | null;
     endDate?: string | null;
+    description?: string | null;
+    gpa?: number | null;
+    gpaScale?: number | null;
+    academicHonors?: string | null;
   }>;
   projects?: Array<{
     id?: string;
@@ -560,6 +591,8 @@ export interface ResumeStatusResponse {
   originalFileName: string;
   parsingStatus: 'PENDING' | 'PROCESSING' | 'PARSED' | 'SUPERSEDED' | 'FAILED';
   parsingErrorMessage: string | null;
+  fileSizeBytes?: number | null;
+  mimeType?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -639,4 +672,95 @@ export async function setPrimaryResume(token: string, resumeId: string): Promise
       res.status,
     );
   }
+}
+
+export interface CandidateDashboardResponse {
+  candidate: {
+    id: string;
+    fullName: string;
+    email: string;
+    avatarUrl: string | null;
+    desiredTitle: string | null;
+    reliabilityScore: number | null;
+    isProfilePublic: boolean;
+    jobSeekingEnabled: boolean;
+    primaryResumeId?: string | null;
+  };
+  summary: {
+    totalApplications: number;
+    activeApplications: number;
+    interviewsCount: number;
+    offersCount: number;
+    unreadNotificationsCount: number;
+    pendingInvitationsCount: number;
+    stageCounts: Record<string, number>;
+  };
+  upcomingInterviews: Array<{
+    id: string;
+    applicationId: string;
+    jobTitle: string;
+    companyName: string;
+    title: string;
+    type: string;
+    status: string;
+    scheduledAt: string;
+    durationMinutes: number;
+    locationOrLink: string | null;
+    candidateResponse: string | null;
+  }>;
+  activeOffers: Array<{
+    id: string;
+    applicationId: string;
+    jobTitle: string;
+    companyName: string;
+    salary: number;
+    currency: string;
+    salaryPeriod: string;
+    status: string;
+    benefits: string | null;
+  }>;
+  recentApplications: Array<{
+    id: string;
+    jobId: string;
+    jobTitle: string;
+    companyName: string;
+    companyLogo: string | null;
+    location: string;
+    currentStage: string;
+    processingStatus: string;
+    appliedAt: string;
+    hasUnreadUpdate: boolean;
+  }>;
+  profileCompleteness: {
+    score: number;
+    hasAvatar: boolean;
+    hasResume: boolean;
+    hasTitle: boolean;
+    hasSummary: boolean;
+    hasPhone: boolean;
+    hasWorkExperience: boolean;
+    hasEducation: boolean;
+    hasSkills: boolean;
+    tips: string[];
+  };
+}
+
+export async function getCandidateDashboard(token: string): Promise<CandidateDashboardResponse> {
+  const response = await fetchWithTimeout(
+    `${API_URL}/candidates/me/dashboard`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    },
+    15000,
+    'Không thể tải dữ liệu bảng điều khiển. Vui lòng thử lại.',
+  );
+  if (!response.ok) {
+    throw new CandidateApiError(
+      await readApiError(response, 'Không tải được dữ liệu bảng điều khiển.'),
+      response.status,
+    );
+  }
+  return response.json();
 }

@@ -74,6 +74,22 @@ export class EducationInputDto extends SourcedProfileRecordInputDto {
   @IsOptional()
   @IsString()
   endDate?: string | null;
+
+  @IsOptional()
+  @IsString()
+  description?: string | null;
+
+  @IsOptional()
+  @IsNumber()
+  gpa?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  gpaScale?: number | null;
+
+  @IsOptional()
+  @IsString()
+  academicHonors?: string | null;
 }
 
 export class ProjectInputDto extends SourcedProfileRecordInputDto {

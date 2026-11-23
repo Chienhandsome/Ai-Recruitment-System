@@ -362,7 +362,7 @@ export default function AdminPackagesPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+        <h1 className="text-2xl font-bold tracking-tight text-[#1F2937]">
           Cấu hình gói dịch vụ (HR & Ứng viên)
         </h1>
         <p className="mt-1 text-sm text-slate-500">

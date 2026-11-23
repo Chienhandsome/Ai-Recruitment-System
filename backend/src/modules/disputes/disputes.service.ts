@@ -4,15 +4,17 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { AccountStatus, DisputeStatus, JobStatus, Prisma } from '@prisma/client';
+import { AccountStatus, ContractStatus, DisputeStatus, JobStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { Response } from 'express';
 import { PrismaService } from '../../database/prisma.service';
+import { SupabaseStorageService } from '../../infrastructure/supabase/supabase-storage.service';
 import { ContractsService } from '../contracts/contracts.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateDisputeDto } from './dto/create-dispute.dto';
@@ -21,6 +23,26 @@ import { RespondDisputeDto } from './dto/respond-dispute.dto';
 import { AcknowledgeDisputeDto } from './dto/acknowledge-dispute.dto';
 import { CloseDisputeDto } from './dto/close-dispute.dto';
 import { invalidateUserRoleCache } from '../auth/guards/roles.guard';
+import type { AuthenticatedUser } from '../auth/auth.types';
+
+const MAX_EVIDENCE_FILE_BYTES = 15 * 1024 * 1024;
+const INLINE_DISPOSITION_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'application/pdf',
+]);
+
+export const ALLOWED_EVIDENCE_MIME_BY_EXT: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.txt': 'text/plain',
+};
 
 @Injectable()
 export class DisputesService {
@@ -30,6 +52,7 @@ export class DisputesService {
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
     private readonly contractsService: ContractsService,
+    @Optional() private readonly supabaseStorage?: SupabaseStorageService,
   ) { }
 
   private generateDisputeNumber(): string {
@@ -694,6 +717,223 @@ export class DisputesService {
     return updated;
   }
 
+  private hasValidMagicBytes(ext: string, buffer: Buffer): boolean {
+    switch (ext) {
+      case '.png':
+        return (
+          buffer.length >= 8 &&
+          buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+        );
+      case '.jpg':
+      case '.jpeg':
+        return (
+          buffer.length >= 3 &&
+          buffer[0] === 0xff &&
+          buffer[1] === 0xd8 &&
+          buffer[2] === 0xff
+        );
+      case '.webp':
+        return (
+          buffer.length >= 12 &&
+          buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+          buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+        );
+      case '.pdf':
+        return (
+          buffer.length >= 5 &&
+          buffer.subarray(0, 5).toString('ascii') === '%PDF-'
+        );
+      case '.docx':
+        return (
+          buffer.length >= 4 &&
+          buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
+        );
+      case '.doc':
+        return (
+          buffer.length >= 4 &&
+          buffer.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))
+        );
+      case '.txt': {
+        if (buffer.includes(0x00)) {
+          return false;
+        }
+        try {
+          new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      default:
+        return false;
+    }
+  }
+
+  private validateEvidenceFile(file: Express.Multer.File): string {
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('Tệp bằng chứng không được rỗng.');
+    }
+
+    if (file.buffer.length > MAX_EVIDENCE_FILE_BYTES) {
+      throw new BadRequestException(
+        `Tệp "${file.originalname || 'unknown'}" vượt quá giới hạn tối đa 15MB.`,
+      );
+    }
+
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const expectedMime = ALLOWED_EVIDENCE_MIME_BY_EXT[ext];
+    const normalizedMime = (file.mimetype || '').split(';')[0].trim().toLowerCase();
+
+    if (!expectedMime || normalizedMime !== expectedMime) {
+      throw new BadRequestException(
+        `Định dạng tệp "${file.originalname || 'unknown'}" (${file.mimetype || 'unknown'}) không hợp lệ hoặc không khớp phần mở rộng.`,
+      );
+    }
+
+    if (!this.hasValidMagicBytes(ext, file.buffer)) {
+      throw new BadRequestException(
+        `Nội dung tệp "${file.originalname || 'unknown'}" không khớp định dạng ${ext} hợp lệ.`,
+      );
+    }
+
+    return normalizedMime;
+  }
+
+  private referencesEvidenceFileName(url: unknown, targetFileName: string): boolean {
+    if (typeof url !== 'string' || !url.trim()) return false;
+    const cleaned = url.trim().split(/[?#]/)[0];
+    const lastSegment = cleaned.split('/').pop() || '';
+    if (lastSegment === targetFileName) return true;
+    try {
+      return decodeURIComponent(lastSegment) === targetFileName;
+    } catch {
+      return false;
+    }
+  }
+
+  private referencesDisputeEvidenceEndpoint(url: unknown, targetFileName: string): boolean {
+    if (typeof url !== 'string' || !url.trim()) return false;
+    const cleaned = url.trim().split(/[?#]/)[0];
+    if (!cleaned.includes('/disputes/evidence-file/')) {
+      return false;
+    }
+    return this.referencesEvidenceFileName(cleaned, targetFileName);
+  }
+
+  private async isAuthorizedForEvidenceFile(userId: string, safeName: string): Promise<boolean> {
+    if (!userId) return false;
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { userRoles: { select: { role: { select: { code: true } } } } },
+    });
+
+    if (user?.userRoles?.some((ur) => ur.role.code === 'ADMIN')) {
+      return true;
+    }
+
+    const disputes = await this.prisma.dispute.findMany({
+      where: {
+        OR: [
+          { reportedByUserId: userId },
+          { application: { candidate: { userId } } },
+          { application: { job: { recruiter: { userId } } } },
+        ],
+      },
+      select: {
+        evidenceUrls: true,
+        timeline: true,
+      },
+    });
+
+    for (const dispute of disputes) {
+      if (
+        Array.isArray(dispute.evidenceUrls) &&
+        dispute.evidenceUrls.some((url) => this.referencesEvidenceFileName(url, safeName))
+      ) {
+        return true;
+      }
+
+      if (Array.isArray(dispute.timeline)) {
+        for (const entry of dispute.timeline as Array<{ evidenceUrls?: unknown }>) {
+          if (
+            Array.isArray(entry?.evidenceUrls) &&
+            entry.evidenceUrls.some((url) => this.referencesEvidenceFileName(url, safeName))
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+
+    if (this.prisma.warrantyClaim?.findMany) {
+      const claims = await this.prisma.warrantyClaim.findMany({
+        where: {
+          OR: [
+            { recruiterUserId: userId },
+            { contract: { application: { candidate: { userId } } } },
+            { contract: { application: { job: { recruiter: { userId } } } } },
+          ],
+        },
+        select: {
+          evidenceUrl: true,
+          candidateResponse: true,
+        },
+      });
+
+      for (const claim of claims) {
+        if (
+          claim.evidenceUrl &&
+          claim.evidenceUrl
+            .split(',')
+            .some((url) => this.referencesEvidenceFileName(url, safeName))
+        ) {
+          return true;
+        }
+        if (claim.candidateResponse) {
+          const match = claim.candidateResponse.match(/\[BẰNG CHỨNG ĐỐI CHẤT:\s*([\s\S]*?)\]/);
+          if (
+            match?.[1] &&
+            match[1]
+              .split(',')
+              .some((url) => this.referencesEvidenceFileName(url, safeName))
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+
+    if (this.prisma.contract?.findMany) {
+      const contracts = await this.prisma.contract.findMany({
+        where: {
+          OR: [
+            {
+              application: { candidate: { userId } },
+              status: { not: ContractStatus.DRAFT },
+            },
+            { application: { job: { recruiter: { userId } } } },
+          ],
+        },
+        select: {
+          contractPdfUrl: true,
+          signedPdfUrl: true,
+        },
+      });
+
+      for (const contract of contracts) {
+        if (
+          this.referencesDisputeEvidenceEndpoint(contract.contractPdfUrl, safeName) ||
+          this.referencesDisputeEvidenceEndpoint(contract.signedPdfUrl, safeName)
+        ) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
   /**
    * Upload immutable evidence files for disputes and warranty claims
    */
@@ -702,48 +942,144 @@ export class DisputesService {
       throw new BadRequestException('Vui lòng chọn ít nhất một file ảnh hoặc tài liệu bằng chứng.');
     }
 
-    const uploadDir = fs.existsSync(path.resolve(process.cwd(), 'backend', 'uploads'))
-      ? path.resolve(process.cwd(), 'backend', 'uploads', 'evidence')
-      : path.resolve(process.cwd(), 'uploads', 'evidence');
+    // Validate every file before persisting any of them
+    const validatedMimes = files.map((file) => this.validateEvidenceFile(file));
 
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    const useCloudStorage = Boolean(this.supabaseStorage?.isConfigured());
+    const evidenceBucket = process.env.SUPABASE_EVIDENCE_BUCKET || 'disputes-evidence';
+
+    let uploadDir: string | null = null;
+    if (!useCloudStorage) {
+      uploadDir = fs.existsSync(path.resolve(process.cwd(), 'backend', 'uploads'))
+        ? path.resolve(process.cwd(), 'backend', 'uploads', 'evidence')
+        : path.resolve(process.cwd(), 'uploads', 'evidence');
+      await fs.promises.mkdir(uploadDir, { recursive: true });
     }
 
-    const results = files.map((file) => {
-      const safeOriginalName = (file.originalname || 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
-      const sha256Hash = crypto.createHash('sha256').update(file.buffer).digest('hex');
-      const savedFileName = `${Date.now()}_${sha256Hash.slice(0, 10)}_${safeOriginalName}`;
-      const targetPath = path.join(uploadDir, savedFileName);
+    const results = await Promise.all(
+      files.map(async (file, idx) => {
+        const mimeType = validatedMimes[idx];
+        const rawExt = path.extname(file.originalname || '').toLowerCase();
+        const sanitizedRaw = (file.originalname || 'file')
+          .replace(/[^a-zA-Z0-9._-]/g, '_')
+          .replace(/\.\.+/g, '.');
+        const strippedBase =
+          rawExt && sanitizedRaw.toLowerCase().endsWith(rawExt)
+            ? sanitizedRaw.slice(0, sanitizedRaw.length - rawExt.length)
+            : path.basename(sanitizedRaw, rawExt);
+        const safeBase =
+          strippedBase.replace(/^\.+$/, 'file').slice(0, 100) || 'file';
+        const safeOriginalName = `${safeBase}${rawExt}`;
+        const sha256Hash = crypto.createHash('sha256').update(file.buffer).digest('hex');
+        const savedFileName = `${Date.now()}_${sha256Hash.slice(0, 10)}_${safeOriginalName}`;
 
-      fs.writeFileSync(targetPath, file.buffer);
+        if (useCloudStorage && this.supabaseStorage) {
+          try {
+            await this.supabaseStorage.uploadObject({
+              bucket: evidenceBucket,
+              objectPath: `evidence/${savedFileName}`,
+              buffer: file.buffer,
+              mimeType,
+              maxFileSizeMb: 15,
+              allowedMimeTypes: Object.values(ALLOWED_EVIDENCE_MIME_BY_EXT),
+              upsert: true,
+              requirePrivateBucket: true,
+            });
+          } catch (err) {
+            this.logger.error(
+              `Failed to upload evidence file ${savedFileName} to Supabase Storage: ${err instanceof Error ? err.message : String(err)}`,
+            );
+            throw new BadRequestException(
+              'Không thể lưu tệp bằng chứng lên hệ thống lưu trữ đám mây. Vui lòng thử lại.',
+            );
+          }
+        } else if (uploadDir) {
+          const targetPath = path.join(uploadDir, savedFileName);
+          await fs.promises.writeFile(targetPath, file.buffer);
+        }
 
-      const url = `/api/disputes/evidence-file/${savedFileName}`;
-      const isImage = file.mimetype.startsWith('image/');
-      const dataUrl = isImage && file.buffer.length <= 4 * 1024 * 1024
-        ? `data:${file.mimetype};base64,${file.buffer.toString('base64')}`
-        : undefined;
+        const url = `/api/disputes/evidence-file/${savedFileName}`;
+        const isImage = mimeType.startsWith('image/');
+        const dataUrl = isImage && file.buffer.length <= 4 * 1024 * 1024
+          ? `data:${mimeType};base64,${file.buffer.toString('base64')}`
+          : undefined;
 
-      return {
-        fileName: file.originalname,
-        savedFileName,
-        mimeType: file.mimetype,
-        size: file.size,
-        sha256Hash,
-        url,
-        dataUrl,
-      };
-    });
+        return {
+          fileName: file.originalname,
+          savedFileName,
+          mimeType,
+          size: file.size,
+          sha256Hash,
+          storageProvider: useCloudStorage ? 'SUPABASE_STORAGE' : 'LOCAL_DISK',
+          url,
+          dataUrl,
+        };
+      }),
+    );
 
-    this.logger.log(`[Evidence Upload] Stored ${results.length} tamper-proof evidence file(s) for user ${userId}`);
+    this.logger.log(
+      `[Evidence Upload] Stored ${results.length} tamper-proof evidence file(s) for user ${userId} via ${useCloudStorage ? 'Supabase Storage' : 'Local Disk'}`,
+    );
     return results;
   }
 
   /**
-   * Serve raw immutable evidence file with appropriate Content-Type and cache headers
+   * Serve raw immutable evidence file with strict authorization and safe headers
    */
-  streamEvidenceFile(fileName: string, res: Response) {
+  async streamEvidenceFile(
+    fileName: string,
+    user: Pick<AuthenticatedUser, 'id'> | string,
+    res: Response,
+  ) {
+    if (
+      !fileName ||
+      typeof fileName !== 'string' ||
+      fileName.includes('\0') ||
+      fileName.includes('..') ||
+      fileName.includes('/') ||
+      fileName.includes('\\')
+    ) {
+      throw new BadRequestException('Tên tệp bằng chứng không hợp lệ.');
+    }
+
     const safeName = path.basename(fileName);
+    if (!safeName || safeName !== fileName || safeName === '.' || safeName === '..') {
+      throw new BadRequestException('Tên tệp bằng chứng không hợp lệ.');
+    }
+
+    const userId = typeof user === 'string' ? user : user?.id;
+    const isAuthorized = await this.isAuthorizedForEvidenceFile(userId, safeName);
+    if (!isAuthorized) {
+      throw new ForbiddenException('Bạn không có quyền truy cập tệp bằng chứng này.');
+    }
+
+    const ext = path.extname(safeName).toLowerCase();
+    const contentType = ALLOWED_EVIDENCE_MIME_BY_EXT[ext] || 'application/octet-stream';
+    const dispositionType = INLINE_DISPOSITION_MIMES.has(contentType) ? 'inline' : 'attachment';
+    const sanitizedDispositionName = safeName.replace(/["\\\r\n]/g, '_');
+
+    // Cloud-first: redirect directly to short-lived Supabase Signed URL (offloads bandwidth/RAM from backend)
+    const evidenceBucket = process.env.SUPABASE_EVIDENCE_BUCKET || 'disputes-evidence';
+    if (
+      this.supabaseStorage?.isConfigured() &&
+      typeof this.supabaseStorage.createSignedDownloadUrl === 'function'
+    ) {
+      try {
+        const { signedUrl } = await this.supabaseStorage.createSignedDownloadUrl(
+          `evidence/${safeName}`,
+          180,
+          {
+            bucket: evidenceBucket,
+            download: dispositionType === 'attachment' ? sanitizedDispositionName : undefined,
+          },
+        );
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.redirect(302, signedUrl);
+      } catch {
+        // Fall through to local disk (legacy files) or downloadObject fallback
+      }
+    }
+
     const candidateDirs = [
       path.resolve(process.cwd(), 'uploads', 'evidence'),
       path.resolve(process.cwd(), 'backend', 'uploads', 'evidence'),
@@ -753,34 +1089,61 @@ export class DisputesService {
 
     let filePath: string | null = null;
     for (const dir of candidateDirs) {
-      const candidatePath = path.join(dir, safeName);
+      const resolvedDir = path.resolve(dir);
+      const candidatePath = path.resolve(resolvedDir, safeName);
+      if (!candidatePath.startsWith(resolvedDir + path.sep)) {
+        continue;
+      }
       if (fs.existsSync(candidatePath)) {
         filePath = candidatePath;
         break;
       }
     }
 
-    if (!filePath) {
-      throw new NotFoundException('Tệp bằng chứng không tồn tại hoặc đã bị gỡ bỏ.');
+    if (filePath) {
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader(
+        'Content-Disposition',
+        `${dispositionType}; filename="${sanitizedDispositionName}"`,
+      );
+      const stream = fs.createReadStream(filePath);
+      stream.on('error', (err) => {
+        this.logger.error(`Failed to stream evidence file ${safeName}: ${err.message}`);
+        if (!res.headersSent) {
+          res.status(500).end();
+        } else {
+          res.destroy();
+        }
+      });
+      res.on('close', () => {
+        if (!stream.destroyed) {
+          stream.destroy();
+        }
+      });
+      return stream.pipe(res);
     }
 
-    const ext = path.extname(safeName).toLowerCase();
-    const mimeTypes: Record<string, string> = {
-      '.png': 'image/png',
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.webp': 'image/webp',
-      '.pdf': 'application/pdf',
-      '.doc': 'application/msword',
-      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      '.txt': 'text/plain',
-    };
+    if (this.supabaseStorage?.isConfigured()) {
+      const buffer = await this.supabaseStorage.downloadObject(
+        evidenceBucket,
+        `evidence/${safeName}`,
+      );
+      if (buffer) {
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader(
+          'Content-Disposition',
+          `${dispositionType}; filename="${sanitizedDispositionName}"`,
+        );
+        res.setHeader('Content-Length', buffer.length);
+        return res.send(buffer);
+      }
+    }
 
-    const contentType = mimeTypes[ext] || 'application/octet-stream';
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    const stream = fs.createReadStream(filePath);
-    return stream.pipe(res);
+    throw new NotFoundException('Tệp bằng chứng không tồn tại hoặc đã bị gỡ bỏ.');
   }
 
   /**

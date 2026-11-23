@@ -21,9 +21,20 @@ import { getCurrentProfile } from '@/lib/auth-api';
 import {
   applyForJob,
   getMyResumes,
+  getResumeStatus,
   uploadResume,
   type ResumeStatusResponse,
 } from '@/lib/candidate-api';
+import {
+  INITIAL_UPLOADED_CV_STATE,
+  canSubmitApplication,
+  createResumeStatusPoller,
+  getApplySubmitDisabledReason,
+  getEffectiveResumeId,
+  mapResumeStatusToUploadedCvState,
+  type ResumeStatusPoller,
+  type UploadedCvState,
+} from '@/lib/apply-job-modal-state';
 import type { AuthProfile } from '@/types/auth';
 
 interface ApplyJobModalProps {
@@ -54,18 +65,41 @@ export function ApplyJobModal({
   // Form states
   const [existingResumes, setExistingResumes] = useState<ResumeStatusResponse[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
-  const [uploadedResumeId, setUploadedResumeId] = useState<string | null>(null);
-  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
-  const [isUploadingCv, setIsUploadingCv] = useState(false);
+  const [uploadedCv, setUploadedCv] = useState<UploadedCvState>(INITIAL_UPLOADED_CV_STATE);
   const [proofUrl, setProofUrl] = useState('');
   const [coverNote, setCoverNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pollerRef = useRef<ResumeStatusPoller | null>(null);
+  const onCloseRef = useRef(onClose);
 
   useEffect(() => {
-    if (!isOpen) return;
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const getPoller = () => {
+    if (!pollerRef.current) {
+      pollerRef.current = createResumeStatusPoller();
+    }
+    return pollerRef.current;
+  };
+
+  useEffect(() => {
+    return () => {
+      pollerRef.current?.cancel();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      pollerRef.current?.cancel();
+      return;
+    }
+
+    let isActive = true;
+    pollerRef.current?.cancel();
 
     const fetchSessionAndProfile = async () => {
       setLoadingProfile(true);
@@ -75,9 +109,13 @@ export function ApplyJobModal({
           data: { session },
         } = await supabase.auth.getSession();
 
+        if (!isActive) return;
+
+        setUploadedCv(INITIAL_UPLOADED_CV_STATE);
+
         if (!session?.access_token) {
           toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-          onClose();
+          onCloseRef.current();
           return;
         }
 
@@ -86,6 +124,9 @@ export function ApplyJobModal({
           getCurrentProfile(session.access_token),
           getMyResumes(session.access_token).catch(() => []),
         ]);
+
+        if (!isActive) return;
+
         setProfile(p);
         const parsedResumes = resumes.filter((r) => r.parsingStatus === 'PARSED');
         setExistingResumes(parsedResumes);
@@ -95,18 +136,68 @@ export function ApplyJobModal({
           const defaultResume =
             parsedResumes.find((r) => r.id === primaryId) ?? parsedResumes[0];
           setSelectedResumeId(defaultResume.id);
+        } else {
+          setSelectedResumeId(null);
         }
-      } catch (err) {
+      } catch {
+        if (!isActive) return;
         toast.error('Không thể tải thông tin ứng viên');
       } finally {
-        setLoadingProfile(false);
+        if (isActive) {
+          setLoadingProfile(false);
+        }
       }
     };
 
     fetchSessionAndProfile();
+
+    return () => {
+      isActive = false;
+      pollerRef.current?.cancel();
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const isUploadingCv = uploadedCv.phase === 'uploading';
+  const effectiveResumeId = getEffectiveResumeId({
+    uploadedCv,
+    existingResumes,
+    selectedResumeId,
+  });
+  const canSubmit = canSubmitApplication({
+    token,
+    loadingProfile,
+    isSubmitting,
+    uploadedCv,
+    existingResumes,
+    selectedResumeId,
+  });
+  const submitDisabledReason = getApplySubmitDisabledReason({
+    loadingProfile,
+    isSubmitting,
+    uploadedCv,
+    existingResumes,
+    selectedResumeId,
+  });
+
+  const handleClose = () => {
+    if (isSubmitting) return;
+    pollerRef.current?.cancel();
+    setUploadedCv(INITIAL_UPLOADED_CV_STATE);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    onClose();
+  };
+
+  const handleSelectExistingResume = (resumeId?: string) => {
+    pollerRef.current?.cancel();
+    setUploadedCv(INITIAL_UPLOADED_CV_STATE);
+    const fallbackId =
+      existingResumes.find((r) => r.id === selectedResumeId)?.id ??
+      existingResumes[0]?.id ??
+      null;
+    setSelectedResumeId(resumeId ?? fallbackId);
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -131,24 +222,88 @@ export function ApplyJobModal({
       return;
     }
 
-    setIsUploadingCv(true);
+    const poller = getPoller();
+    const generation = poller.bumpGeneration();
+    setUploadedCv({
+      phase: 'uploading',
+      resumeId: null,
+      fileName: file.name,
+      errorMessage: null,
+    });
+
     try {
       const res = await uploadResume(token, file);
-      setUploadedResumeId(res.id);
-      setSelectedResumeId(res.id);
-      setUploadedFileName(res.originalFileName || file.name);
-      toast.success('Tải CV lên thành công! AI đang tiến hành xử lý.');
+      if (generation !== poller.getGeneration()) {
+        return;
+      }
+
+      const fileName = res.originalFileName || file.name;
+      const initialState = mapResumeStatusToUploadedCvState(
+        {
+          id: res.id,
+          originalFileName: fileName,
+          parsingStatus: res.parsingStatus,
+          parsingErrorMessage: null,
+        },
+        file.name,
+      );
+      setUploadedCv(initialState);
+
+      if (initialState.phase === 'parsed') {
+        setSelectedResumeId(res.id);
+        toast.success('CV đã sẵn sàng để ứng tuyển!');
+        return;
+      }
+
+      if (initialState.phase === 'failed') {
+        toast.error(initialState.errorMessage || 'Phân tích CV thất bại');
+        return;
+      }
+
+      toast.info('Tải CV lên thành công! Đang phân tích CV bằng AI...');
+      poller.start({
+        resumeId: res.id,
+        fileName,
+        fetchStatus: (id) => getResumeStatus(token, id),
+        onStateChange: (nextState) => {
+          setUploadedCv(nextState);
+        },
+        onParsed: (status) => {
+          setSelectedResumeId(status.id);
+          toast.success('CV đã phân tích xong và sẵn sàng ứng tuyển!');
+        },
+        onFailed: (message) => {
+          toast.error(message);
+        },
+      });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Tải CV lên thất bại');
+      if (generation !== poller.getGeneration()) {
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'Tải CV lên thất bại';
+      setUploadedCv({
+        phase: 'failed',
+        resumeId: null,
+        fileName: file.name,
+        errorMessage: message,
+      });
+      toast.error(message);
     } finally {
-      setIsUploadingCv(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || isSubmittingRef.current || isSubmitting) return;
+    if (
+      !token ||
+      !canSubmit ||
+      !effectiveResumeId ||
+      isSubmittingRef.current ||
+      isSubmitting
+    ) {
+      return;
+    }
 
     if (requiresProofOfWork && !proofUrl.trim()) {
       toast.error(`Vị trí này yêu cầu liên kết Bằng chứng năng lực / ${proofOfWorkType || 'Portfolio'}`);
@@ -158,13 +313,13 @@ export function ApplyJobModal({
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      const effectiveResumeId = uploadedResumeId ?? selectedResumeId ?? undefined;
       const res = await applyForJob(token, jobId, effectiveResumeId, {
         proofUrl,
         coverNote,
       });
       toast.success(res.message || 'Ứng tuyển thành công! Hồ sơ đã được ghi nhận.');
       onSuccess();
+      pollerRef.current?.cancel();
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không thể hoàn tất ứng tuyển';
@@ -176,14 +331,14 @@ export function ApplyJobModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#1F2937]/60 p-4 font-sans backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="relative w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-[#1F2937] shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
         {/* Close button */}
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleClose}
           disabled={isSubmitting}
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-[#EFF6FF] hover:text-[#1F2937] transition"
           aria-label="Đóng"
         >
           <X className="size-5" />
@@ -195,7 +350,7 @@ export function ApplyJobModal({
             <Briefcase className="size-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Xác nhận nộp đơn ứng tuyển</h2>
+            <h2 className="text-lg font-bold text-[#1F2937]">Xác nhận nộp đơn ứng tuyển</h2>
             <p className="text-sm font-semibold text-[#2563EB]">{jobTitle}</p>
             <p className="text-xs text-slate-500">{companyName}</p>
           </div>
@@ -233,11 +388,19 @@ export function ApplyJobModal({
 
             {/* Resume selection or upload */}
             <div className="space-y-2.5">
-              <label className="block text-xs font-bold text-slate-900">
+              <label className="block text-xs font-bold text-[#1F2937]">
                 Hồ sơ ứng tuyển (CV) <span className="text-rose-500">*</span>
               </label>
 
-              {existingResumes.length > 0 && !uploadedFileName && (
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+
+              {existingResumes.length > 0 && uploadedCv.phase === 'idle' && (
                 <div className="space-y-1.5">
                   <p className="text-[11px] font-medium text-slate-600">
                     Chọn CV đã phân tích trong hồ sơ của bạn:
@@ -250,8 +413,8 @@ export function ApplyJobModal({
                           key={resume.id}
                           className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 text-xs transition ${
                             isSelected
-                              ? 'border-[#2563EB] bg-[#EFF6FF]/70 text-[#1F2937]'
-                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              ? 'border-[#2563EB] bg-[#EFF6FF] text-[#1F2937]'
+                              : 'border-slate-200 bg-white text-[#1F2937] hover:bg-[#EFF6FF]/40'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 truncate">
@@ -260,11 +423,7 @@ export function ApplyJobModal({
                               name="selectedResume"
                               value={resume.id}
                               checked={isSelected}
-                              onChange={() => {
-                                setUploadedResumeId(null);
-                                setUploadedFileName(null);
-                                setSelectedResumeId(resume.id);
-                              }}
+                              onChange={() => handleSelectExistingResume(resume.id)}
                               className="size-3.5 accent-[#2563EB]"
                             />
                             <FileText className="size-4 shrink-0 text-[#2563EB]" />
@@ -282,25 +441,76 @@ export function ApplyJobModal({
                 </div>
               )}
 
-              {uploadedFileName ? (
-                <div className="flex items-center justify-between p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold">
+              {uploadedCv.phase === 'uploading' && (
+                <div className="flex items-center justify-between rounded-xl border border-[#3B82F6]/40 bg-[#EFF6FF] p-3.5 text-xs">
                   <div className="flex items-center gap-2.5 truncate">
-                    <CheckCircle2 className="size-5 text-emerald-600 shrink-0" />
-                    <span className="truncate">{uploadedFileName}</span>
-                    <span className="rounded-md bg-emerald-200/70 px-2 py-0.5 text-[10px] text-emerald-900">
-                      Mới tải lên
+                    <Loader2 className="size-5 shrink-0 animate-spin text-[#2563EB]" />
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[#1F2937]">
+                        {uploadedCv.fileName}
+                      </p>
+                      <p className="text-[11px] font-medium text-[#2563EB]">
+                        Đang tải lên CV...
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {uploadedCv.phase === 'processing' && (
+                <div className="space-y-2 rounded-xl border border-[#3B82F6]/40 bg-[#EFF6FF] p-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 truncate">
+                      <Loader2 className="size-5 shrink-0 animate-spin text-[#2563EB]" />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-[#1F2937]">
+                          {uploadedCv.fileName}
+                        </p>
+                        <p className="text-[11px] font-semibold text-[#2563EB]">
+                          Đang phân tích CV bằng AI...
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {existingResumes.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectExistingResume()}
+                          className="text-xs font-semibold text-[#1F2937] hover:underline"
+                        >
+                          Dùng CV có sẵn
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="text-xs font-bold text-[#2563EB] hover:text-[#3B82F6] hover:underline"
+                      >
+                        Đổi file khác
+                      </button>
+                    </div>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-blue-100">
+                    <div className="h-full w-2/3 animate-pulse rounded-full bg-[#3B82F6]" />
+                  </div>
+                </div>
+              )}
+
+              {uploadedCv.phase === 'parsed' && (
+                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-semibold text-emerald-800">
+                  <div className="flex items-center gap-2.5 truncate">
+                    <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />
+                    <span className="truncate text-[#1F2937]">{uploadedCv.fileName}</span>
+                    <span className="shrink-0 rounded-md bg-emerald-200/80 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                      CV đã sẵn sàng
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 ml-2">
                     {existingResumes.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setUploadedResumeId(null);
-                          setUploadedFileName(null);
-                          setSelectedResumeId(existingResumes[0]?.id ?? null);
-                        }}
-                        className="text-xs font-semibold text-slate-600 hover:underline"
+                        onClick={() => handleSelectExistingResume()}
+                        className="text-xs font-semibold text-[#1F2937] hover:underline"
                       >
                         Dùng CV có sẵn
                       </button>
@@ -314,26 +524,54 @@ export function ApplyJobModal({
                     </button>
                   </div>
                 </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center bg-slate-50/50 hover:bg-slate-50 transition">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".pdf,.docx"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                  />
+              )}
+
+              {uploadedCv.phase === 'failed' && (
+                <div className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <AlertCircle className="mt-0.5 size-5 shrink-0 text-rose-600" />
+                    <div className="min-w-0">
+                      {uploadedCv.fileName && (
+                        <p className="truncate font-semibold text-[#1F2937]">
+                          {uploadedCv.fileName}
+                        </p>
+                      )}
+                      <p className="font-medium text-rose-700">
+                        {uploadedCv.errorMessage ||
+                          'Phân tích CV thất bại. Vui lòng thử lại hoặc chọn CV khác.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {existingResumes.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectExistingResume()}
+                        className="text-xs font-semibold text-[#1F2937] hover:underline"
+                      >
+                        Dùng CV có sẵn
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100 transition"
+                    >
+                      Thử lại
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {uploadedCv.phase === 'idle' && (
+                <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center bg-slate-50/50 hover:bg-[#EFF6FF]/40 transition">
                   <div className="flex flex-col items-center gap-2">
                     <div className="rounded-full bg-[#EFF6FF] p-2 text-[#2563EB]">
-                      {isUploadingCv ? (
-                        <Loader2 className="size-5 animate-spin" />
-                      ) : (
-                        <UploadCloud className="size-5" />
-                      )}
+                      <UploadCloud className="size-5" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-slate-800">
-                        {isUploadingCv ? 'Đang tải lên CV...' : 'Sử dụng CV trong hồ sơ hoặc tải lên CV mới'}
+                      <p className="text-xs font-bold text-[#1F2937]">
+                        Sử dụng CV trong hồ sơ hoặc tải lên CV mới
                       </p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         Định dạng hỗ trợ: PDF, DOCX (tối đa 5MB)
@@ -343,7 +581,7 @@ export function ApplyJobModal({
                       type="button"
                       disabled={isUploadingCv}
                       onClick={() => fileInputRef.current?.click()}
-                      className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#2563EB] border border-blue-200 shadow-xs hover:bg-blue-50 transition"
+                      className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#2563EB] border border-blue-200 shadow-xs hover:bg-[#EFF6FF] transition"
                     >
                       <UploadCloud className="size-3.5" />
                       Tải file CV lên
@@ -377,7 +615,7 @@ export function ApplyJobModal({
 
             {/* Optional Cover Note */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-900">
+              <label className="block text-xs font-bold text-[#1F2937]">
                 Lời nhắn gửi nhà tuyển dụng (Tùy chọn)
               </label>
               <textarea
@@ -385,25 +623,31 @@ export function ApplyJobModal({
                 onChange={(e) => setCoverNote(e.target.value)}
                 placeholder="Giới thiệu ngắn gọn lý do bạn phù hợp với vị trí này..."
                 rows={3}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 transition"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-[#1F2937] placeholder:text-slate-400 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 transition"
               />
             </div>
+
+            {submitDisabledReason && (
+              <p className="text-[11px] font-medium text-slate-600">
+                {submitDisabledReason}
+              </p>
+            )}
 
             {/* Action buttons */}
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 disabled={isSubmitting}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-[#1F2937] hover:bg-[#EFF6FF] transition"
               >
                 Hủy bỏ
               </button>
 
               <button
                 type="submit"
-                disabled={isSubmitting || isUploadingCv}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 disabled:opacity-50 transition active:translate-y-px"
+                disabled={!canSubmit}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 disabled:cursor-not-allowed disabled:opacity-50 transition active:translate-y-px"
               >
                 {isSubmitting ? (
                   <>

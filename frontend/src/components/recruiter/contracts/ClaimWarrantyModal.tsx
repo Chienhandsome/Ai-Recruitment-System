@@ -1,17 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   X,
   ShieldCheck,
-  ShieldAlert,
   Loader2,
-  Calendar,
   CheckCircle2,
   Coins,
   FileText,
   AlertCircle,
-  ExternalLink,
   Clock,
   MessageSquare,
   AlertTriangle,
@@ -25,7 +22,12 @@ import {
   type ContractWarrantyStatus,
   type WarrantyReason,
 } from '@/lib/contract-api';
-import { uploadDisputeEvidence, resolveEvidenceUrl } from '@/lib/dispute-api';
+import { uploadDisputeEvidence } from '@/lib/dispute-api';
+import {
+  AuthenticatedEvidenceGallery,
+  AuthenticatedEvidenceLightbox,
+  type ZoomedEvidenceItem,
+} from '@/components/common/disputes/AuthenticatedEvidencePreview';
 
 interface ClaimWarrantyModalProps {
   isOpen: boolean;
@@ -59,7 +61,32 @@ export function ClaimWarrantyModal({
     Array<{ name: string; size: number; previewUrl?: string; isImage: boolean }>
   >([]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
+  const [zoomedEvidence, setZoomedEvidence] = useState<ZoomedEvidenceItem | null>(null);
+  const previewUrlsRef = useRef<Set<string>>(new Set());
+
+  const revokeAllPreviewUrls = useCallback(() => {
+    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrlsRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      revokeAllPreviewUrls();
+    }
+  }, [isOpen, revokeAllPreviewUrls]);
+
+  useEffect(() => {
+    return () => {
+      revokeAllPreviewUrls();
+    };
+  }, [revokeAllPreviewUrls]);
+
+  const handleClose = () => {
+    revokeAllPreviewUrls();
+    setSelectedFiles([]);
+    setFilePreviews([]);
+    onClose();
+  };
 
   useEffect(() => {
     if (!isOpen || !contractId) return;
@@ -100,28 +127,40 @@ export function ClaimWarrantyModal({
       validFiles.push(file);
     });
 
-    const newSelected = [...selectedFiles, ...validFiles].slice(0, 5);
-    setSelectedFiles(newSelected);
+    const remainingSlots = Math.max(0, 5 - selectedFiles.length);
+    const addedFiles = validFiles.slice(0, remainingSlots);
+    if (addedFiles.length === 0) {
+      e.target.value = '';
+      return;
+    }
 
-    const previews = newSelected.map((f) => ({
-      name: f.name,
-      size: f.size,
-      isImage: f.type.startsWith('image/'),
-      previewUrl: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined,
-    }));
-    setFilePreviews(previews);
+    const newPreviews = addedFiles.map((f) => {
+      const isImage = f.type.startsWith('image/');
+      const previewUrl = isImage ? URL.createObjectURL(f) : undefined;
+      if (previewUrl) {
+        previewUrlsRef.current.add(previewUrl);
+      }
+      return {
+        name: f.name,
+        size: f.size,
+        isImage,
+        previewUrl,
+      };
+    });
+
+    setSelectedFiles((prev) => [...prev, ...addedFiles]);
+    setFilePreviews((prev) => [...prev, ...newPreviews]);
+    e.target.value = '';
   };
 
   const removeFile = (index: number) => {
-    const updated = selectedFiles.filter((_, i) => i !== index);
-    setSelectedFiles(updated);
-    const previews = updated.map((f) => ({
-      name: f.name,
-      size: f.size,
-      isImage: f.type.startsWith('image/'),
-      previewUrl: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined,
-    }));
-    setFilePreviews(previews);
+    const target = filePreviews[index];
+    if (target?.previewUrl) {
+      URL.revokeObjectURL(target.previewUrl);
+      previewUrlsRef.current.delete(target.previewUrl);
+    }
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+    setFilePreviews((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -155,7 +194,7 @@ export function ClaimWarrantyModal({
         `Đã gửi yêu cầu bảo hành (${res.claimNumber}). Hồ sơ và bằng chứng đã được lưu trữ an toàn.`
       );
       await onSuccess();
-      onClose();
+      handleClose();
     } catch (err: any) {
       toast.error(err.message || 'Không thể gửi yêu cầu bảo hành. Vui lòng thử lại.');
     } finally {
@@ -190,7 +229,7 @@ export function ClaimWarrantyModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <X className="size-5" />
@@ -365,54 +404,12 @@ export function ClaimWarrantyModal({
                       <ShieldCheck className="size-3 text-emerald-600" />
                       Tệp minh chứng đã lưu vết hệ thống (SHA-256):
                     </span>
-                    <div className="flex flex-wrap gap-2">
-                      {existingClaim.evidenceUrl.split(',').map((url, i) => {
-                        const trimmed = url.trim();
-                        const resolvedUrl = resolveEvidenceUrl(trimmed);
-                        const isImg =
-                          trimmed.startsWith('data:image/') ||
-                          /\.(png|jpe?g|webp|gif)($|\?)/i.test(trimmed) ||
-                          trimmed.includes('.png') ||
-                          trimmed.includes('.jpg');
-
-                        if (isImg) {
-                          return (
-                            <button
-                              key={i}
-                              type="button"
-                              onClick={() => setZoomedImageUrl(resolvedUrl)}
-                              className="group relative rounded-xl border border-slate-200 overflow-hidden shadow-2xs hover:border-[#2563EB] transition-all bg-white cursor-pointer"
-                              title="Bấm để xem ảnh phóng to"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={resolvedUrl}
-                                alt={`Minh chứng #${i + 1}`}
-                                className="h-16 w-20 object-cover group-hover:scale-105 transition-transform"
-                              />
-                              <span className="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-3xs py-0.5 text-center font-bold">
-                                Ảnh #{i + 1}
-                              </span>
-                            </button>
-                          );
-                        }
-
-                        const fileName = trimmed.split('/').pop()?.split('_').pop() || `Tài liệu #${i + 1}`;
-                        return (
-                          <a
-                            key={i}
-                            href={resolvedUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-2xs font-bold bg-white border border-slate-200 text-[#2563EB] hover:bg-blue-50 transition-colors shadow-2xs"
-                          >
-                            <FileText className="size-3.5 text-slate-500" />
-                            <span className="max-w-[150px] truncate">{fileName}</span>
-                            <ExternalLink className="size-2.5 text-slate-400" />
-                          </a>
-                        );
-                      })}
-                    </div>
+                    <AuthenticatedEvidenceGallery
+                      urls={existingClaim.evidenceUrl.split(',')}
+                      token={token}
+                      altPrefix="Minh chứng"
+                      onZoomImage={setZoomedEvidence}
+                    />
                   </div>
                 )}
               </div>
@@ -420,7 +417,7 @@ export function ClaimWarrantyModal({
               <div className="flex justify-end pt-2">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleClose}
                   className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
                 >
                   Đóng
@@ -443,7 +440,7 @@ export function ClaimWarrantyModal({
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleClose}
                   className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
                 >
                   Đóng
@@ -651,7 +648,7 @@ export function ClaimWarrantyModal({
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleClose}
                   disabled={isSubmitting}
                   className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
                 >
@@ -681,49 +678,12 @@ export function ClaimWarrantyModal({
       </div>
 
       {/* Lightbox for zooming evidence images */}
-      {zoomedImageUrl && (
-        <div
-          className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 p-4 animate-in fade-in duration-200"
-          onClick={() => setZoomedImageUrl(null)}
-        >
-          <div
-            className="relative max-w-4xl max-h-[90vh] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-700 p-2 flex flex-col items-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-full flex items-center justify-between pb-2 px-2 text-white text-xs border-b border-slate-800">
-              <span className="font-semibold flex items-center gap-1.5">
-                <ShieldCheck className="size-4 text-emerald-400" />
-                Minh Chứng Gốc Lưu Trữ Hệ Thống (Bất biến SHA-256)
-              </span>
-              <div className="flex items-center gap-3">
-                <a
-                  href={zoomedImageUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-2xs text-blue-400 hover:text-blue-300 underline"
-                >
-                  <ExternalLink className="size-3" /> Mở trong tab mới
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setZoomedImageUrl(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
-            <div className="p-2 overflow-auto max-h-[80vh] flex items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={zoomedImageUrl}
-                alt="Minh chứng phóng to"
-                className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain shadow-md"
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <AuthenticatedEvidenceLightbox
+        item={zoomedEvidence}
+        token={token}
+        title="Minh Chứng Gốc Lưu Trữ Hệ Thống (Bất biến SHA-256)"
+        onClose={() => setZoomedEvidence(null)}
+      />
     </div>
   );
 }

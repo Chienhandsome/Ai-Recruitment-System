@@ -38,6 +38,9 @@ export interface EducationData {
   startDate: string | null;
   endDate: string | null;
   description: string | null;
+  gpa?: number | null;
+  gpaScale?: number | null;
+  academicHonors?: string | null;
   source?: ProfileDataSource;
 }
 
@@ -83,6 +86,13 @@ export interface AuthProfile {
     expectedMinSalary?: number | null;
     expectedMaxSalary?: number | null;
     preferredModel?: "ON_SITE" | "HYBRID" | "REMOTE" | "SHIFT" | null;
+    primaryResumeId?: string | null;
+    isProfilePublic?: boolean;
+    jobSeekingEnabled?: boolean;
+    reliabilityScore?: number | null;
+    strikeCount?: number;
+    suspendedUntil?: string | null;
+    isTalentPoolBanned?: boolean;
     workExperiences?: WorkExperienceData[];
     educations?: EducationData[];
     projects?: ProjectData[];
@@ -99,3 +109,5 @@ export interface PendingSignup {
   email: string;
   role: PublicSignupRole;
 }
+
+export type AuthenticatedUserProfile = AuthProfile;

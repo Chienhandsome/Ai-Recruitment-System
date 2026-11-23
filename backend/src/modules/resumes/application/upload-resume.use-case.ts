@@ -219,5 +219,26 @@ export class UploadResumeUseCase {
     if (file.size > 5 * 1024 * 1024) {
       throw new BadRequestException('File vượt quá kích thước tối đa 5MB.');
     }
+
+    if (!file.buffer || file.buffer.length < 4) {
+      throw new BadRequestException('Nội dung file không hợp lệ.');
+    }
+
+    if (file.mimetype === 'application/pdf') {
+      const isPdf = file.buffer.subarray(0, 4).toString('ascii') === '%PDF';
+      if (!isPdf) {
+        throw new BadRequestException('Nội dung file không phải định dạng PDF hợp lệ.');
+      }
+    } else if (file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+      const isDocx =
+        file.buffer.length >= 4 &&
+        file.buffer[0] === 0x50 &&
+        file.buffer[1] === 0x4b &&
+        file.buffer[2] === 0x03 &&
+        file.buffer[3] === 0x04;
+      if (!isDocx) {
+        throw new BadRequestException('Nội dung file không phải định dạng DOCX hợp lệ.');
+      }
+    }
   }
 }

@@ -63,14 +63,23 @@ describe('AdminService.deleteJob contract retention', () => {
       $queryRaw: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'app-1', currentStage: 'OFFERED' }]),
       jobPosting: {
         findUnique: jest.fn().mockResolvedValue({ id: 'job-1', title: 'Engineer' }),
-        delete: jest.fn().mockResolvedValue({ id: 'job-1' }),
+        update: jest.fn().mockResolvedValue({ id: 'job-1' }),
       },
+      dispute: { findMany: jest.fn().mockResolvedValue([]) },
+      application: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       notification: { deleteMany: jest.fn() },
       auditLog: { create: jest.fn() },
     };
     const prisma = { $transaction: (cb: (client: typeof tx) => unknown) => cb(tx) };
     const retention = { confirmApplicationDeletion: jest.fn().mockResolvedValue(undefined) };
-    const service = new AdminService(prisma as never, {} as never, {} as never, undefined, retention as never);
+    const service = new AdminService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      undefined,
+      undefined,
+      retention as never,
+    );
     return { service, tx, retention };
   }
 
@@ -78,7 +87,7 @@ describe('AdminService.deleteJob contract retention', () => {
     const { service, tx, retention } = setup();
     retention.confirmApplicationDeletion.mockRejectedValue(new Error('Contract check unavailable'));
     await expect(service.deleteJob('job-1', 'admin')).rejects.toThrow('Contract check unavailable');
-    expect(tx.jobPosting.delete).not.toHaveBeenCalled();
+    expect(tx.jobPosting.update).not.toHaveBeenCalled();
     expect(tx.notification.deleteMany).not.toHaveBeenCalled();
   });
 
@@ -86,7 +95,7 @@ describe('AdminService.deleteJob contract retention', () => {
     const { service, tx, retention } = setup();
     await expect(service.deleteJob('job-1', 'admin')).resolves.toEqual({ id: 'job-1' });
     expect(retention.confirmApplicationDeletion).toHaveBeenCalledWith(tx, ['app-1']);
-    expect(tx.jobPosting.delete).toHaveBeenCalledTimes(1);
+    expect(tx.jobPosting.update).toHaveBeenCalledTimes(1);
     expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
   });
 });

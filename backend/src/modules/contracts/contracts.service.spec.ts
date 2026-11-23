@@ -1,5 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import {
   ApplicationStage,
   ContractSigningMethod,
@@ -644,6 +647,7 @@ describe('ContractsService concurrency & transaction safety', () => {
     const { service, prisma, supabaseStorage, objectBucketStore } = buildServiceHarness(undefined, ContractSigningMethod.MANUAL);
     const pdfBuf = Buffer.from('%PDF-1.4\nSigned contract page 1');
     const largeImageBuf = Buffer.alloc(7 * 1024 * 1024, 0xab);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(largeImageBuf);
 
     const files: any[] = [
       {
@@ -714,5 +718,333 @@ describe('ContractsService concurrency & transaction safety', () => {
     await expect(
       service.streamScanPage('cand-user-1', 'contract-1', 1, createRes() as any),
     ).rejects.toThrow(ServiceUnavailableException);
+  });
+
+  describe('uploadCustomContractPdf (BUG-01)', () => {
+    it('rejects non-PDF files and spoofed PDF magic bytes', async () => {
+      const { service } = buildServiceHarness();
+
+      // Spoofed PDF (MZ executable bytes)
+      await expect(
+        service.uploadCustomContractPdf('rec-user-1', {
+          originalname: 'contract.pdf',
+          mimetype: 'application/pdf',
+          size: 8,
+          buffer: Buffer.from('MZ\x90\x00evil'),
+        } as Express.Multer.File),
+      ).rejects.toThrow(BadRequestException);
+
+      // Disallowed extension even with %PDF-
+      await expect(
+        service.uploadCustomContractPdf('rec-user-1', {
+          originalname: 'contract.html',
+          mimetype: 'application/pdf',
+          size: 8,
+          buffer: Buffer.from('%PDF-1.7'),
+        } as Express.Multer.File),
+      ).rejects.toThrow(BadRequestException);
+
+      // Disallowed MIME
+      await expect(
+        service.uploadCustomContractPdf('rec-user-1', {
+          originalname: 'contract.pdf',
+          mimetype: 'image/png',
+          size: 8,
+          buffer: Buffer.from('%PDF-1.7'),
+        } as Express.Multer.File),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('uploads valid PDF to private Supabase bucket and returns stable /api/contracts/template-pdf URL without 7-day signed URL or /disputes/ coupling', async () => {
+      const { service, supabaseStorage } = buildServiceHarness();
+      supabaseStorage.createSignedDownloadUrl = jest.fn();
+
+      const pdfBuf = Buffer.from('%PDF-1.7\nValid contract template');
+      const result = await service.uploadCustomContractPdf('rec-user-1', {
+        originalname: 'custom-contract.pdf',
+        mimetype: 'application/pdf',
+        size: pdfBuf.length,
+        buffer: pdfBuf,
+      } as Express.Multer.File);
+
+      expect(supabaseStorage.uploadObject).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bucket: 'contracts',
+          mimeType: 'application/pdf',
+          requirePrivateBucket: true,
+        }),
+      );
+      expect(supabaseStorage.createSignedDownloadUrl).not.toHaveBeenCalled();
+      expect(result.url).toMatch(/^\/api\/contracts\/template-pdf\/rec-user-1\/contract_tpl_.+_custom-contract\.pdf$/);
+      expect(result.url).not.toContain('/disputes/');
+    });
+
+    it('falls back to local contracts/templates directory (never /disputes/) and collapses .. in filename', async () => {
+      const { service, supabaseStorage } = buildServiceHarness();
+      supabaseStorage.isConfigured.mockReturnValue(false);
+
+      const origCwd = process.cwd();
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'contracts-tpl-'));
+      process.chdir(tmpDir);
+      try {
+        const pdfBuf = Buffer.from('%PDF-1.7\nLocal fallback template');
+        const res1 = await service.uploadCustomContractPdf('rec-user-1', {
+          originalname: 'contract..v1.pdf',
+          mimetype: 'application/pdf',
+          size: pdfBuf.length,
+          buffer: pdfBuf,
+        } as Express.Multer.File);
+
+        const res2 = await service.uploadCustomContractPdf('rec-user-1', {
+          originalname: '..pdf',
+          mimetype: 'application/pdf',
+          size: pdfBuf.length,
+          buffer: pdfBuf,
+        } as Express.Multer.File);
+
+        expect(res1.url).toMatch(/^\/api\/contracts\/template-pdf\/rec-user-1\/.+_contract\.v1\.pdf$/);
+        expect(res1.url).not.toContain('..');
+        expect(res1.url).not.toContain('/disputes/');
+        expect(res2.url).toMatch(/^\/api\/contracts\/template-pdf\/rec-user-1\/.+_contract\.pdf$/);
+        expect(res2.url).not.toContain('..');
+
+        const fileName = res1.url.split('/').pop()!;
+        const savedPath = path.join(tmpDir, 'uploads', 'contracts', 'templates', 'rec-user-1', fileName);
+        expect(fs.existsSync(savedPath)).toBe(true);
+        expect(fs.readFileSync(savedPath)).toEqual(pdfBuf);
+      } finally {
+        process.chdir(origCwd);
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe('streamTemplatePdf & template ownership (BUG-01)', () => {
+    const uploaderId = '11111111-1111-4111-8111-111111111111';
+    const otherRecruiterId = '22222222-2222-4222-8222-222222222222';
+    const candidateId = '33333333-3333-4333-8333-333333333333';
+    const adminId = '44444444-4444-4444-8444-444444444444';
+
+    function makeStreamRes() {
+      const headers: Record<string, any> = {};
+      return {
+        headers,
+        body: null as any,
+        setHeader: jest.fn((k: string, v: any) => {
+          headers[k] = v;
+        }),
+        send: jest.fn(function (this: any, buf: Buffer) {
+          this.body = buf;
+          return buf;
+        }),
+      };
+    }
+
+    it('authorizes uploader (pre-save draft), ADMIN, same-company HR, and candidate on non-DRAFT/revision while blocking DRAFT candidate and unrelated recruiter', async () => {
+      const { service, prisma, supabaseStorage } = buildServiceHarness();
+      const pdfBuf = Buffer.from('%PDF-1.7\nTemplate bytes');
+      const fileName = 'contract_tpl_123_abc_offer.pdf';
+      const tplUrl = `/api/contracts/template-pdf/${uploaderId}/${fileName}`;
+
+      supabaseStorage.downloadObject.mockResolvedValue(pdfBuf);
+
+      prisma.user = {
+        findUnique: jest.fn(async ({ where }: any) => {
+          if (where.id === adminId) {
+            return { userRoles: [{ role: { code: 'ADMIN' } }], recruiterProfile: null };
+          }
+          if (where.id === otherRecruiterId) {
+            return { userRoles: [{ role: { code: 'RECRUITER' } }], recruiterProfile: { companyId: 'comp-other' } };
+          }
+          return { userRoles: [{ role: { code: 'CANDIDATE' } }], recruiterProfile: null };
+        }),
+      };
+      prisma.contract.findMany = jest.fn().mockResolvedValue([]);
+
+      // 1. Pre-save uploader -> 200
+      const uploaderRes = makeStreamRes();
+      await service.streamTemplatePdf(uploaderId, uploaderId, fileName, uploaderRes as any);
+      expect(uploaderRes.body).toEqual(pdfBuf);
+      expect(uploaderRes.headers['Cache-Control']).toBe('private, no-store');
+      expect(uploaderRes.headers['X-Content-Type-Options']).toBe('nosniff');
+      expect(uploaderRes.headers['Content-Type']).toBe('application/pdf');
+      expect(uploaderRes.headers['Content-Disposition']).toBe(`inline; filename="${fileName}"`);
+
+      // 2. Unrelated recruiter -> 403
+      await expect(
+        service.streamTemplatePdf(otherRecruiterId, uploaderId, fileName, makeStreamRes() as any),
+      ).rejects.toThrow(ForbiddenException);
+
+      // 3. Candidate when DRAFT (findMany excludes DRAFT) -> 403
+      await expect(
+        service.streamTemplatePdf(candidateId, uploaderId, fileName, makeStreamRes() as any),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.contract.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: expect.arrayContaining([
+              expect.objectContaining({
+                status: { not: ContractStatus.DRAFT },
+                application: { candidate: { userId: candidateId } },
+              }),
+            ]),
+          }),
+        }),
+      );
+
+      // 4. Candidate via ContractRevision.document.contractPdfUrl -> 200
+      prisma.contract.findMany = jest.fn().mockResolvedValue([
+        {
+          contractPdfUrl: null,
+          revisions: [{ document: { contractPdfUrl: tplUrl } }],
+        },
+      ]);
+      const candRes = makeStreamRes();
+      await service.streamTemplatePdf(candidateId, uploaderId, fileName, candRes as any);
+      expect(candRes.body).toEqual(pdfBuf);
+
+      // 5. Same-company HR colleague -> 200
+      prisma.user.findUnique = jest.fn().mockResolvedValue({
+        userRoles: [{ role: { code: 'RECRUITER' } }],
+        recruiterProfile: { companyId: 'comp-1' },
+      });
+      prisma.contract.findMany = jest.fn().mockResolvedValue([
+        { contractPdfUrl: tplUrl, revisions: [] },
+      ]);
+      const colleagueRes = makeStreamRes();
+      await service.streamTemplatePdf(otherRecruiterId, uploaderId, fileName, colleagueRes as any);
+      expect(colleagueRes.body).toEqual(pdfBuf);
+
+      // 6. Admin -> 200
+      prisma.user.findUnique = jest.fn().mockResolvedValue({
+        userRoles: [{ role: { code: 'ADMIN' } }],
+        recruiterProfile: null,
+      });
+      const adminRes = makeStreamRes();
+      await service.streamTemplatePdf(adminId, uploaderId, fileName, adminRes as any);
+      expect(adminRes.body).toEqual(pdfBuf);
+    });
+
+    it('rejects path traversal / invalid params (400) and missing files (404), and streams local disk fallback when Supabase is unconfigured', async () => {
+      const { service, prisma, supabaseStorage } = buildServiceHarness();
+      prisma.user = {
+        findUnique: jest.fn().mockResolvedValue({ userRoles: [], recruiterProfile: null }),
+      };
+
+      await expect(
+        service.streamTemplatePdf(uploaderId, 'not-a-uuid', 'contract.pdf', makeStreamRes() as any),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.streamTemplatePdf(uploaderId, uploaderId, '../secret.pdf', makeStreamRes() as any),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.streamTemplatePdf(uploaderId, uploaderId, 'evil.html', makeStreamRes() as any),
+      ).rejects.toThrow(BadRequestException);
+
+      supabaseStorage.isConfigured.mockReturnValue(false);
+
+      const origCwd = process.cwd();
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'contracts-stream-'));
+      process.chdir(tmpDir);
+      try {
+        await expect(
+          service.streamTemplatePdf(uploaderId, uploaderId, 'missing.pdf', makeStreamRes() as any),
+        ).rejects.toThrow(NotFoundException);
+
+        const pdfBuf = Buffer.from('%PDF-1.7\nDisk template');
+        const dir = path.join(tmpDir, 'uploads', 'contracts', 'templates', uploaderId);
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'disk.pdf'), pdfBuf);
+
+        const res = makeStreamRes();
+        await service.streamTemplatePdf(uploaderId, uploaderId, 'disk.pdf', res as any);
+        expect(res.body).toEqual(pdfBuf);
+      } finally {
+        process.chdir(origCwd);
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('blocks cross-recruiter template PDF URL hijacking in createContract and updateContract', async () => {
+      const { service, access, prisma, mutateContract } = buildServiceHarness();
+      access.getContractDraftSource.mockResolvedValue({
+        applicationId: 'app-1',
+        jobTitle: 'Backend Engineer',
+        offer: { id: 'offer-1', salary: 20000000, salaryPeriod: 'MONTHLY', currency: 'VND', startDate: new Date() },
+        adminSummary: {},
+        parties: {},
+      });
+      prisma.contract.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.createContract(uploaderId, {
+          applicationId: 'app-1',
+          contractPdfUrl: `/api/contracts/template-pdf/${otherRecruiterId}/stolen.pdf`,
+        } as any),
+      ).rejects.toThrow(ForbiddenException);
+
+      mutateContract({ status: ContractStatus.DRAFT });
+      access.getContractActorAccess.mockResolvedValue({
+        isCandidate: false,
+        isRecruiter: true,
+        isEmployerSigner: true,
+        isAdmin: false,
+      });
+
+      await expect(
+        service.updateContract(uploaderId, 'contract-1', {
+          expectedVersion: 1,
+          contractPdfUrl: `/api/contracts/template-pdf/${otherRecruiterId}/stolen.pdf`,
+        } as any),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('uploadSignedContractFiles magic-byte & MIME validation (BUG-01)', () => {
+    it('rejects spoofed magic bytes and mismatched extensions for PNG, JPEG, WEBP, and PDF', async () => {
+      const { service, supabaseStorage } = buildServiceHarness(undefined, ContractSigningMethod.MANUAL);
+
+      const spoofedCases: Array<Partial<Express.Multer.File>> = [
+        {
+          originalname: 'spoof.png',
+          mimetype: 'image/png',
+          size: 20,
+          buffer: Buffer.from('<html>evil</html>'),
+        },
+        {
+          originalname: 'spoof.jpg',
+          mimetype: 'image/jpeg',
+          size: 8,
+          buffer: Buffer.from('MZ\x90\x00evil'),
+        },
+        {
+          originalname: 'spoof.webp',
+          mimetype: 'image/webp',
+          size: 16,
+          buffer: Buffer.from('RIFF1234NOTWEBP!'),
+        },
+        {
+          originalname: 'spoof.pdf',
+          mimetype: 'application/pdf',
+          size: 16,
+          buffer: Buffer.from('<script>1</script>'),
+        },
+        {
+          originalname: 'mismatch.html',
+          mimetype: 'image/png',
+          size: 8,
+          buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        },
+      ];
+
+      for (const file of spoofedCases) {
+        await expect(
+          service.uploadSignedContractFiles('rec-user-1', 'contract-1', [file as Express.Multer.File]),
+        ).rejects.toThrow(BadRequestException);
+      }
+      expect(supabaseStorage.uploadObject).not.toHaveBeenCalled();
+    });
   });
 });

@@ -75,20 +75,6 @@ export class RecruitersService {
       if (!company) {
         throw new NotFoundException('Company not found');
       }
-
-      if (dto.companyId !== profile?.companyId) {
-        const existingRecruiter = await this.prisma.recruiterProfile.findFirst({
-          where: {
-            companyId: dto.companyId,
-            userId: { not: userId },
-          },
-        });
-        if (existingRecruiter) {
-          throw new ForbiddenException(
-            'Không thể tự ý liên kết vào doanh nghiệp đã có quản trị viên tuyển dụng.',
-          );
-        }
-      }
       resolvedCompanyId = dto.companyId;
     }
 

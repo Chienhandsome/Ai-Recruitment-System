@@ -240,7 +240,7 @@ export default function AdminSkillsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#0F172A] tracking-tight">
+          <h1 className="text-xl font-bold text-[#1F2937] tracking-tight">
             Master Data & AI Skills
           </h1>
           <p className="text-xs text-[#64748B] mt-0.5">
@@ -338,13 +338,13 @@ export default function AdminSkillsPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm kiếm kỹ năng hoặc alias (ví dụ: Next15, Tailwind, SEO...)"
-                className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] text-[#0F172A]"
+                className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] text-[#1F2937]"
               />
             </div>
             <select
               value={selectedCategoryFilter}
               onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-              className="w-full sm:w-72 px-3 py-2.5 text-sm bg-slate-50 border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 text-[#0F172A] font-medium"
+              className="w-full sm:w-72 px-3 py-2.5 text-sm bg-slate-50 border border-[#E2E8F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 text-[#1F2937] font-medium"
             >
               <option value="">Tất cả Ngành nghề ({categories.length})</option>
               {categories.map((c) => (
@@ -383,7 +383,7 @@ export default function AdminSkillsPage() {
                   skills.map((skill) => (
                     <tr key={skill.id} className="hover:bg-slate-50 transition-colors">
                       <td className="py-4 px-2">
-                        <p className="font-bold text-[#0F172A] text-sm">{skill.name}</p>
+                        <p className="font-bold text-[#1F2937] text-sm">{skill.name}</p>
                         <p className="text-[11px] font-mono text-slate-400">
                           {skill.normalizedName}
                         </p>
@@ -432,7 +432,7 @@ export default function AdminSkillsPage() {
                             setEditSkillName(skill.name);
                             setEditCategoryId(skill.categoryId);
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E2E8F0] hover:bg-slate-100 text-[#0F172A] text-xs font-semibold rounded-lg transition-all shadow-sm"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E2E8F0] hover:bg-slate-100 text-[#1F2937] text-xs font-semibold rounded-lg transition-all shadow-sm"
                         >
                           <Edit2 className="w-3.5 h-3.5 text-[#2563EB]" />
                           Sửa
@@ -448,7 +448,7 @@ export default function AdminSkillsPage() {
       ) : (
         <div className="bg-white rounded-2xl border border-rose-200 p-6 shadow-sm">
           <div className="mb-6 pb-4 border-b border-[#E2E8F0]">
-            <h2 className="text-base font-bold text-[#0F172A]">Từ khóa AI chưa nhận diện</h2>
+            <h2 className="text-base font-bold text-[#1F2937]">Từ khóa AI chưa nhận diện</h2>
             <p className="text-xs text-[#64748B] mt-0.5">
               Danh sách từ khóa do AI trích xuất từ CV hoặc bài đăng tuyển dụng nhưng chưa có trong
               hệ thống.
@@ -468,7 +468,7 @@ export default function AdminSkillsPage() {
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-[#0F172A] text-sm">{item.rawSkillName}</span>
+                      <span className="font-bold text-[#1F2937] text-sm">{item.rawSkillName}</span>
                       <span className="text-[10px] bg-rose-100 text-rose-700 font-bold px-2 py-0.5 rounded">
                         Tần suất: {item.frequency} lần
                       </span>
@@ -485,7 +485,7 @@ export default function AdminSkillsPage() {
                         setMappingItem(item);
                         setTargetSkillId(skills[0]?.id ?? "");
                       }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E2E8F0] text-[#0F172A] text-xs font-semibold rounded-lg hover:bg-blue-50 transition-all shadow-sm"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E2E8F0] text-[#1F2937] text-xs font-semibold rounded-lg hover:bg-blue-50 transition-all shadow-sm"
                     >
                       <ArrowRightLeft className="w-3.5 h-3.5 text-[#2563EB]" />
                       Map vào Alias
@@ -495,7 +495,7 @@ export default function AdminSkillsPage() {
                         setApprovingItem(item);
                         setNewSkillCategory(categories[0]?.id ?? "");
                       }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E2E8F0] text-[#0F172A] text-xs font-semibold rounded-lg hover:bg-emerald-50 transition-all shadow-sm"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E2E8F0] text-[#1F2937] text-xs font-semibold rounded-lg hover:bg-emerald-50 transition-all shadow-sm"
                     >
                       <Plus className="w-3.5 h-3.5 text-emerald-600" />
                       Tạo Skill Mới
@@ -523,36 +523,36 @@ export default function AdminSkillsPage() {
             className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-md p-6 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
-              <h3 className="font-bold text-base text-[#0F172A] flex items-center gap-2">
+              <h3 className="font-bold text-base text-[#1F2937] flex items-center gap-2">
                 <Edit2 className="w-4 h-4 text-[#2563EB]" /> Sửa Thông Tin Kỹ Năng
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingSkill(null)}
-                className="text-slate-400 hover:text-[#0F172A]"
+                className="text-slate-400 hover:text-[#1F2937]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#0F172A]">Tên Kỹ năng</label>
+              <label className="text-xs font-bold text-[#1F2937]">Tên Kỹ năng</label>
               <input
                 type="text"
                 required
                 value={editSkillName}
                 onChange={(e) => setEditSkillName(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#0F172A]"
+                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#1F2937]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#0F172A]">Ngành nghề / Danh mục</label>
+              <label className="text-xs font-bold text-[#1F2937]">Ngành nghề / Danh mục</label>
               <select
                 required
                 value={editCategoryId}
                 onChange={(e) => setEditCategoryId(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#0F172A]"
+                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#1F2937]"
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -591,24 +591,24 @@ export default function AdminSkillsPage() {
             className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-md p-6 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
-              <h3 className="font-bold text-base text-[#0F172A] flex items-center gap-2">
+              <h3 className="font-bold text-base text-[#1F2937] flex items-center gap-2">
                 <Tag className="w-4 h-4 text-[#2563EB]" /> Thêm Alias Cho Kỹ Năng
               </h3>
               <button
                 type="button"
                 onClick={() => setAddingAliasSkill(null)}
-                className="text-slate-400 hover:text-[#0F172A]"
+                className="text-slate-400 hover:text-[#1F2937]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <p className="text-xs text-[#64748B]">
-              Kỹ năng gốc: <strong className="text-[#0F172A]">{addingAliasSkill.name}</strong>
+              Kỹ năng gốc: <strong className="text-[#1F2937]">{addingAliasSkill.name}</strong>
             </p>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#0F172A]">
+              <label className="text-xs font-bold text-[#1F2937]">
                 Tên từ khóa đồng nghĩa (Alias)
               </label>
               <input
@@ -617,7 +617,7 @@ export default function AdminSkillsPage() {
                 value={newAliasName}
                 onChange={(e) => setNewAliasName(e.target.value)}
                 placeholder="Ví dụ: Next15, NextJS..."
-                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#0F172A]"
+                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#1F2937]"
               />
             </div>
 
@@ -649,25 +649,25 @@ export default function AdminSkillsPage() {
             onSubmit={handleManualCreate}
             className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-md p-6 space-y-4"
           >
-            <h3 className="font-bold text-base text-[#0F172A]">Thêm Kỹ Năng Mới Vào CSDL</h3>
+            <h3 className="font-bold text-base text-[#1F2937]">Thêm Kỹ Năng Mới Vào CSDL</h3>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#0F172A]">Tên Kỹ năng</label>
+              <label className="text-xs font-bold text-[#1F2937]">Tên Kỹ năng</label>
               <input
                 type="text"
                 required
                 value={manualSkillName}
                 onChange={(e) => setManualSkillName(e.target.value)}
                 placeholder="Ví dụ: PyTorch, LangChain..."
-                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#0F172A]"
+                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#1F2937]"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#0F172A]">Ngành nghề / Danh mục</label>
+              <label className="text-xs font-bold text-[#1F2937]">Ngành nghề / Danh mục</label>
               <select
                 required
                 value={manualCategoryId}
                 onChange={(e) => setManualCategoryId(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#0F172A]"
+                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#1F2937]"
               >
                 <option value="">-- Chọn ngành nghề --</option>
                 {categories.map((c) => (
@@ -702,15 +702,15 @@ export default function AdminSkillsPage() {
       {mappingItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-md p-6 space-y-4">
-            <h3 className="font-bold text-base text-[#0F172A]">
+            <h3 className="font-bold text-base text-[#1F2937]">
               Map từ khóa &quot;{mappingItem.rawSkillName}&quot; vào Kỹ năng
             </h3>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#0F172A]">Chọn Kỹ năng Gốc</label>
+              <label className="text-xs font-bold text-[#1F2937]">Chọn Kỹ năng Gốc</label>
               <select
                 value={targetSkillId}
                 onChange={(e) => setTargetSkillId(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#0F172A]"
+                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#1F2937]"
               >
                 {skills.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -743,15 +743,15 @@ export default function AdminSkillsPage() {
       {approvingItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-md p-6 space-y-4">
-            <h3 className="font-bold text-base text-[#0F172A]">
+            <h3 className="font-bold text-base text-[#1F2937]">
               Tạo Kỹ năng mới từ từ khóa &quot;{approvingItem.rawSkillName}&quot;
             </h3>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#0F172A]">Chọn Ngành nghề / Danh mục</label>
+              <label className="text-xs font-bold text-[#1F2937]">Chọn Ngành nghề / Danh mục</label>
               <select
                 value={newSkillCategory}
                 onChange={(e) => setNewSkillCategory(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#0F172A]"
+                className="w-full p-2.5 bg-slate-50 border border-[#E2E8F0] rounded-xl text-sm font-medium text-[#1F2937]"
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>

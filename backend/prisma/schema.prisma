@@ -21,6 +21,13 @@ enum AccountStatus {
   LOCKED
 }
 
+enum CompanyVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
 enum DepartmentStatus {
   ACTIVE
   INACTIVE
@@ -388,21 +395,32 @@ enum EntitlementStatus {
 // ==========================================
 
 model Company {
-  id          String   @id @default(uuid())
-  name        String
-  code        String?  @unique
-  logoUrl     String?  @map("logo_url")
-  website     String?
-  address     String?
-  description String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id                 String                    @id @default(uuid())
+  name               String
+  code               String?                   @unique
+  logoUrl            String?                   @map("logo_url")
+  website            String?
+  address            String?
+  description        String?
+  taxCode            String?                   @map("tax_code")
+  businessLicenseUrl String?                   @map("business_license_url")
+  status             CompanyVerificationStatus @default(PENDING)
+  rejectionReason    String?                   @map("rejection_reason")
+  verifiedAt         DateTime?                 @map("verified_at")
+  verifiedById       String?                   @map("verified_by_id") @db.Uuid
+  verifiedBy         User?                     @relation("CompanyVerifiedBy", fields: [verifiedById], references: [id])
+  createdAt          DateTime                  @default(now()) @map("created_at")
+  updatedAt          DateTime                  @updatedAt @map("updated_at")
+  deletedAt          DateTime?                 @map("deleted_at")
 
   departments       Department[]
   recruiterProfiles RecruiterProfile[]
   entitlements      PackageEntitlement[]
   warrantyClaims    WarrantyClaim[]
 
+  @@index([status])
+  @@index([taxCode])
+  @@index([deletedAt])
   @@map("companies")
 }
 
@@ -433,6 +451,7 @@ model User {
   lastLoginAt DateTime?     @map("last_login_at")
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")
+  deletedAt   DateTime?     @map("deleted_at")
 
   userRoles        UserRole[]
   recruiterProfile RecruiterProfile?
@@ -447,8 +466,12 @@ model User {
   contractSigningOtps ContractSigningOtp[]
   sentTalentInvitations TalentInvitation[] @relation("TalentInvitationSender")
   warrantyClaims   WarrantyClaim[]
+  verifiedCompanies Company[]       @relation("CompanyVerifiedBy")
 
   @@index([email])
+  @@index([status])
+  @@index([createdAt])
+  @@index([deletedAt])
   submittedJobsForReview JobPosting[] @relation("JobModerationSubmitter")
 
   @@map("users")
@@ -461,9 +484,11 @@ model Role {
   description String?
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
 
   userRoles UserRole[]
 
+  @@index([deletedAt])
   @@map("roles")
 }
 
@@ -476,6 +501,7 @@ model UserRole {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@unique([userId, roleId])
+  @@index([roleId])
   @@map("user_roles")
 }
 
@@ -544,6 +570,7 @@ model JobPosting {
   closeReason      JobCloseReason? @map("close_reason")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
 
   categoryId          String?      @map("category_id")
   category            JobCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -562,6 +589,8 @@ model JobPosting {
   @@index([status, expiryDate, publishedAt])
   @@index([recruiterId])
   @@index([departmentId])
+  @@index([createdAt])
+  @@index([deletedAt])
   @@map("job_postings")
 }
 
@@ -910,6 +939,7 @@ model Application {
   hrNotes               String?                     @map("hr_notes")
   appliedAt             DateTime                    @default(now()) @map("applied_at")
   updatedAt             DateTime                    @updatedAt @map("updated_at")
+  deletedAt             DateTime?                   @map("deleted_at")
 
   talentInvitations TalentInvitation[]
   aiMatchingResults   AiMatchingResult[]
@@ -930,6 +960,7 @@ model Application {
   @@index([processingStatus])
   @@index([processingStatus, nextEvaluationRetryAt])
   @@index([currentStage])
+  @@index([deletedAt])
   @@map("applications")
 }
 
@@ -1154,6 +1185,9 @@ model AuditLog {
   ipAddress  String?  @map("ip_address")
   createdAt  DateTime @default(now()) @map("created_at")
 
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
   @@map("audit_logs")
 }
 
@@ -1201,7 +1235,7 @@ model Contract {
   contractNumber        String                @unique @map("contract_number")
   publicLookupCode      String                @unique @default(dbgenerated("gen_random_uuid()")) @map("public_lookup_code") @db.Uuid
   applicationId         String                @unique @map("application_id")
-  application           Application           @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  application           Application           @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   offerId               String?               @unique @map("offer_id")
   offer                 Offer?                @relation(fields: [offerId], references: [id], onDelete: SetNull)
 
@@ -1247,6 +1281,7 @@ model Contract {
 
   createdAt             DateTime              @default(now()) @map("created_at")
   updatedAt             DateTime              @updatedAt @map("updated_at")
+  deletedAt             DateTime?             @map("deleted_at")
 
   adminCandidateName    String?               @map("admin_candidate_name")
   adminCandidateEmail   String?               @map("admin_candidate_email")
@@ -1264,6 +1299,7 @@ model Contract {
   @@index([applicationId])
   @@index([status])
   @@index([updatedAt, id])
+  @@index([deletedAt])
   @@map("contracts")
 }
 
@@ -1318,10 +1354,10 @@ model Dispute {
   id               String          @id @default(uuid())
   disputeNumber    String          @unique @map("dispute_number")
   applicationId    String          @map("application_id")
-  application      Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  application      Application     @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   contractId       String?         @map("contract_id")
   reportedByUserId String          @map("reported_by_user_id") @db.Uuid
-  reportedByUser   User            @relation(fields: [reportedByUserId], references: [id], onDelete: Cascade)
+  reportedByUser   User            @relation(fields: [reportedByUserId], references: [id], onDelete: Restrict)
   category         DisputeCategory @default(OTHER)
   title            String
   description      String          @db.Text
@@ -1347,10 +1383,12 @@ model Dispute {
   closedByUserId            String?         @map("closed_by_user_id") @db.Uuid
   createdAt        DateTime        @default(now()) @map("created_at")
   updatedAt        DateTime        @updatedAt @map("updated_at")
+  deletedAt        DateTime?       @map("deleted_at")
 
   @@index([applicationId])
   @@index([status])
   @@index([reportedByUserId])
+  @@index([deletedAt])
   @@map("disputes")
 }
 

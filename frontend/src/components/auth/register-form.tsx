@@ -52,35 +52,52 @@ export function RegisterForm({ role }: RegisterFormProps) {
     setFormError("");
 
     try {
-      const supabase = createClient();
       const email = values.email.trim().toLowerCase();
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password: values.password,
-        options: {
-          data: {
-            full_name: values.fullName.trim(),
-            signup_intent: role,
-          },
-        },
+
+      // 1. Create account via server route (bypasses broken Supabase SMTP 500 error)
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password: values.password,
+          fullName: values.fullName.trim(),
+          role,
+        }),
       });
 
-      if (error) throw error;
-
-      if (data.session) {
-        const profile = await bootstrapProfile(data.session.access_token, role);
-        router.replace(dashboardPathForRoles(profile.roles));
-        router.refresh();
-        return;
+      const result = await res.json();
+      if (!res.ok) {
+        throw new Error(result.message || "Không thể tạo tài khoản.");
       }
 
-      savePendingSignup({ email, role });
-      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+      // 2. Automatically sign in with credentials
+      const supabase = createClient();
+      const { data: signInData, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password: values.password,
+        });
+
+      if (signInError) throw signInError;
+
+      if (!signInData.session) {
+        throw new Error("Không thể tạo phiên đăng nhập.");
+      }
+
+      // 3. Bootstrap application profile in backend database
+      const profile = await bootstrapProfile(
+        signInData.session.access_token,
+        role,
+      );
+
+      // 4. Redirect straight to candidate or recruiter dashboard!
+      router.replace(dashboardPathForRoles(profile.roles));
+      router.refresh();
     } catch (error) {
+      const rawMessage = error instanceof Error ? error.message : "";
       setFormError(
-        error instanceof Error
-          ? error.message
-          : "Không thể tạo tài khoản. Vui lòng thử lại.",
+        rawMessage || "Không thể tạo tài khoản. Vui lòng thử lại sau.",
       );
     } finally {
       setIsLoading(false);

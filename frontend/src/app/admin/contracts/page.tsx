@@ -244,11 +244,10 @@ export default function AdminContractsPage() {
           className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 transition"
         >
           <RefreshCw
-            className={`size-3.5 ${
-              (activeAdminTab === 'CONTRACTS' ? loading : warrantyLoading)
-                ? 'animate-spin text-[#2563EB]'
-                : ''
-            }`}
+            className={`size-3.5 ${(activeAdminTab === 'CONTRACTS' ? loading : warrantyLoading)
+              ? 'animate-spin text-[#2563EB]'
+              : ''
+              }`}
           />
           Làm mới
         </button>
@@ -259,11 +258,10 @@ export default function AdminContractsPage() {
         <button
           type="button"
           onClick={() => setActiveAdminTab('CONTRACTS')}
-          className={`pb-3.5 px-4 text-xs font-bold transition flex items-center gap-2 border-b-2 ${
-            activeAdminTab === 'CONTRACTS'
-              ? 'border-[#2563EB] text-[#2563EB]'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+          className={`pb-3.5 px-4 text-xs font-bold transition flex items-center gap-2 border-b-2 ${activeAdminTab === 'CONTRACTS'
+            ? 'border-[#2563EB] text-[#2563EB]'
+            : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
         >
           <Scale className="size-4" />
           Hồ sơ giám sát hợp đồng ({stats.total})
@@ -271,11 +269,10 @@ export default function AdminContractsPage() {
         <button
           type="button"
           onClick={() => setActiveAdminTab('WARRANTY_CLAIMS')}
-          className={`pb-3.5 px-4 text-xs font-bold transition flex items-center gap-2 border-b-2 ${
-            activeAdminTab === 'WARRANTY_CLAIMS'
-              ? 'border-[#2563EB] text-[#2563EB]'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+          className={`pb-3.5 px-4 text-xs font-bold transition flex items-center gap-2 border-b-2 ${activeAdminTab === 'WARRANTY_CLAIMS'
+            ? 'border-[#2563EB] text-[#2563EB]'
+            : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
         >
           <ShieldAlert className="size-4" />
           Yêu cầu bảo hành tuyển dụng
@@ -290,234 +287,232 @@ export default function AdminContractsPage() {
       {activeAdminTab === 'CONTRACTS' ? (
         <>
           {/* KPI Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <span className="text-2xs font-bold text-slate-400 uppercase block">Tổng hợp đồng</span>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-[#1F2937]">{stats.total}</span>
-            <FileText className="size-5 text-slate-400" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <span className="text-2xs font-bold text-slate-400 uppercase block">Tổng hợp đồng</span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-[#1F2937]">{stats.total}</span>
+                <FileText className="size-5 text-slate-400" />
+              </div>
+              <span className="text-3xs text-slate-500 mt-1 block">Tất cả hồ sơ trên hệ thống</span>
+            </div>
+
+            <div className="rounded-2xl border border-blue-100 bg-[#EFF6FF] p-4 shadow-2xs">
+              <span className="text-2xs font-bold text-[#2563EB] uppercase block">Ký điện tử (ELECTRONIC)</span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-[#2563EB]">{stats.electronicCount}</span>
+                <Lock className="size-5 text-[#3B82F6]" />
+              </div>
+              <span className="text-3xs text-blue-700 mt-1 block">Chuẩn OTP 2FA & Chữ ký số</span>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-2xs">
+              <span className="text-2xs font-bold text-amber-800 uppercase block">Ký tay / Scan (MANUAL)</span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-amber-900">{stats.manualCount}</span>
+                <Paperclip className="size-5 text-amber-600" />
+              </div>
+              <span className="text-3xs text-amber-700 mt-1 block">Văn bản giấy có dấu mộc scan</span>
+            </div>
+
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 shadow-2xs">
+              <span className="text-2xs font-bold text-emerald-800 uppercase block">Đã có hiệu lực (SIGNED)</span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-emerald-900">{stats.signedCount}</span>
+                <CheckCircle2 className="size-5 text-emerald-600" />
+              </div>
+              <span className="text-3xs text-emerald-700 mt-1 block">Đã hoàn tất ký 2 bên</span>
+            </div>
           </div>
-          <span className="text-3xs text-slate-500 mt-1 block">Tất cả hồ sơ trên hệ thống</span>
-        </div>
 
-        <div className="rounded-2xl border border-blue-100 bg-[#EFF6FF] p-4 shadow-2xs">
-          <span className="text-2xs font-bold text-[#2563EB] uppercase block">Ký điện tử (ELECTRONIC)</span>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-[#2563EB]">{stats.electronicCount}</span>
-            <Lock className="size-5 text-[#3B82F6]" />
+          {/* Filter and Search Bar */}
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+            {/* Method filter tabs */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+              {(['ALL', 'ELECTRONIC', 'MANUAL', 'SMARTCA'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => handleMethodChange(m)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${methodFilter === m
+                    ? 'bg-[#2563EB] text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                >
+                  {m === 'ALL'
+                    ? 'Tất cả loại ký'
+                    : m === 'ELECTRONIC'
+                      ? '⚡ Ký điện tử'
+                      : m === 'SMARTCA' ? 'VNPT SmartCA' : '✍️ Ký tay / Scan giấy'}
+                </button>
+              ))}
+            </div>
+
+            {/* Search input & Status dropdown */}
+            <div className="flex items-center gap-2">
+              <select
+                value={statusFilter}
+                onChange={(e) => handleStatusChange(e.target.value as any)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-[#2563EB]"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="SIGNED">Đã ký kết (SIGNED)</option>
+                <option value="PENDING_REVIEW">Chờ xem xét</option>
+                <option value="APPROVED">Ứng viên đã duyệt</option>
+                <option value="DRAFT">Bản nháp (DRAFT)</option>
+                <option value="REVISION_REQUESTED">Yêu cầu sửa</option>
+                <option value="REJECTED">Từ chối</option>
+              </select>
+
+              <form onSubmit={handleSearchSubmit} className="relative flex-1 md:w-64">
+                <Search className="absolute left-3 top-2.5 size-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Mã HĐ, ứng viên, email, công ty…"
+                  className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-[#2563EB]"
+                />
+              </form>
+            </div>
           </div>
-          <span className="text-3xs text-blue-700 mt-1 block">Chuẩn OTP 2FA & Chữ ký số</span>
-        </div>
+          <AdminDateFilter dates={contractDates} onChange={setContractDates} onSubmit={handleSearchSubmit} />
 
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-2xs">
-          <span className="text-2xs font-bold text-amber-800 uppercase block">Ký tay / Scan (MANUAL)</span>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-amber-900">{stats.manualCount}</span>
-            <Paperclip className="size-5 text-amber-600" />
-          </div>
-          <span className="text-3xs text-amber-700 mt-1 block">Văn bản giấy có dấu mộc scan</span>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 shadow-2xs">
-          <span className="text-2xs font-bold text-emerald-800 uppercase block">Đã có hiệu lực (SIGNED)</span>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-emerald-900">{stats.signedCount}</span>
-            <CheckCircle2 className="size-5 text-emerald-600" />
-          </div>
-          <span className="text-3xs text-emerald-700 mt-1 block">Đã hoàn tất ký 2 bên</span>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-        {/* Method filter tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-          {(['ALL', 'ELECTRONIC', 'MANUAL', 'SMARTCA'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => handleMethodChange(m)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
-                methodFilter === m
-                  ? 'bg-[#2563EB] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {m === 'ALL'
-                ? 'Tất cả loại ký'
-                : m === 'ELECTRONIC'
-                ? '⚡ Ký điện tử'
-                : m === 'SMARTCA' ? 'VNPT SmartCA' : '✍️ Ký tay / Scan giấy'}
-            </button>
-          ))}
-        </div>
-
-        {/* Search input & Status dropdown */}
-        <div className="flex items-center gap-2">
-          <select
-            value={statusFilter}
-            onChange={(e) => handleStatusChange(e.target.value as any)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-[#2563EB]"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="SIGNED">Đã ký kết (SIGNED)</option>
-            <option value="PENDING_REVIEW">Chờ xem xét</option>
-            <option value="APPROVED">Ứng viên đã duyệt</option>
-            <option value="DRAFT">Bản nháp (DRAFT)</option>
-            <option value="REVISION_REQUESTED">Yêu cầu sửa</option>
-            <option value="REJECTED">Từ chối</option>
-          </select>
-
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 md:w-64">
-            <Search className="absolute left-3 top-2.5 size-3.5 text-slate-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Mã HĐ, ứng viên, email, công ty…"
-              className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-[#2563EB]"
-            />
-          </form>
-        </div>
-      </div>
-      <AdminDateFilter dates={contractDates} onChange={setContractDates} onSubmit={handleSearchSubmit} />
-
-      {/* Contracts Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center p-12 text-slate-400 space-y-2">
-            <RefreshCw className="size-6 animate-spin text-[#2563EB]" />
-            <span className="text-xs">Đang tải danh sách hợp đồng...</span>
-          </div>
-        ) : contracts.length === 0 ? (
-          <div className="p-12 text-center text-xs text-slate-400">
-            Không tìm thấy hợp đồng nào phù hợp với bộ lọc tìm kiếm.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/75 text-2xs font-extrabold uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4">Mã Hợp Đồng</th>
-                  <th className="py-3.5 px-4">Ứng Viên (Bên B)</th>
-                  <th className="py-3.5 px-4">Vị Trí & Doanh Nghiệp (Bên A)</th>
-                  <th className="py-3.5 px-4">Phương Thức Ký</th>
-                  <th className="py-3.5 px-4">Trạng Thái</th>
-                  <th className="py-3.5 px-4">Dấu Băm SHA-256</th>
-                  <th className="py-3.5 px-4 text-right">Điều Tra Pháp Lý</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {contracts.map((c) => {
-                  const isElectronic = c.signingMethod === 'ELECTRONIC';
-                  const isManual = c.signingMethod === 'MANUAL';
-                  const isSealed = Boolean(c.pdfSha256Hash);
-
-                  return (
-                    <tr key={c.id} className="hover:bg-slate-50/60 transition">
-                      {/* Contract Number */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 font-mono text-2xs font-black text-[#2563EB]">
-                          <span>{c.contractNumber}</span>
-                        </div>
-                        <span className="text-3xs text-slate-400 block mt-0.5">
-                          {new Date(c.createdAt).toLocaleDateString('vi-VN')}
-                        </span>
-                      </td>
-
-                      {/* Candidate */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#1F2937]">
-                          {c.adminCandidateName || '—'}
-                        </div>
-                        <div className="text-3xs text-slate-500">
-                          {c.adminCandidateEmail || '—'}
-                        </div>
-                      </td>
-
-                      {/* Job & Company */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-800 line-clamp-1">{c.jobTitle}</div>
-                        <div className="text-3xs text-slate-500 line-clamp-1">
-                          {c.adminCompanyName || 'Doanh nghiệp'}
-                        </div>
-                      </td>
-
-                      {/* Signing Method Badge */}
-                      <td className="py-3.5 px-4">
-                        {c.signingMethod === 'SMARTCA' ? <span className="rounded-md bg-blue-50 px-2 py-1 text-blue-800">VNPT SmartCA</span> : isElectronic ? (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-[#EFF6FF] border border-blue-200 px-2.5 py-1 text-2xs font-extrabold text-[#2563EB]">
-                            <Lock className="size-3" /> Ký điện tử 2FA
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-2xs font-extrabold text-amber-800">
-                            <Paperclip className="size-3" /> Ký tay / Scan giấy
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Status Badge */}
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-3xs font-extrabold ${
-                            c.status === 'SIGNED'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : c.status === 'APPROVED'
-                              ? 'bg-blue-100 text-blue-800'
-                              : c.status === 'PENDING_REVIEW'
-                              ? 'bg-amber-100 text-amber-800 animate-pulse'
-                              : c.status === 'REVISION_REQUESTED'
-                              ? 'bg-rose-100 text-rose-800'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {c.status === 'SIGNED'
-                            ? 'Đã ký hoàn tất'
-                            : c.status === 'APPROVED'
-                            ? 'Ứng viên đã duyệt'
-                            : c.status === 'PENDING_REVIEW'
-                            ? 'Chờ duyệt'
-                            : c.status === 'REVISION_REQUESTED'
-                            ? 'Yêu cầu sửa'
-                            : c.status}
-                        </span>
-                      </td>
-
-                      {/* SHA-256 seal status */}
-                      <td className="py-3.5 px-4">
-                        {isSealed ? (
-                          <span className="inline-flex items-center gap-1 font-mono text-3xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                            <ShieldCheck className="size-3 text-emerald-600" />
-                            {c.pdfSha256Hash?.slice(0, 10)}...
-                          </span>
-                        ) : (
-                          <span className="text-3xs text-slate-400 italic">Chưa niêm phong</span>
-                        )}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openForensicDossier(c.id)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200 px-3 py-1.5 text-2xs font-extrabold text-[#2563EB] hover:bg-[#2563EB] hover:text-white transition shadow-2xs"
-                        >
-                          <Eye className="size-3" />
-                          Hồ sơ pháp lý
-                        </button>
-                      </td>
+          {/* Contracts Table */}
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center p-12 text-slate-400 space-y-2">
+                <RefreshCw className="size-6 animate-spin text-[#2563EB]" />
+                <span className="text-xs">Đang tải danh sách hợp đồng...</span>
+              </div>
+            ) : contracts.length === 0 ? (
+              <div className="p-12 text-center text-xs text-slate-400">
+                Không tìm thấy hợp đồng nào phù hợp với bộ lọc tìm kiếm.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 bg-slate-50/75 text-2xs font-extrabold uppercase tracking-wider text-slate-500">
+                      <th className="py-3.5 px-4">Mã Hợp Đồng</th>
+                      <th className="py-3.5 px-4">Ứng Viên (Bên B)</th>
+                      <th className="py-3.5 px-4">Vị Trí & Doanh Nghiệp (Bên A)</th>
+                      <th className="py-3.5 px-4">Phương Thức Ký</th>
+                      <th className="py-3.5 px-4">Trạng Thái</th>
+                      <th className="py-3.5 px-4">Dấu Băm SHA-256</th>
+                      <th className="py-3.5 px-4 text-right">Điều Tra Pháp Lý</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                    {contracts.map((c) => {
+                      const isElectronic = c.signingMethod === 'ELECTRONIC';
+                      const isManual = c.signingMethod === 'MANUAL';
+                      const isSealed = Boolean(c.pdfSha256Hash);
+
+                      return (
+                        <tr key={c.id} className="hover:bg-slate-50/60 transition">
+                          {/* Contract Number */}
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-1.5 font-mono text-2xs font-black text-[#2563EB]">
+                              <span>{c.contractNumber}</span>
+                            </div>
+                            <span className="text-3xs text-slate-400 block mt-0.5">
+                              {new Date(c.createdAt).toLocaleDateString('vi-VN')}
+                            </span>
+                          </td>
+
+                          {/* Candidate */}
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold text-[#1F2937]">
+                              {c.adminCandidateName || '—'}
+                            </div>
+                            <div className="text-3xs text-slate-500">
+                              {c.adminCandidateEmail || '—'}
+                            </div>
+                          </td>
+
+                          {/* Job & Company */}
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold text-slate-800 line-clamp-1">{c.jobTitle}</div>
+                            <div className="text-3xs text-slate-500 line-clamp-1">
+                              {c.adminCompanyName || 'Doanh nghiệp'}
+                            </div>
+                          </td>
+
+                          {/* Signing Method Badge */}
+                          <td className="py-3.5 px-4">
+                            {c.signingMethod === 'SMARTCA' ? <span className="rounded-md bg-blue-50 px-2 py-1 text-blue-800">VNPT SmartCA</span> : isElectronic ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-[#EFF6FF] border border-blue-200 px-2.5 py-1 text-2xs font-extrabold text-[#2563EB]">
+                                <Lock className="size-3" /> Ký điện tử 2FA
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-2xs font-extrabold text-amber-800">
+                                <Paperclip className="size-3" /> Ký tay / Scan giấy
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Status Badge */}
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded-full text-3xs font-extrabold ${c.status === 'SIGNED'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : c.status === 'APPROVED'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : c.status === 'PENDING_REVIEW'
+                                    ? 'bg-amber-100 text-amber-800 animate-pulse'
+                                    : c.status === 'REVISION_REQUESTED'
+                                      ? 'bg-rose-100 text-rose-800'
+                                      : 'bg-slate-100 text-slate-600'
+                                }`}
+                            >
+                              {c.status === 'SIGNED'
+                                ? 'Đã ký hoàn tất'
+                                : c.status === 'APPROVED'
+                                  ? 'Ứng viên đã duyệt'
+                                  : c.status === 'PENDING_REVIEW'
+                                    ? 'Chờ duyệt'
+                                    : c.status === 'REVISION_REQUESTED'
+                                      ? 'Yêu cầu sửa'
+                                      : c.status}
+                            </span>
+                          </td>
+
+                          {/* SHA-256 seal status */}
+                          <td className="py-3.5 px-4">
+                            {isSealed ? (
+                              <span className="inline-flex items-center gap-1 font-mono text-3xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                                <ShieldCheck className="size-3 text-emerald-600" />
+                                {c.pdfSha256Hash?.slice(0, 10)}...
+                              </span>
+                            ) : (
+                              <span className="text-3xs text-slate-400 italic">Chưa niêm phong</span>
+                            )}
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-3.5 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => openForensicDossier(c.id)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200 px-3 py-1.5 text-2xs font-extrabold text-[#2563EB] hover:bg-[#2563EB] hover:text-white transition shadow-2xs"
+                            >
+                              <Eye className="size-3" />
+                              Hồ sơ pháp lý
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </div>
-      <AdminListPagination {...contractPage} loading={loading} onChange={(page) => {
-        const { search, ...dates } = appliedContracts.current;
-        void loadContracts(token, methodFilter, statusFilter, search, page, dates);
-      }} />
+          <AdminListPagination {...contractPage} loading={loading} onChange={(page) => {
+            const { search, ...dates } = appliedContracts.current;
+            void loadContracts(token, methodFilter, statusFilter, search, page, dates);
+          }} />
         </>
       ) : (
         <div className="space-y-6">
@@ -568,19 +563,18 @@ export default function AdminContractsPage() {
                   key={s}
                   type="button"
                   onClick={() => handleWarrantyStatusChange(s)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
-                    warrantyStatusFilter === s
-                      ? 'bg-[#2563EB] text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${warrantyStatusFilter === s
+                    ? 'bg-[#2563EB] text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
                 >
                   {s === 'ALL'
                     ? 'Tất cả'
                     : s === 'PENDING'
-                    ? `⏳ Chờ xử lý (${warrantyMetrics.pending})`
-                    : s === 'APPROVED'
-                    ? '✓ Đã duyệt'
-                    : '✕ Đã từ chối'}
+                      ? `⏳ Chờ xử lý (${warrantyMetrics.pending})`
+                      : s === 'APPROVED'
+                        ? '✓ Đã duyệt'
+                        : '✕ Đã từ chối'}
                 </button>
               ))}
             </div>
@@ -757,11 +751,10 @@ export default function AdminContractsPage() {
                 <button
                   type="button"
                   onClick={() => setModalTab('FORENSIC')}
-                  className={`pb-3 px-3 text-xs font-bold transition flex items-center gap-1.5 border-b-2 ${
-                    modalTab === 'FORENSIC'
-                      ? 'border-[#2563EB] text-[#2563EB]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
+                  className={`pb-3 px-3 text-xs font-bold transition flex items-center gap-1.5 border-b-2 ${modalTab === 'FORENSIC'
+                    ? 'border-[#2563EB] text-[#2563EB]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
                 >
                   <Scale className="size-3.5" />
                   Bằng chứng điều tra & Dấu băm
@@ -769,11 +762,10 @@ export default function AdminContractsPage() {
                 <button
                   type="button"
                   onClick={() => setModalTab('FULL_TEXT')}
-                  className={`pb-3 px-3 text-xs font-bold transition flex items-center gap-1.5 border-b-2 ${
-                    modalTab === 'FULL_TEXT'
-                      ? 'border-[#2563EB] text-[#2563EB]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
+                  className={`pb-3 px-3 text-xs font-bold transition flex items-center gap-1.5 border-b-2 ${modalTab === 'FULL_TEXT'
+                    ? 'border-[#2563EB] text-[#2563EB]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
                 >
                   <FileText className="size-3.5" />
                   Toàn văn hợp đồng soạn thảo trên hệ thống (Gốc)

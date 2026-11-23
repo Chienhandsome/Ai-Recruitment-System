@@ -320,4 +320,274 @@ describe('CandidatesService unified skill editing', () => {
       service.removeCandidateSkill('candidate', 'verified-skill'),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  describe('CandidatesService atomic profile update & education persistence (BUG-04, BUG-06)', () => {
+    it('updates user atomically inside transaction and preserves education description, gpa, academicHonors', async () => {
+      const userUpdate = jest.fn().mockResolvedValue({ id: 'user-1' });
+      const candidateProfileUpdate = jest.fn().mockResolvedValue({ id: 'candidate-1' });
+      const educationDeleteMany = jest.fn().mockResolvedValue({ count: 1 });
+      const educationCreateMany = jest.fn().mockResolvedValue({ count: 1 });
+      const educationFindMany = jest.fn().mockResolvedValue([]);
+
+      const tx = {
+        user: { update: userUpdate },
+        candidateProfile: { update: candidateProfileUpdate },
+        education: {
+          deleteMany: educationDeleteMany,
+          createMany: educationCreateMany,
+          findMany: educationFindMany,
+        },
+      };
+
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'candidate-1' }),
+        },
+        user: {
+          update: jest.fn(), // Should not be called outside transaction
+        },
+        $transaction: jest.fn().mockImplementation((callback) => callback(tx)),
+      };
+
+      const service = new CandidatesService(prisma as unknown as PrismaService);
+
+      await service.updateProfile('user-1', {
+        fullName: 'Nguyen Van A',
+        phone: '0901234567',
+        educations: [
+          {
+            schoolName: 'Bach Khoa University',
+            major: 'Computer Science',
+            degree: 'Bachelor',
+            startDate: '2020-09-01',
+            endDate: '2024-06-30',
+            description: 'Major in Software Engineering with focus on distributed systems.',
+            gpa: 3.85,
+            gpaScale: 4.0,
+            academicHonors: 'Summa Cum Laude',
+            source: 'MANUAL',
+          },
+        ],
+      });
+
+      // BUG-06 verification: User update was executed within the transaction client (tx), not outside
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(userUpdate).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { fullName: 'Nguyen Van A', phone: '0901234567' },
+      });
+
+      // BUG-04 verification: Education extra fields are persisted
+      expect(educationCreateMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            candidateProfileId: 'candidate-1',
+            schoolName: 'Bach Khoa University',
+            description: 'Major in Software Engineering with focus on distributed systems.',
+            gpa: 3.85,
+            gpaScale: 4.0,
+            academicHonors: 'Summa Cum Laude',
+          }),
+        ],
+      });
+    });
+
+    it('rejects profile update when expectedMinSalary is greater than expectedMaxSalary (BUG-14)', async () => {
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'candidate-1', userId: 'user-1' }),
+        },
+      };
+      const service = new CandidatesService(prisma as unknown as PrismaService);
+
+      await expect(
+        service.updateProfile('user-1', {
+          expectedMinSalary: 50000000,
+          expectedMaxSalary: 20000000,
+        }),
+      ).rejects.toThrow('Mức lương kỳ vọng tối thiểu không thể lớn hơn mức lương tối đa.');
+    });
+
+    it('rejects profile update when work experience startDate is after endDate (BUG-14)', async () => {
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'candidate-1', userId: 'user-1' }),
+        },
+      };
+      const service = new CandidatesService(prisma as unknown as PrismaService);
+
+      await expect(
+        service.updateProfile('user-1', {
+          workExperiences: [
+            {
+              companyName: 'Tech Corp',
+              positionTitle: 'Developer',
+              startDate: '2024-01-01',
+              endDate: '2023-01-01',
+              isCurrent: false,
+            },
+          ],
+        }),
+      ).rejects.toThrow('Kinh nghiệm làm việc tại "Tech Corp": Ngày bắt đầu không thể sau ngày kết thúc.');
+    });
+
+    it('rejects profile update when education startDate is after endDate (BUG-14)', async () => {
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'candidate-1', userId: 'user-1' }),
+        },
+      };
+      const service = new CandidatesService(prisma as unknown as PrismaService);
+
+      await expect(
+        service.updateProfile('user-1', {
+          educations: [
+            {
+              schoolName: 'University of Science',
+              startDate: '2024-09-01',
+              endDate: '2020-06-30',
+            },
+          ],
+        }),
+      ).rejects.toThrow('Học vấn tại "University of Science": Ngày bắt đầu không thể sau ngày kết thúc.');
+    });
+  });
+
+  describe('CandidatesService.getDashboard (BUG-17)', () => {
+    it('accurately aggregates applications, upcoming interviews, active offers, and completeness', async () => {
+      const now = new Date();
+      const futureDate = new Date(now.getTime() + 86400000);
+
+      const candidateProfile = {
+        id: 'candidate-1',
+        userId: 'user-1',
+        fullName: 'Le Van B',
+        email: 'b@example.com',
+        phone: '0912345678',
+        desiredTitle: 'Fullstack Engineer',
+        professionalSummary: 'Passionate developer with 4 years experience.',
+        primaryResumeId: 'resume-1',
+        reliabilityScore: 95,
+        isProfilePublic: true,
+        jobSeekingEnabled: true,
+        user: {
+          fullName: 'Le Van B',
+          email: 'b@example.com',
+          phone: '0912345678',
+          avatarUrl: 'https://example.com/avatar.jpg',
+        },
+        workExperiences: [
+          {
+            id: 'exp-1',
+            companyName: 'Acme Corp',
+            positionTitle: 'Backend Dev',
+            startDate: new Date('2022-01-01'),
+          },
+        ],
+        educations: [
+          {
+            id: 'edu-1',
+            schoolName: 'Polytechnic University',
+            degree: 'Bachelor',
+            startDate: new Date('2018-09-01'),
+          },
+        ],
+        candidateSkills: [
+          { id: 'skill-1', skillId: 's1' },
+          { id: 'skill-2', skillId: 's2' },
+          { id: 'skill-3', skillId: 's3' },
+        ],
+      };
+
+      const applications = [
+        {
+          id: 'app-1',
+          currentStage: 'INTERVIEW_SCHEDULED',
+          processingStatus: 'COMPLETED',
+          appliedAt: new Date(now.getTime() - 172800000),
+          job: {
+            id: 'job-1',
+            title: 'Senior Backend Engineer',
+            location: 'Ho Chi Minh',
+            recruiter: {
+              company: { id: 'comp-1', name: 'Fintech Hub', logoUrl: null },
+            },
+          },
+          interviews: [
+            {
+              id: 'int-1',
+              title: 'Technical Interview',
+              type: 'TECHNICAL',
+              status: 'SCHEDULED',
+              scheduledAt: futureDate,
+              durationMinutes: 60,
+              locationOrLink: 'https://meet.google.com/xyz',
+              candidateResponse: 'ACCEPTED',
+            },
+          ],
+          offer: null,
+          notifications: [{ id: 'notif-1' }],
+        },
+        {
+          id: 'app-2',
+          currentStage: 'OFFERED',
+          processingStatus: 'COMPLETED',
+          appliedAt: new Date(now.getTime() - 259200000),
+          job: {
+            id: 'job-2',
+            title: 'Lead Architect',
+            location: 'Remote',
+            recruiter: {
+              company: { id: 'comp-2', name: 'Global Tech', logoUrl: null },
+            },
+          },
+          interviews: [],
+          offer: {
+            id: 'offer-1',
+            salary: 45000000,
+            currency: 'VND',
+            salaryPeriod: 'MONTHLY',
+            status: 'PENDING',
+            benefits: 'Full health insurance + annual bonus',
+          },
+          notifications: [],
+        },
+      ];
+
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue(candidateProfile),
+        },
+        application: {
+          findMany: jest.fn().mockResolvedValue(applications),
+        },
+        talentInvitation: {
+          count: jest.fn().mockResolvedValue(2),
+        },
+        notification: {
+          count: jest.fn().mockResolvedValue(1),
+        },
+      };
+
+      const service = new CandidatesService(prisma as unknown as PrismaService);
+      const dashboard = await service.getDashboard('user-1');
+
+      expect(dashboard.candidate.fullName).toBe('Le Van B');
+      expect(dashboard.candidate.avatarUrl).toBe('https://example.com/avatar.jpg');
+      expect(dashboard.summary.totalApplications).toBe(2);
+      expect(dashboard.summary.activeApplications).toBe(2);
+      expect(dashboard.summary.interviewsCount).toBe(1);
+      expect(dashboard.summary.offersCount).toBe(1);
+      expect(dashboard.summary.pendingInvitationsCount).toBe(2);
+      expect(dashboard.summary.unreadNotificationsCount).toBe(1);
+      expect(dashboard.upcomingInterviews).toHaveLength(1);
+      expect(dashboard.upcomingInterviews[0].title).toBe('Technical Interview');
+      expect(dashboard.activeOffers).toHaveLength(1);
+      expect(dashboard.activeOffers[0].salary).toBe(45000000);
+      expect(dashboard.profileCompleteness.score).toBe(100);
+      expect(dashboard.profileCompleteness.tips).toHaveLength(0);
+      expect(dashboard.recentApplications).toHaveLength(2);
+      expect(dashboard.recentApplications[0].hasUnreadUpdate).toBe(true);
+    });
+  });
 });

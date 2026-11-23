@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -17,6 +18,7 @@ import {
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import type { Express, Response } from 'express';
+import * as path from 'path';
 import {
   ApiBearerAuth,
   ApiConsumes,
@@ -25,7 +27,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { DisputeStatus } from '@prisma/client';
-import { DisputesService } from './disputes.service';
+import { DisputesService, ALLOWED_EVIDENCE_MIME_BY_EXT } from './disputes.service';
 import { CreateDisputeDto } from './dto/create-dispute.dto';
 import { ResolveDisputeDto } from './dto/resolve-dispute.dto';
 import { RespondDisputeDto } from './dto/respond-dispute.dto';
@@ -35,7 +37,6 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { SupabaseAuthGuard } from '../auth/guards/supabase-auth.guard';
-import { Public } from '../auth/decorators/public.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 
 @ApiTags('Disputes & Reports')
@@ -53,6 +54,20 @@ export class DisputesController {
   @UseInterceptors(
     FilesInterceptor('files', 10, {
       limits: { fileSize: 15 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        const ext = path.extname(file.originalname || '').toLowerCase();
+        const mime = (file.mimetype || '').split(';')[0].trim().toLowerCase();
+        const allowedMime = ALLOWED_EVIDENCE_MIME_BY_EXT[ext];
+        if (!allowedMime || allowedMime !== mime) {
+          return cb(
+            new BadRequestException(
+              `Định dạng tệp "${file.originalname}" (${file.mimetype}) không được hỗ trợ làm bằng chứng.`,
+            ),
+            false,
+          );
+        }
+        return cb(null, true);
+      },
     }),
   )
   uploadEvidence(
@@ -62,14 +77,14 @@ export class DisputesController {
     return this.disputesService.uploadEvidenceFiles(user.id, files);
   }
 
-  @Public()
   @Get('evidence-file/:fileName')
-  @ApiOperation({ summary: 'Stream an immutable evidence file/image securely' })
+  @ApiOperation({ summary: 'Stream an immutable evidence file/image securely to authorized participants' })
   streamEvidenceFile(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('fileName') fileName: string,
     @Res() res: Response,
   ) {
-    return this.disputesService.streamEvidenceFile(fileName, res);
+    return this.disputesService.streamEvidenceFile(fileName, user, res);
   }
 
   @Post()

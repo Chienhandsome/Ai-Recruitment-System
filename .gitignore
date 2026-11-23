@@ -63,6 +63,9 @@ desktop.ini
 ai-service/app/models/fine_tuned_embedder/
 ai-service/venv/
 interview-service/uploads/
+backend/uploads/
+scratch/
+test_insert.docx
 interview-service/private-media/
 interview-service/data/
 # Google Cloud service-account keys must stay local/Render Secret Files only.

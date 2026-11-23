@@ -5,7 +5,10 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  Flame,
   MapPin,
+  ShieldCheck,
+  Users,
   WalletCards,
 } from 'lucide-react';
 import type { CandidateJobSummary } from '@/lib/candidate-api';
@@ -16,6 +19,7 @@ import {
   workingModelLabels,
 } from '@/lib/job-display';
 import { CompanyLogo } from '@/components/candidate/company-logo';
+import { BookmarkButton } from '@/components/candidate/BookmarkButton';
 
 function matchTone(score: number) {
   if (score >= 80) {
@@ -36,7 +40,13 @@ function matchTone(score: number) {
   };
 }
 
-export function JobCard({ job }: { job: CandidateJobSummary }) {
+export function JobCard({
+  job,
+  isAuthenticated = false,
+}: {
+  job: CandidateJobSummary;
+  isAuthenticated?: boolean;
+}) {
   const companyName = job.company?.name ?? 'Công ty tuyển dụng';
   const match = typeof job.matchScore === 'number' ? matchTone(job.matchScore) : null;
 
@@ -46,25 +56,57 @@ export function JobCard({ job }: { job: CandidateJobSummary }) {
         <CompanyLogo
           name={companyName}
           logoUrl={job.company?.logoUrl}
-          className="size-12 rounded-xl border-slate-200 bg-slate-50"
+          className="size-12 rounded-xl border-slate-200 bg-slate-50 shrink-0"
         />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-            <p className="min-w-0 truncate pt-0.5 text-sm font-medium text-slate-500">{companyName}</p>
-            {match && typeof job.matchScore === 'number' && job.matchScore > 0 && (
-              <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${match.className}`}>
-                <span>mức độ phù hợp</span>
-                <span className="font-mono">{job.matchScore}%</span>
-                <span className="hidden 2xl:inline">{match.label}</span>
-              </span>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <p className="min-w-0 truncate text-sm font-medium text-slate-500">{companyName}</p>
+              {job.company?.isVerified && (
+                <span
+                  title="Doanh nghiệp đã xác thực"
+                  className="inline-flex shrink-0 text-[#2563EB]"
+                >
+                  <ShieldCheck className="size-4" />
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {job.isHot && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 border border-amber-200">
+                  <Flame className="size-3 text-amber-600" />
+                  Tuyển gấp
+                </span>
+              )}
+              <BookmarkButton
+                jobId={job.id}
+                jobTitle={job.title}
+                companyName={companyName}
+                isAuthenticated={isAuthenticated}
+                variant="icon"
+              />
+            </div>
           </div>
-          <Link
-            href={`/candidate/jobs/${job.id}`}
-            className="mt-1.5 line-clamp-2 block text-lg font-bold leading-[1.35] tracking-[-0.015em] text-slate-950 outline-none transition-colors hover:text-[#1D4ED8] focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:text-xl xl:min-h-[3.4rem]"
-          >
-            {job.title}
-          </Link>
+
+          <div className="flex items-center justify-between gap-2 mt-1">
+            <Link
+              href={`/candidate/jobs/${job.id}`}
+              className="line-clamp-2 block text-lg font-bold leading-[1.35] tracking-[-0.015em] text-slate-950 outline-none transition-colors hover:text-[#1D4ED8] focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:text-xl xl:min-h-[3.4rem]"
+            >
+              {job.title}
+            </Link>
+          </div>
+
+          {match && typeof job.matchScore === 'number' && job.matchScore > 0 && (
+            <div className="mt-1">
+              <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${match.className}`}>
+                <span>Độ phù hợp AI:</span>
+                <span className="font-mono">{job.matchScore}%</span>
+                <span className="hidden sm:inline">({match.label})</span>
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -122,13 +164,21 @@ export function JobCard({ job }: { job: CandidateJobSummary }) {
         )}
       </div>
 
-      <div className="mt-auto flex items-center justify-between gap-4 pt-5">
-        <p className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
-          <CalendarDays className="size-3.5 shrink-0" strokeWidth={1.8} />
-          <span className="truncate">
-            Hạn nộp {job.expiryDate ? formatJobDate(job.expiryDate) : 'không giới hạn'}
-          </span>
-        </p>
+      <div className="mt-auto flex items-center justify-between gap-4 pt-5 border-t border-slate-100">
+        <div className="flex flex-col gap-0.5 text-xs text-slate-500">
+          <p className="flex items-center gap-1.5">
+            <CalendarDays className="size-3.5 shrink-0" strokeWidth={1.8} />
+            <span className="truncate">
+              Hạn nộp {job.expiryDate ? formatJobDate(job.expiryDate) : 'không giới hạn'}
+            </span>
+          </p>
+          {typeof job.applicantCount === 'number' && (
+            <p className="flex items-center gap-1.5 text-slate-400">
+              <Users className="size-3.5 shrink-0" />
+              <span>{job.applicantCount > 0 ? `${job.applicantCount} hồ sơ đã nộp` : 'Chưa có hồ sơ'}</span>
+            </p>
+          )}
+        </div>
         <Link
           href={`/candidate/jobs/${job.id}`}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#1D4ED8] outline-none transition-[background-color,transform] hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-[#2563EB] active:translate-y-px"

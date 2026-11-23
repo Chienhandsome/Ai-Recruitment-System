@@ -33,6 +33,7 @@ import {
 } from '@/lib/contract-api';
 import { ContractDocumentView } from '@/components/common/contracts/ContractDocumentView';
 import { PolicyQuickViewModal } from '@/components/common/policies/PolicyQuickViewModal';
+import { openAuthenticatedBackendFile } from '@/lib/dispute-api';
 
 interface CreateOrEditContractModalProps {
   isOpen: boolean;
@@ -474,20 +475,31 @@ export function CreateOrEditContractModal({
                       </p>
                     </div>
                   </div>
-                  <a
-                    href={documentContract.contractPdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#3B82F6] transition shrink-0"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void openAuthenticatedBackendFile(
+                        documentContract.contractPdfUrl!,
+                        token,
+                        uploadedPdfName?.toLowerCase().endsWith('.pdf')
+                          ? uploadedPdfName
+                          : `${documentContract.contractNumber}.pdf`,
+                      ).catch((err) =>
+                        toast.error(
+                          err instanceof Error ? err.message : 'Không thể mở PDF hợp đồng',
+                        ),
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#3B82F6] transition shrink-0 cursor-pointer"
                   >
                     <ExternalLink className="size-3.5" />
                     Xem file PDF hợp đồng
-                  </a>
+                  </button>
                 </div>
               )}
               {signingMethod === 'SMARTCA' && existingContract?.id && contractPdfUrl === existingContract.contractPdfUrl &&
                 <button type="button" onClick={() => void previewSmartCaPdf()} className="text-sm font-semibold text-blue-700 underline">Xem PDF SmartCA đã lưu</button>}
-              <ContractDocumentView contract={documentContract} showDownloadButton={signingMethod !== 'SMARTCA'} />
+              <ContractDocumentView contract={documentContract} token={token} showDownloadButton={signingMethod !== 'SMARTCA'} />
             </div>
           ) : activeTab === 'form' ? (
             <div className="mx-auto max-w-3xl space-y-6">
@@ -569,15 +581,28 @@ export function CreateOrEditContractModal({
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        {signingMethod !== 'SMARTCA' && (<a
-                          href={contractPdfUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-50 transition"
-                        >
-                          <ExternalLink className="size-3.5" />
-                          Xem PDF
-                        </a>)}
+                        {signingMethod !== 'SMARTCA' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void openAuthenticatedBackendFile(
+                                contractPdfUrl,
+                                token,
+                                uploadedPdfName?.toLowerCase().endsWith('.pdf')
+                                  ? uploadedPdfName
+                                  : 'contract-template.pdf',
+                              ).catch((err) =>
+                                toast.error(
+                                  err instanceof Error ? err.message : 'Không thể mở PDF hợp đồng',
+                                ),
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-50 transition cursor-pointer"
+                          >
+                            <ExternalLink className="size-3.5" />
+                            Xem PDF
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {

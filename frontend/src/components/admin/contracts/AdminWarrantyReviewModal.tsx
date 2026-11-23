@@ -4,18 +4,12 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   ShieldCheck,
-  ShieldAlert,
   Loader2,
-  Calendar,
   CheckCircle2,
   AlertTriangle,
-  ExternalLink,
-  Coins,
   Clock,
   User,
   Building2,
-  FileText,
-  MessageSquare,
   Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -26,7 +20,11 @@ import {
   adminRejectWarranty,
   type WarrantyClaimInfo,
 } from '@/lib/contract-api';
-import { resolveEvidenceUrl } from '@/lib/dispute-api';
+import {
+  AuthenticatedEvidenceGallery,
+  AuthenticatedEvidenceLightbox,
+  type ZoomedEvidenceItem,
+} from '@/components/common/disputes/AuthenticatedEvidencePreview';
 
 interface AdminWarrantyReviewModalProps {
   isOpen: boolean;
@@ -47,7 +45,7 @@ export function AdminWarrantyReviewModal({
   const [claim, setClaim] = useState<WarrantyClaimInfo | null>(null);
   const [adminNote, setAdminNote] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
+  const [zoomedEvidence, setZoomedEvidence] = useState<ZoomedEvidenceItem | null>(null);
 
   useEffect(() => {
     if (!isOpen || !claimId) return;
@@ -274,54 +272,12 @@ export function AdminWarrantyReviewModal({
                         <ShieldCheck className="size-3 text-emerald-600" />
                         Tệp minh chứng HR đã nộp (SHA-256):
                       </span>
-                      <div className="flex flex-wrap gap-2">
-                        {claim.evidenceUrl.split(',').map((url, i) => {
-                          const trimmed = url.trim();
-                          const resolvedUrl = resolveEvidenceUrl(trimmed);
-                          const isImg =
-                            trimmed.startsWith('data:image/') ||
-                            /\.(png|jpe?g|webp|gif)($|\?)/i.test(trimmed) ||
-                            trimmed.includes('.png') ||
-                            trimmed.includes('.jpg');
-
-                          if (isImg) {
-                            return (
-                              <button
-                                key={i}
-                                type="button"
-                                onClick={() => setZoomedImageUrl(resolvedUrl)}
-                                className="group relative rounded-xl border border-slate-200 overflow-hidden shadow-2xs hover:border-[#2563EB] transition-all bg-white cursor-pointer"
-                                title="Bấm để xem ảnh phóng to"
-                              >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={resolvedUrl}
-                                  alt={`Bằng chứng HR #${i + 1}`}
-                                  className="h-16 w-20 object-cover group-hover:scale-105 transition-transform"
-                                />
-                                <span className="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-3xs py-0.5 text-center font-bold">
-                                  Ảnh #{i + 1}
-                                </span>
-                              </button>
-                            );
-                          }
-
-                          const fileName = trimmed.split('/').pop()?.split('_').pop() || `Tài liệu #${i + 1}`;
-                          return (
-                            <a
-                              key={i}
-                              href={resolvedUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-2xs font-bold bg-white border border-slate-200 text-[#2563EB] hover:bg-blue-50 transition-colors shadow-2xs"
-                            >
-                              <FileText className="size-3.5 text-slate-500" />
-                              <span className="max-w-[150px] truncate">{fileName}</span>
-                              <ExternalLink className="size-2.5 text-slate-400" />
-                            </a>
-                          );
-                        })}
-                      </div>
+                      <AuthenticatedEvidenceGallery
+                        urls={claim.evidenceUrl.split(',')}
+                        token={token}
+                        altPrefix="Bằng chứng HR"
+                        onZoomImage={setZoomedEvidence}
+                      />
                     </div>
                   )}
 
@@ -395,54 +351,12 @@ export function AdminWarrantyReviewModal({
                               <ShieldCheck className="size-3 text-emerald-600" />
                               Tệp bằng chứng ứng viên đối chất (SHA-256):
                             </span>
-                            <div className="flex flex-wrap gap-2">
-                              {candEvidenceUrls.map((url, i) => {
-                                const trimmed = url.trim();
-                                const resolvedUrl = resolveEvidenceUrl(trimmed);
-                                const isImg =
-                                  trimmed.startsWith('data:image/') ||
-                                  /\.(png|jpe?g|webp|gif)($|\?)/i.test(trimmed) ||
-                                  trimmed.includes('.png') ||
-                                  trimmed.includes('.jpg');
-
-                                if (isImg) {
-                                  return (
-                                    <button
-                                      key={i}
-                                      type="button"
-                                      onClick={() => setZoomedImageUrl(resolvedUrl)}
-                                      className="group relative rounded-xl border border-slate-200 overflow-hidden shadow-2xs hover:border-[#2563EB] transition-all bg-white cursor-pointer"
-                                      title="Bấm để xem ảnh phóng to"
-                                    >
-                                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                                      <img
-                                        src={resolvedUrl}
-                                        alt={`Bằng chứng ứng viên #${i + 1}`}
-                                        className="h-16 w-20 object-cover group-hover:scale-105 transition-transform"
-                                      />
-                                      <span className="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-3xs py-0.5 text-center font-bold">
-                                        Ảnh #{i + 1}
-                                      </span>
-                                    </button>
-                                  );
-                                }
-
-                                const fileName = trimmed.split('/').pop()?.split('_').pop() || `Tài liệu #${i + 1}`;
-                                return (
-                                  <a
-                                    key={i}
-                                    href={resolvedUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-2xs font-bold bg-white border border-slate-200 text-[#2563EB] hover:bg-blue-50 transition-colors shadow-2xs"
-                                  >
-                                    <FileText className="size-3.5 text-slate-500" />
-                                    <span className="max-w-[150px] truncate">{fileName}</span>
-                                    <ExternalLink className="size-2.5 text-slate-400" />
-                                  </a>
-                                );
-                              })}
-                            </div>
+                            <AuthenticatedEvidenceGallery
+                              urls={candEvidenceUrls}
+                              token={token}
+                              altPrefix="Bằng chứng ứng viên"
+                              onZoomImage={setZoomedEvidence}
+                            />
                           </div>
                         )}
                       </div>
@@ -536,49 +450,12 @@ export function AdminWarrantyReviewModal({
       </div>
 
       {/* Lightbox for zooming evidence images */}
-      {zoomedImageUrl && (
-        <div
-          className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 p-4 animate-in fade-in duration-200"
-          onClick={() => setZoomedImageUrl(null)}
-        >
-          <div
-            className="relative max-w-4xl max-h-[90vh] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-700 p-2 flex flex-col items-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-full flex items-center justify-between pb-2 px-2 text-white text-xs border-b border-slate-800">
-              <span className="font-semibold flex items-center gap-1.5">
-                <ShieldCheck className="size-4 text-emerald-400" />
-                Hồ Sơ Minh Chứng Gốc (Lưu trữ bất biến SHA-256)
-              </span>
-              <div className="flex items-center gap-3">
-                <a
-                  href={zoomedImageUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-2xs text-blue-400 hover:text-blue-300 underline"
-                >
-                  <ExternalLink className="size-3" /> Mở trong tab mới
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setZoomedImageUrl(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
-            <div className="p-2 overflow-auto max-h-[80vh] flex items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={zoomedImageUrl}
-                alt="Minh chứng phóng to"
-                className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain shadow-md"
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <AuthenticatedEvidenceLightbox
+        item={zoomedEvidence}
+        token={token}
+        title="Hồ Sơ Minh Chứng Gốc (Lưu trữ bất biến SHA-256)"
+        onClose={() => setZoomedEvidence(null)}
+      />
     </div>
   );
 }

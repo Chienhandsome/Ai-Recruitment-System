@@ -70,11 +70,12 @@ export class QueryCandidateJobDto {
   @MaxLength(100)
   location?: string;
 
-  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @ApiPropertyOptional({ default: 1, minimum: 1, maximum: 1000 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(1000)
   page = 1;
 
   @ApiPropertyOptional({ default: 12, minimum: 1, maximum: 50 })

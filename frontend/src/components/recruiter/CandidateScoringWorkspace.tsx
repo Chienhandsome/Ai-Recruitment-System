@@ -43,7 +43,11 @@ import { DigitalSignatureModal } from "@/components/common/contracts/DigitalSign
 import { ClaimWarrantyModal } from "./contracts/ClaimWarrantyModal";
 import { DisputeDetailModal } from "@/components/common/disputes/DisputeDetailModal";
 import { ReportDisputeModal } from "@/components/common/disputes/ReportDisputeModal";
-import { type DisputeData, getDisputesByApplication } from "@/lib/dispute-api";
+import {
+  type DisputeData,
+  getDisputesByApplication,
+  openAuthenticatedBackendFile,
+} from "@/lib/dispute-api";
 import { FileSignature, FileText, Download, Scale, ShieldAlert } from "lucide-react";
 
 export type PillarDimension = "skills" | "experience" | "education" | "other";
@@ -1203,8 +1207,22 @@ export function CandidateScoringWorkspace({
                           <button
                             type="button"
                             onClick={() => {
-                              if (workspaceContract.contractPdfUrl) {
-                                window.open(workspaceContract.contractPdfUrl, '_blank');
+                              if (
+                                workspaceContract.contractPdfUrl &&
+                                workspaceContract.signingMethod !== 'SMARTCA'
+                              ) {
+                                void openAuthenticatedBackendFile(
+                                  workspaceContract.contractPdfUrl,
+                                  token,
+                                  `${workspaceContract.contractNumber}.pdf`,
+                                  { download: true },
+                                ).catch((err) =>
+                                  toast.error(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Không thể tải PDF hợp đồng',
+                                  ),
+                                );
                               } else {
                                 // Open view (read-only when SIGNED) — do not imply edit
                                 setShowContractModal(true);

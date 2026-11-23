@@ -35,11 +35,19 @@ export default async function AdminRootLayout({
         nonAdminRedirect = dashboardPathForRoles(profile.roles);
       }
     } catch {
-      // If error loading profile, fall back to plain container
+      // If error loading profile, redirect to login
+      if (!isLoginPage) {
+        redirect("/admin/login");
+      }
     }
     if (nonAdminRedirect) {
       redirect(nonAdminRedirect);
     }
+  }
+
+  // Not logged in: allow rendering login page, otherwise redirect to login
+  if (!isLoginPage) {
+    redirect("/admin/login");
   }
 
   return <>{children}</>;

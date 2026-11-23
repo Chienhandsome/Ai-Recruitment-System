@@ -50,6 +50,7 @@ export default async function CandidateProfilePage() {
             expectedMinSalary={profile.candidateProfile?.expectedMinSalary ?? null}
             expectedMaxSalary={profile.candidateProfile?.expectedMaxSalary ?? null}
             preferredModel={profile.candidateProfile?.preferredModel ?? null}
+            primaryResumeId={profile.candidateProfile?.primaryResumeId ?? null}
             workExperiences={profile.candidateProfile?.workExperiences ?? []}
             educations={profile.candidateProfile?.educations ?? []}
             projects={profile.candidateProfile?.projects ?? []}

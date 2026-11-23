@@ -21,6 +21,7 @@ import {
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import * as path from 'path';
 import {
   ContractSigningMethod,
   ContractStatus,
@@ -78,6 +79,19 @@ export class ContractsController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 15 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        const ext = path.extname(file.originalname || '').toLowerCase();
+        const mime = (file.mimetype || '').split(';')[0].trim().toLowerCase();
+        if (ext !== '.pdf' || mime !== 'application/pdf') {
+          return cb(
+            new BadRequestException(
+              'Chỉ chấp nhận định dạng tệp PDF (application/pdf) cho mẫu hợp đồng tải lên.',
+            ),
+            false,
+          );
+        }
+        return cb(null, true);
+      },
     }),
   )
   uploadCustomContractPdf(
@@ -85,6 +99,29 @@ export class ContractsController {
     @UploadedFile() file: Express.Multer.File,
   ) {
     return this.contractsService.uploadCustomContractPdf(user.id, file);
+  }
+
+  @Get('template-pdf/:uploaderId/:fileName')
+  @Roles('RECRUITER', 'CANDIDATE', 'ADMIN')
+  @ApiOperation({ summary: 'Stream custom contract PDF template securely to authorized participants' })
+  streamTemplatePdf(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('uploaderId', ParseUUIDPipe) uploaderId: string,
+    @Param('fileName') fileName: string,
+    @Res() res: Response,
+  ) {
+    return this.contractsService.streamTemplatePdf(user.id, uploaderId, fileName, res);
+  }
+
+  @Get(':id/download-pdf')
+  @Roles('RECRUITER', 'CANDIDATE', 'ADMIN')
+  @ApiOperation({ summary: 'Download or preview standardized A4 contract PDF' })
+  downloadContractPdf(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    return this.contractsService.downloadContractPdf(user.id, id, res);
   }
 
   @Get('application/:applicationId')
@@ -211,6 +248,24 @@ export class ContractsController {
     @Body() dto: AdminResolveWarrantyDto,
   ) {
     return this.contractsService.adminRejectWarranty(user.id, claimId, dto);
+  }
+
+  @Get('my')
+  @Roles('CANDIDATE')
+  @ApiOperation({ summary: 'Candidate: Get all contracts for current candidate' })
+  getMyContracts(@CurrentUser() user: AuthenticatedUser) {
+    return this.contractsService.getMyContracts(user.id);
+  }
+
+  @Get(':id/download-signed')
+  @Roles('CANDIDATE', 'RECRUITER', 'ADMIN')
+  @ApiOperation({ summary: 'Download executed signed contract PDF' })
+  downloadSignedContract(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    return this.contractsService.downloadSignedContract(user.id, id, res);
   }
 
   @Get(':id')

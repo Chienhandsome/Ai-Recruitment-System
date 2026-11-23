@@ -270,7 +270,7 @@ export default function AdminDisputesPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-2xs font-extrabold text-rose-700">
             <ShieldAlert className="size-3.5" /> Trọng tài dữ liệu & Chế tài vi phạm
           </span>
-          <h1 className="mt-1 text-2xl font-black text-[#0F172A] tracking-tight">
+          <h1 className="mt-1 text-2xl font-black text-[#1F2937] tracking-tight">
             Xử Lý Khiếu Nại & Tranh Chấp Tuyển Dụng
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -1163,7 +1163,7 @@ export default function AdminDisputesPage() {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-6 bg-slate-50/40">
-              <ContractDocumentView contract={activeContract} showPrintButton={true} />
+              <ContractDocumentView contract={activeContract} token={token} showPrintButton={true} />
             </div>
             <div className="border-t border-slate-200 bg-slate-50 px-6 py-3 flex justify-end">
               <button

@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Post,
   Patch,
   Delete,
   Body,
@@ -25,7 +26,10 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import {
   UpdateAdminAccountStatusDto,
   UpdateAdminJobStatusDto,
+  UpdateUserRolesDto,
 } from './dto/update-admin-status.dto';
+import { AdminApplicationQueryDto } from './dto/admin-application.dto';
+import { AuditLogQueryDto } from './dto/audit-log-query.dto';
 import { BillingService } from '../billing/billing.service';
 import { UpdatePackageDto } from '../billing/dto/update-package.dto';
 import { PackageAudience } from '@prisma/client';
@@ -57,11 +61,20 @@ export class AdminController {
   @ApiOperation({ summary: 'Get all jobs for Admin moderation' })
   @ApiQuery({ name: 'status', required: false, type: String })
   @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
   async getAdminJobs(
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.adminService.getAdminJobs(status, search);
+    return this.adminService.getAdminJobs(
+      status,
+      search,
+      page ? parseInt(page, 10) : 1,
+      limit ? parseInt(limit, 10) : 10,
+    );
   }
 
   @Patch('jobs/:id/status')
@@ -97,12 +110,22 @@ export class AdminController {
   @ApiQuery({ name: 'role', required: false, type: String })
   @ApiQuery({ name: 'status', required: false, type: String })
   @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
   async getAdminUsers(
     @Query('role') role?: string,
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.adminService.getAdminUsers(role, status, search);
+    return this.adminService.getAdminUsers(
+      role,
+      status,
+      search,
+      page ? parseInt(page, 10) : 1,
+      limit ? parseInt(limit, 10) : 10,
+    );
   }
 
   @Patch('users/:id/status')
@@ -134,11 +157,20 @@ export class AdminController {
   })
   @ApiQuery({ name: 'status', required: false, type: String })
   @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
   async getAdminBillingOrders(
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.adminService.getAdminBillingOrders(status, search);
+    return this.adminService.getAdminBillingOrders(
+      status,
+      search,
+      page ? parseInt(page, 10) : 1,
+      limit ? parseInt(limit, 10) : 10,
+    );
   }
 
   // --- PACKAGE CONFIG (ADMIN only via class-level @Roles) ---
@@ -166,5 +198,47 @@ export class AdminController {
     @Body() dto: UpdatePackageDto,
   ) {
     return this.billingService.updatePackage(id, dto);
+  }
+
+  @Get('applications')
+  @ApiOperation({ summary: 'Lấy danh sách hồ sơ ứng tuyển toàn sàn cho Admin' })
+  @ApiResponse({ status: 200, description: 'Danh sách hồ sơ ứng tuyển' })
+  async getAdminApplications(@Query() query: AdminApplicationQueryDto) {
+    return this.adminService.getAdminApplications(query);
+  }
+
+  @Get('applications/:id')
+  @ApiOperation({ summary: 'Chi tiết hồ sơ ứng tuyển, AI Matching và lịch sử xử lý' })
+  @ApiResponse({ status: 200, description: 'Chi tiết hồ sơ ứng tuyển' })
+  async getAdminApplicationById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.adminService.getAdminApplicationById(id);
+  }
+
+  @Patch('users/:id/roles')
+  @ApiOperation({ summary: 'Cập nhật phân quyền / vai trò người dùng (ADMIN, RECRUITER, CANDIDATE)' })
+  @ApiResponse({ status: 200, description: 'Cập nhật vai trò thành công' })
+  async updateUserRoles(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateUserRolesDto,
+    @CurrentUser() adminUser: AuthenticatedUser,
+  ) {
+    return this.adminService.updateUserRoles(id, dto.roles, adminUser.id);
+  }
+
+  @Post('users/:id/force-logout')
+  @ApiOperation({ summary: 'Thu hồi phiên đăng nhập tức thì và xóa cache phân quyền của người dùng' })
+  @ApiResponse({ status: 200, description: 'Đã thu hồi phiên người dùng' })
+  async forceLogoutUser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() adminUser: AuthenticatedUser,
+  ) {
+    return this.adminService.forceLogoutUser(id, adminUser.id);
+  }
+
+  @Get('audit-logs')
+  @ApiOperation({ summary: 'Lấy danh sách nhật ký kiểm toán (Audit Logs) toàn sàn' })
+  @ApiResponse({ status: 200, description: 'Danh sách nhật ký kiểm toán' })
+  async getAuditLogs(@Query() query: AuditLogQueryDto) {
+    return this.adminService.getAuditLogs(query);
   }
 }

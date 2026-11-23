@@ -111,7 +111,7 @@ export default function AdminPoliciesPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-2xs font-extrabold text-[#2563EB]">
             <ShieldCheck className="size-3.5" /> Quản trị minh bạch & Tuân thủ pháp lý
           </span>
-          <h1 className="mt-1 text-2xl font-black text-[#0F172A] tracking-tight">
+          <h1 className="mt-1 text-2xl font-black text-[#1F2937] tracking-tight">
             Quản Lý Điều Khoản & Khung Hợp Đồng
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">

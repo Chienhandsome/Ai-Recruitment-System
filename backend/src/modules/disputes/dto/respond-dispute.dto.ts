@@ -10,6 +10,7 @@ export class RespondDisputeDto {
 
   @ApiPropertyOptional({ description: 'Optional screenshot or document evidence URLs', type: [String] })
   @IsArray()
+  @IsString({ each: true })
   @IsOptional()
   evidenceUrls?: string[];
 

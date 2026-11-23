@@ -10,7 +10,6 @@ const protectedPrefixes = [
   "/candidate/verification",
   "/recruiter",
   "/admin",
-  "/update-password",
 ];
 
 /**
@@ -21,9 +20,15 @@ const protectedPrefixes = [
 const publicAuthPrefixes = [
   "/login",
   "/register",
+  "/signup",
   "/verify-email",
   "/auth/callback",
+  "/auth/confirm",
   "/forgot-password",
+  "/reset-password",
+  "/update-password",
+  "/complete-registration",
+  "/api/auth",
 ];
 
 // Middleware runs on Edge — use console directly

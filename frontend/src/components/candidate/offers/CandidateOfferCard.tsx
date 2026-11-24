@@ -470,12 +470,12 @@ export function CandidateOfferCard({
             </div>
 
             {/* Transparency & Dispute Action */}
-            <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-3 border-t border-emerald-200/60 text-2xs text-slate-500">
-              <span className="flex items-center gap-1.5 text-emerald-800">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-3 border-t border-emerald-200/60 text-2xs text-slate-500">
+              <span className="flex items-center gap-1.5 text-emerald-800 min-w-0">
                 <ShieldCheck className="size-3.5 text-blue-600 shrink-0" />
-                Hợp đồng & cam kết tuân thủ Bộ luật Lao động 2019 và Tiêu chuẩn tuyển dụng minh bạch.
+                <span>Hợp đồng & cam kết tuân thủ Bộ luật Lao động 2019 và Tiêu chuẩn tuyển dụng minh bạch.</span>
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 {disputes.length > 0 && (
                   <button
                     type="button"

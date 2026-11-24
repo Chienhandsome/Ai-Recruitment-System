@@ -210,67 +210,6 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Recruitment Funnel Pipeline Overview */}
-      <div className="bg-white rounded-2xl border border-blue-100 p-6 shadow-xs space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-blue-200 text-[#2563EB] flex items-center justify-center font-bold">
-              <Filter className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="font-bold text-[#1F2937] text-base">
-                Phễu Chuyển Đổi Tuyển Dụng Toàn Hệ Thống (ATS Recruitment Funnel)
-              </h2>
-              <p className="text-xs text-slate-500">
-                Thống kê lưu lượng ứng viên nộp hồ sơ, qua vòng sàng lọc và trúng tuyển
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/admin/applications"
-            className="text-xs font-bold text-[#2563EB] hover:underline flex items-center gap-1 self-start sm:self-auto"
-          >
-            Quản lý hồ sơ ứng tuyển <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        {/* Funnel Stages Progress */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {[
-            { stage: "RECEIVED", label: "Mới Nhận", color: "from-[#2563EB] to-blue-600", bg: "bg-blue-50 text-blue-700 border-blue-200" },
-            { stage: "SCREENING", label: "Đang Sàng Lọc", color: "from-blue-600 to-indigo-600", bg: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-            { stage: "SHORTLISTED", label: "Hồ Sơ Tiềm Năng", color: "from-indigo-600 to-purple-600", bg: "bg-purple-50 text-purple-700 border-purple-200" },
-            { stage: "INTERVIEW_SCHEDULED", label: "Phỏng Vấn", color: "from-purple-600 to-pink-600", bg: "bg-pink-50 text-pink-700 border-pink-200" },
-            { stage: "OFFERED", label: "Gửi Offer", color: "from-amber-500 to-amber-600", bg: "bg-amber-50 text-amber-800 border-amber-200" },
-            { stage: "HIRED", label: "Đã Tuyển Thành Công", color: "from-emerald-500 to-emerald-700", bg: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-          ].map((item) => {
-            const count = stats.stageBreakdown?.find((s) => s.stage === item.stage)?.count ?? 0;
-            const percent = overview.totalApplications > 0
-              ? Math.round((count / overview.totalApplications) * 100)
-              : 0;
-
-            return (
-              <div
-                key={item.stage}
-                className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 hover:bg-white hover:border-blue-200 hover:shadow-xs transition"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#1F2937]">{item.label}</span>
-                  <span className="font-bold text-slate-500">{percent}%</span>
-                </div>
-                <div className="text-xl font-extrabold text-[#1F2937]">{count}</div>
-                <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full bg-gradient-to-r ${item.color} transition-all duration-500`}
-                    style={{ width: `${Math.max(percent, count > 0 ? 8 : 0)}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Two Column Widgets */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Column 1 & 2: Recent Job Postings (2/3 width) */}

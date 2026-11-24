@@ -1,0 +1,26 @@
+# Run the production stack on a dev machine (no domain, plain HTTP):
+#   docker compose -f docker-compose.prod.yml -f docker-compose.local-test.yml \
+#     --env-file .env.local-test up -d --build
+# API:       http://localhost:8088/api
+# Interview: http://localhost:8089
+services:
+  gateway:
+    environment:
+      GATEWAY_ADDRESS: ":80"
+      INTERVIEW_GATEWAY_ADDRESS: ":8081"
+    ports: !override
+      - "127.0.0.1:8088:80"
+      - "127.0.0.1:8089:8081"
+  interview-service:
+    environment:
+      INTERVIEW_ALLOW_INSECURE_CALLBACKS: "true"
+      INTERVIEW_CALLBACK_ALLOWED_HOSTS: gateway
+  core-service:
+    environment:
+      RECRUITMENT_PUBLIC_API_URL: http://gateway/api
+  postgres:
+    ports: !override
+      - "127.0.0.1:5434:5432"
+  rabbitmq:
+    ports: !override
+      - "127.0.0.1:15673:15672"

@@ -42,3 +42,13 @@
 		reverse_proxy {$CORE_UPSTREAM:host.docker.internal:3001}
 	}
 }
+
+# interview-service: candidate web + core call it directly (paths are not under
+# /api). Production: INTERVIEW_ADDRESS=interview.<domain>. Locally :8081.
+{$INTERVIEW_ADDRESS::8081} {
+	encode gzip
+	request_body {
+		max_size 60MB
+	}
+	reverse_proxy {$INTERVIEW_UPSTREAM:interview-service:8010}
+}

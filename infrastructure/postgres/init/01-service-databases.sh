@@ -18,5 +18,17 @@ REVOKE ALL ON DATABASE ${db} FROM PUBLIC;
 SQL
 }
 
+# Core migrations were written for Supabase and REVOKE privileges from its
+# `anon` / `authenticated` roles. Create them (NOLOGIN, no privileges) so the
+# same migrations run unchanged on plain Postgres.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<SQL
+SELECT 'CREATE ROLE anon NOLOGIN'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')\gexec
+SELECT 'CREATE ROLE authenticated NOLOGIN'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated')\gexec
+SQL
+
 create_service_db notification_db notification_svc "${NOTIFICATION_DB_PASSWORD:-notification_svc}"
 create_service_db billing_db billing_svc "${BILLING_DB_PASSWORD:-billing_svc}"
+# core-service (the former monolith) only in the production stack; harmless locally.
+create_service_db core_db core_svc "${CORE_DB_PASSWORD:-core_svc}"

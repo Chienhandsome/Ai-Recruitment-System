@@ -145,7 +145,7 @@ Mục tiêu: hệ thống đã tách chạy trên AWS.
 4. Tạo EC2 t4g.medium (Ubuntu 24.04 ARM), Security Group chỉ mở 22 (IP của nhóm), 80, 443.
 5. Migrate DB: `pg_dump` từ Supabase → restore vào Postgres container. Giữ Supabase Auth.
 6. Script backup `pg_dump` hằng ngày → S3 (IAM role cho EC2, không dùng access key).
-7. GitHub Actions: build image multi-arch (arm64) → push GHCR → SSH vào EC2 `docker compose pull && up -d`.
+7. Cập nhật: SSH vào EC2 chạy `deploy/scripts/deploy.sh` (git pull, build từng image, `up -d`). Hướng dẫn đầy đủ: `deploy/README.md`.
 8. Trỏ frontend Vercel sang domain API mới.
 
 ### Giai đoạn 1 — Cấu trúc repo (tuần 1) — ĐÃ CHỐT
@@ -191,7 +191,7 @@ Thứ tự: **identity → job → candidate → application**. Phần còn lạ
 | Hệ điều hành + Docker | ~400 MB |
 | **Tổng** | **~2.6–2.8 GB** (còn dư) + bật swap 2 GB phòng khi build |
 
-Lưu ý: không build image trên EC2, build trên GitHub Actions để tránh hết RAM.
+Lưu ý: image build ngay trên EC2 (không cần registry, 0$), lần lượt từng service và có swap 2 GB. ai-service dùng `requirements-deploy.txt` (bỏ torch, embedding trên Modal) nên nhẹ.
 
 ## 6. Rủi ro
 

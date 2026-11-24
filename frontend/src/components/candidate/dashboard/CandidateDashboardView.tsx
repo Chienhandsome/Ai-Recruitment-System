@@ -48,32 +48,32 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 font-sans">
       {/* ─── Hero / Greeting Header ───────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1F2937] via-[#111827] to-[#1E3A8A] text-white p-6 sm:p-8 shadow-xl">
-        <div className="absolute right-0 top-0 -mt-10 -mr-10 h-64 w-64 rounded-full bg-[#2563EB]/20 blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-[#1F2937] p-6 sm:p-8 shadow-2xs">
+        <div className="absolute right-0 top-0 -mt-16 -mr-16 h-64 w-64 rounded-full bg-[#2563EB]/10 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-medium backdrop-blur-xs text-blue-200 border border-white/10">
-              <Sparkles className="size-3.5 text-amber-300" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EFF6FF] text-xs font-semibold text-[#2563EB] border border-blue-100">
+              <Sparkles className="size-3.5 text-amber-500" />
               <span>SmartRecruit AI Dashboard</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Xin chào, <span className="text-blue-400">{candidate.fullName}</span>! 👋
+              Xin chào, <span className="text-[#2563EB]">{candidate.fullName}</span>! 👋
             </h1>
-            <p className="text-sm text-slate-300 max-w-xl">
+            <p className="text-sm text-slate-600 max-w-xl">
               {candidate.desiredTitle || "Ứng viên chuyên nghiệp"} • {candidate.email}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             {candidate.reliabilityScore !== null && candidate.reliabilityScore !== undefined && (
-              <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/10 border border-white/10 text-xs font-semibold">
-                <ShieldCheck className="size-4 text-emerald-400" />
-                <span>Độ uy tín: <strong className="text-white">{candidate.reliabilityScore}/100</strong></span>
+              <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-100 text-xs font-semibold text-slate-700">
+                <ShieldCheck className="size-4 text-emerald-600" />
+                <span>Độ uy tín: <strong className="text-emerald-700">{candidate.reliabilityScore}/100</strong></span>
               </div>
             )}
             <Button
               asChild
-              className="rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-md"
+              className="rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-sm"
             >
               <Link href="/candidate">
                 <span>Khám phá việc làm</span>

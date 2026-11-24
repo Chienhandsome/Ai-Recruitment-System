@@ -1,4 +1,3 @@
-version: '3.8'
 
 services:
   redis:
@@ -35,9 +34,76 @@ services:
     networks:
       - ai-recruitment-network
 
+  # One Postgres instance, one database + login per microservice.
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification_svc}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ai-recruitment-network
+
+  notification-service:
+    build: ./services/notification-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      PORT: 3010
+      DATABASE_URL: postgresql://notification_svc:${NOTIFICATION_DB_PASSWORD:-notification_svc}@postgres:5432/notification_db
+      # Defaults to the local broker; set NOTIFICATION_RABBITMQ_URL to share a broker with core (e.g. CloudAMQP).
+      RABBITMQ_URL: ${NOTIFICATION_RABBITMQ_URL:-amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672}
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in .env}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?set SUPABASE_PUBLISHABLE_KEY in .env}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+    ports:
+      # Exposed on localhost so core-service running on the host (npm run start:dev) can call it.
+      - "127.0.0.1:${NOTIFICATION_SERVICE_PORT:-3010}:3010"
+    mem_limit: 256m
+    networks:
+      - ai-recruitment-network
+
+  # Single public entry point. Frontend: NEXT_PUBLIC_API_URL=http://localhost:8080/api
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - notification-service
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    environment:
+      GATEWAY_ADDRESS: ":8080"
+      NOTIFICATION_UPSTREAM: notification-service:3010
+      # core-service still runs on the host during development.
+      CORE_UPSTREAM: ${CORE_UPSTREAM:-host.docker.internal:3001}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./infrastructure/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+    mem_limit: 64m
+    networks:
+      - ai-recruitment-network
+
 networks:
   ai-recruitment-network:
     driver: bridge
 
 volumes:
   rabbitmq_data:
+  postgres_data:

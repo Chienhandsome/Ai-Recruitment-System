@@ -1,192 +1,120 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment -- Jest asymmetric matchers return any. */
-import { Test, TestingModule } from '@nestjs/testing';
+import { NotificationType } from '@prisma/client';
+import { NOTIFICATION_ROUTING_KEYS } from '../../infrastructure/outbox/notification-events';
 import { NotificationsService } from './notifications.service';
-import { PrismaService } from '../../database/prisma.service';
-import {
-  NotificationStatus,
-  NotificationType,
-  type Prisma,
-} from '@prisma/client';
 
-describe('NotificationsService', () => {
-  let service: NotificationsService;
-  let prisma: {
-    notification: {
-      create: jest.Mock;
-      count: jest.Mock;
-      findMany: jest.Mock;
-      findFirst: jest.Mock;
-      update: jest.Mock;
-      updateMany: jest.Mock;
-    };
+describe('NotificationsService (core facade -> notification-service)', () => {
+  const input = {
+    recipientUserId: 'user-1',
+    applicationId: 'app-1',
+    title: 'Cập nhật trạng thái',
+    message: 'Hồ sơ đã được duyệt',
+    payload: { stage: 'SHORTLISTED' },
   };
 
-  beforeEach(async () => {
-    prisma = {
-      notification: {
-        create: jest.fn(),
-        count: jest.fn(),
-        findMany: jest.fn(),
-        findFirst: jest.fn(),
-        update: jest.fn(),
-        updateMany: jest.fn(),
-      },
-    };
+  function setup(config: Record<string, string | undefined> = {}) {
+    const outbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    const service = new NotificationsService(
+      outbox as never,
+      { get: (key: string) => config[key] } as never,
+    );
+    return { outbox, service };
+  }
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        NotificationsService,
-        { provide: PrismaService, useValue: prisma },
-      ],
-    }).compile();
+  afterEach(() => jest.restoreAllMocks());
 
-    service = module.get<NotificationsService>(NotificationsService);
-  });
+  it('enqueues the create command inside the caller transaction with its eventKey', async () => {
+    const { outbox, service } = setup();
+    const tx = { outboxEvent: { create: jest.fn() } };
 
-  it('creates a notification with UNREAD status', async () => {
-    const mockNotification = {
-      id: 'notif-1',
-      recipientUserId: 'user-1',
-      applicationId: 'app-1',
-      type: NotificationType.APPLICATION_STATUS_CHANGED,
-      status: NotificationStatus.UNREAD,
-      title: 'Cập nhật trạng thái',
-      message: 'Hồ sơ đã được duyệt',
-      payload: { stage: 'SHORTLISTED' },
-      createdAt: new Date(),
-      readAt: null,
-    };
+    await service.createNotificationOnce(tx as never, 'evt-1', input);
 
-    prisma.notification.create.mockResolvedValue(mockNotification);
-
-    const result = await service.createNotification({
-      recipientUserId: 'user-1',
-      applicationId: 'app-1',
-      title: 'Cập nhật trạng thái',
-      message: 'Hồ sơ đã được duyệt',
-      payload: { stage: 'SHORTLISTED' },
-    });
-
-    expect(result).toEqual(mockNotification);
-    expect(prisma.notification.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(outbox.enqueue).toHaveBeenCalledWith(
+      NOTIFICATION_ROUTING_KEYS.CREATE_REQUESTED,
+      expect.objectContaining({
+        eventKey: 'evt-1',
         recipientUserId: 'user-1',
         applicationId: 'app-1',
-        status: NotificationStatus.UNREAD,
-        title: 'Cập nhật trạng thái',
+        type: NotificationType.APPLICATION_STATUS_CHANGED,
       }),
-    });
+      tx,
+    );
   });
 
-  it('uses the business transaction and ignores duplicate event keys without updating read status', async () => {
-    const createMany = jest.fn().mockResolvedValue({ count: 0 });
-    const client = {
-      notification: { createMany },
-    } as unknown as Prisma.TransactionClient;
-    const result = await service.createNotificationOnce(client, 'event-1', {
-      recipientUserId: 'user-1',
-      applicationId: 'app-1',
-      title: 'AI completed',
-      message: 'Score ready',
-    });
+  it('propagates outbox failures so the business transaction rolls back', async () => {
+    const { outbox, service } = setup();
+    outbox.enqueue.mockRejectedValue(new Error('db down'));
 
-    expect(result).toEqual({ count: 0 });
-    expect(createMany).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        eventKey: 'event-1',
-        recipientUserId: 'user-1',
-        status: 'UNREAD',
-      }),
-      skipDuplicates: true,
-    });
-    expect(prisma.notification.create).not.toHaveBeenCalled();
-    expect(prisma.notification.update).not.toHaveBeenCalled();
-  });
-
-  it('propagates transactional notification failures so the business change can roll back', async () => {
-    const client = {
-      notification: {
-        createMany: jest.fn().mockRejectedValue(new Error('DB unavailable')),
-      },
-    } as unknown as Prisma.TransactionClient;
     await expect(
-      service.createNotificationOnce(client, 'event-1', {
-        recipientUserId: 'user-1',
-        title: 'AI completed',
-        message: 'Score ready',
-      }),
-    ).rejects.toThrow('DB unavailable');
+      service.createNotificationOnce({} as never, 'evt-1', input),
+    ).rejects.toThrow('db down');
   });
 
-  it('returns unread count for a user', async () => {
-    prisma.notification.count.mockResolvedValue(3);
+  it('best-effort create never throws and generates a unique eventKey', async () => {
+    const { outbox, service } = setup();
 
-    const result = await service.getUnreadCount('user-1');
+    const first = await service.createNotification(input);
+    const second = await service.createNotification(input);
+    expect(first?.eventKey).toMatch(/^adhoc:/);
+    expect(first?.eventKey).not.toBe(second?.eventKey);
 
-    expect(result).toEqual({ unreadCount: 3 });
-    expect(prisma.notification.count).toHaveBeenCalledWith({
-      where: {
-        recipientUserId: 'user-1',
-        status: NotificationStatus.UNREAD,
-      },
-    });
+    outbox.enqueue.mockRejectedValue(new Error('db down'));
+    await expect(service.createNotification(input)).resolves.toBeNull();
   });
 
-  it('marks a single notification as read', async () => {
-    prisma.notification.findFirst.mockResolvedValue({
-      id: 'notif-1',
-      recipientUserId: 'user-1',
-      status: NotificationStatus.UNREAD,
-    });
-    prisma.notification.update.mockResolvedValue({
-      id: 'notif-1',
-      status: NotificationStatus.READ,
-      readAt: new Date(),
-    });
+  it('skips the purge command for an empty list', async () => {
+    const { outbox, service } = setup();
 
-    const result = await service.markAsRead('user-1', 'notif-1');
+    await service.purgeByApplicationIds({} as never, []);
+    expect(outbox.enqueue).not.toHaveBeenCalled();
 
-    expect(result.status).toBe(NotificationStatus.READ);
-    expect(prisma.notification.update).toHaveBeenCalledWith({
-      where: { id: 'notif-1' },
-      data: expect.objectContaining({
-        status: NotificationStatus.READ,
-      }),
-    });
+    await service.purgeByApplicationIds({} as never, ['a']);
+    expect(outbox.enqueue).toHaveBeenCalledWith(
+      NOTIFICATION_ROUTING_KEYS.PURGE_BY_APPLICATION_REQUESTED,
+      expect.objectContaining({ applicationIds: ['a'] }),
+      {},
+    );
   });
 
-  it('marks all notifications as read for a user', async () => {
-    prisma.notification.updateMany.mockResolvedValue({ count: 5 });
-
-    const result = await service.markAllAsRead('user-1');
-
-    expect(result).toEqual({ updatedCount: 5 });
-    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
-      where: {
-        recipientUserId: 'user-1',
-        status: NotificationStatus.UNREAD,
-      },
-      data: expect.objectContaining({
-        status: NotificationStatus.READ,
-      }),
+  it('reads the unread summary over the internal API', async () => {
+    const { service } = setup({
+      NOTIFICATION_SERVICE_URL: 'http://notification-service:3010',
+      INTERNAL_SERVICE_TOKEN: 'secret',
     });
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({ unreadCount: 2, applicationIdsWithUnread: ['app-1'] }),
+        {
+          status: 200,
+        },
+      ),
+    );
+
+    const summary = await service.getUnreadSummary('user-1');
+
+    expect(summary.unreadCount).toBe(2);
+    expect(summary.applicationIdsWithUnread.has('app-1')).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url instanceof URL ? url.href : url).toBe(
+      'http://notification-service:3010/api/internal/notifications/unread-summary?userId=user-1',
+    );
+    expect(init?.headers).toEqual({ 'x-internal-token': 'secret' });
   });
 
-  it('marks notifications by application id as read', async () => {
-    prisma.notification.updateMany.mockResolvedValue({ count: 2 });
-
-    const result = await service.markByApplicationId('user-1', 'app-1');
-
-    expect(result).toEqual({ updatedCount: 2 });
-    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
-      where: {
-        recipientUserId: 'user-1',
-        applicationId: 'app-1',
-        status: NotificationStatus.UNREAD,
-      },
-      data: expect.objectContaining({
-        status: NotificationStatus.READ,
-      }),
+  it('degrades to an empty summary when notification-service is down or not configured', async () => {
+    const notConfigured = setup();
+    await expect(
+      notConfigured.service.getUnreadSummary('u'),
+    ).resolves.toMatchObject({
+      unreadCount: 0,
     });
+
+    const { service } = setup({
+      NOTIFICATION_SERVICE_URL: 'http://notification-service:3010',
+      INTERNAL_SERVICE_TOKEN: 'secret',
+    });
+    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'));
+    const summary = await service.getUnreadSummary('u');
+    expect(summary.unreadCount).toBe(0);
+    expect(summary.applicationIdsWithUnread.size).toBe(0);
   });
 });

@@ -9,6 +9,7 @@ import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { PrismaModule } from './database/prisma.module';
 import { SupabaseModule } from './infrastructure/supabase/supabase.module';
 import { RabbitMQModule } from './infrastructure/rabbitmq/rabbitmq.module';
+import { OutboxModule } from './infrastructure/outbox/outbox.module';
 import { EmailModule } from './infrastructure/email/email.module';
 import { CacheModule } from '@nestjs/cache-manager';
 import { JobCacheModule } from './infrastructure/cache/job-cache.module';
@@ -73,6 +74,7 @@ import { DisputesModule } from './modules/disputes/disputes.module';
     PrismaModule,
     SupabaseModule,
     RabbitMQModule,
+    OutboxModule,
     EmailModule,
     CompaniesModule,
     DepartmentsModule,

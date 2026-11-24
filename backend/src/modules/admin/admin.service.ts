@@ -10,6 +10,7 @@ import { SupabaseAuthService } from '../auth/supabase-auth.service';
 import { AdminApplicationQueryDto } from './dto/admin-application.dto';
 import { AuditLoggerService } from './audit-logger.service';
 import { AuditLogQueryDto } from './dto/audit-log-query.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class AdminService {
@@ -22,6 +23,7 @@ export class AdminService {
     @Optional() private readonly auditLogger?: AuditLoggerService,
     @Optional() private readonly jobCache?: JobCacheService,
     private readonly contractRetention: ContractRetentionService = new ContractRetentionService(),
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async getDashboardStats() {
@@ -302,6 +304,11 @@ export class AdminService {
 
       if (applicationIds.length) {
         await tx.notification.deleteMany({ where: { applicationId: { in: applicationIds } } });
+        // notification-service owns the new notifications: ask it to purge too.
+        await this.notificationsService?.purgeByApplicationIds(
+          tx,
+          applicationIds,
+        );
         await tx.application.updateMany({
           where: { id: { in: applicationIds } },
           data: { deletedAt: new Date() },

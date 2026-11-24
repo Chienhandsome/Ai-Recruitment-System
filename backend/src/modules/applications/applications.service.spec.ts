@@ -5,7 +5,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { NotificationStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { ApplicationsService } from './applications.service';
 import { EvaluationPayloadBuilder } from '../evaluation/evaluation-payload.builder';
 
@@ -493,6 +493,10 @@ function invitationApplicationDependencies() {
   const notifications = {
     createNotificationOnce: jest.fn().mockResolvedValue({ count: 1 }),
     createNotification: jest.fn().mockResolvedValue({}),
+    getUnreadSummary: jest.fn().mockResolvedValue({
+      unreadCount: 0,
+      applicationIdsWithUnread: new Set<string>(),
+    }),
   };
   const accessService = {
     candidateProfileId: jest.fn().mockResolvedValue('candidate-profile-1'),
@@ -866,24 +870,19 @@ describe('ApplicationsService invitation acceptance', () => {
   });
 
   describe('Candidate query protection and scoping (BUG-03, BUG-05, BUG-08)', () => {
-    it('findMine omits interviewerNotes from interview select and filters unread notifications by recipientUserId (BUG-03, BUG-05)', async () => {
-      const { service, prisma } = invitationApplicationDependencies();
+    it('findMine omits interviewerNotes from interview select and scopes unread notifications to the caller (BUG-03, BUG-05)', async () => {
+      const { service, prisma, notifications } = invitationApplicationDependencies();
       prisma.candidateProfile.findUnique = jest.fn().mockResolvedValue({ id: 'candidate-profile-1' });
       prisma.application.findMany = jest.fn().mockResolvedValue([]);
       prisma.application.count = jest.fn().mockResolvedValue(0);
 
       await service.findMine('candidate-user-1', { page: 1, limit: 10 });
 
+      // Unread state now comes from notification-service, scoped by the caller's user id.
+      expect(notifications.getUnreadSummary).toHaveBeenCalledWith('candidate-user-1');
       expect(prisma.application.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           select: expect.objectContaining({
-            notifications: {
-              where: {
-                status: NotificationStatus.UNREAD,
-                recipientUserId: 'candidate-user-1',
-              },
-              select: { id: true },
-            },
             interviews: expect.objectContaining({
               select: expect.not.objectContaining({
                 interviewerNotes: true,

@@ -159,10 +159,16 @@ Không chuyển backend sang Nest monorepo (đổi đường dẫn ~20k dòng, r
 **Tiến độ:**
 - notification-service đã tách (xem `services/notification-service/README.md`).
 - billing-service đã tách (xem `services/billing-service/README.md`): 5 bảng billing sang `billing_db`, core giữ facade `EntitlementsService` + talent pool, bỏ 3 FK từ core sang `package_entitlements`.
-- Còn lại tuần 2–3: contract-service, interview-service.
+- **Quyết định (24/11/2026): dừng tách ở notification + billing.** contract-service và interview-service chuyển sang hướng phát triển. Lý do với contract:
+  - ~4000 dòng, gần như mọi hàm đi qua `contract → application → job/candidate/recruiter` để phân quyền.
+  - Có 3 chỗ khoá dòng xuyên bảng trong cùng transaction (ký, rút hồ sơ, lưu trữ), sang microservice phải viết lại thành saga.
+  - Warranty và dispute ghi/đọc hợp đồng trực tiếp.
+  - Rủi ro làm hỏng luồng ký điện tử sát hạn bảo vệ.
+  - Ranh giới event `offer.accepted` / `contract.signed` (outbox + inbox) đã có sẵn, là điểm tách tự nhiên nếu làm tiếp.
+- Thời gian còn lại: deploy AWS (`deploy/README.md`, đã chạy thử với dữ liệu thật) và báo cáo.
 
 ### Giai đoạn 2 — Tách các service ít phụ thuộc trước (tuần 1–3)
-Thứ tự: **notification → billing → contract → interview**.
+Thứ tự dự kiến: **notification → billing → contract → interview**. Đã làm notification và billing; contract và interview để lại (xem quyết định ở trên).
 Với mỗi service:
 1. Tạo database + user Postgres riêng, copy bảng của service sang.
 2. Thay FK chéo bằng ID + snapshot / event (theo bảng 3.1).

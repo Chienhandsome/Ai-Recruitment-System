@@ -382,9 +382,6 @@ describe('ApplicationsService', () => {
         findFirst: jest.fn().mockResolvedValue({ id: 'application-1' }),
         delete: jest.fn().mockResolvedValue({ id: 'application-1' }),
       },
-      notification: {
-        deleteMany: jest.fn().mockResolvedValue({ count: 2 }),
-      },
     };
     const prisma = {
       $transaction: jest.fn(
@@ -396,6 +393,9 @@ describe('ApplicationsService', () => {
     const accessService = {
       recruiterApplicationWhere: jest.fn().mockResolvedValue(scope),
     };
+    const notifications = {
+      purgeByApplicationIds: jest.fn().mockResolvedValue(undefined),
+    };
     const service = new ApplicationsService(
       prisma as never,
       {} as never,
@@ -404,6 +404,8 @@ describe('ApplicationsService', () => {
         getEffectiveEntitlement: jest.fn(),
       } as never,
       new EvaluationPayloadBuilder() as never,
+      notifications as never,
+      undefined, // real ContractRetentionService against the mocked client
     );
 
     await expect(
@@ -420,9 +422,11 @@ describe('ApplicationsService', () => {
         currentStage: true,
       },
     });
-    expect(transactionClient.notification.deleteMany).toHaveBeenCalledWith({
-      where: { applicationId: 'application-1' },
-    });
+    // notification-service purges through the outbox, in the same transaction.
+    expect(notifications.purgeByApplicationIds).toHaveBeenCalledWith(
+      transactionClient,
+      ['application-1'],
+    );
     expect(transactionClient.application.delete).toHaveBeenCalledWith({
       where: { id: 'application-1' },
     });
@@ -436,7 +440,6 @@ describe('ApplicationsService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
         delete: jest.fn(),
       },
-      notification: { deleteMany: jest.fn() },
     };
     const prisma = {
       $transaction: jest.fn(
@@ -450,6 +453,7 @@ describe('ApplicationsService', () => {
         .fn()
         .mockResolvedValue({ job: { recruiterId: 'recruiter-1' } }),
     };
+    const notifications = { purgeByApplicationIds: jest.fn() };
     const service = new ApplicationsService(
       prisma as never,
       {} as never,
@@ -458,12 +462,13 @@ describe('ApplicationsService', () => {
         getEffectiveEntitlement: jest.fn(),
       } as never,
       new EvaluationPayloadBuilder() as never,
+      notifications as never,
     );
 
     await expect(
       service.removeForRecruiter('recruiter-user-1', 'application-2'),
     ).rejects.toBeInstanceOf(NotFoundException);
-    expect(transactionClient.notification.deleteMany).not.toHaveBeenCalled();
+    expect(notifications.purgeByApplicationIds).not.toHaveBeenCalled();
     expect(transactionClient.application.delete).not.toHaveBeenCalled();
   });
 });

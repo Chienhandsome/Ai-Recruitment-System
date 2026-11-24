@@ -1,9 +1,18 @@
 /* eslint-disable @typescript-eslint/require-await -- Database doubles preserve asynchronous Prisma signatures. */
-import { NotificationStatus, type Prisma } from '@prisma/client';
+import { type Prisma } from '@prisma/client';
 import { ApplicationsConsumer } from './applications.consumer';
 import { ApplicationEvaluationService } from './application-evaluation.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OutboxService } from '../../infrastructure/outbox/outbox.service';
+
+// Row as stored by notification-service (its own database), keyed by eventKey.
+type NotificationRow = {
+  eventKey: string;
+  recipientUserId: string;
+  status?: 'UNREAD' | 'READ';
+  readAt?: Date;
+  [field: string]: unknown;
+};
 
 const now = new Date('2026-10-18T10:00:00Z');
 const cutoff = new Date('2026-10-18T09:50:00Z');
@@ -24,7 +33,7 @@ function setup(attempts = 1) {
       currentStage: 'RECEIVED',
       updatedAt: new Date('2026-10-18T09:00:00Z'),
     },
-    notifications: new Map<string, Prisma.NotificationCreateManyInput>(),
+    notifications: new Map<string, NotificationRow>(),
     resultCount: 0,
     historyCount: 0,
   };
@@ -105,8 +114,7 @@ function setup(attempts = 1) {
           // notification-service table, which dedups on eventKey downstream.
           outboxEvent: {
             create: async ({ data }: Prisma.OutboxEventCreateArgs) => {
-              const row =
-                data.payload as unknown as Prisma.NotificationCreateManyInput;
+              const row = data.payload as unknown as NotificationRow;
               if (row.recipientUserId === failingRecipient) {
                 failingRecipient = undefined;
                 throw new Error('Temporary notification write failure');
@@ -183,7 +191,7 @@ describe('Atomic application notifications', () => {
     await h.consumer.handleMessage(message);
     const key = 'evaluation:application-1:1:completed:recruiter';
     Object.assign(h.state.notifications.get(key)!, {
-      status: NotificationStatus.READ,
+      status: 'READ',
       readAt: now,
     });
     await h.consumer.handleMessage(message);

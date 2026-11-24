@@ -305,8 +305,7 @@ export class AdminService {
       }
 
       if (applicationIds.length) {
-        await tx.notification.deleteMany({ where: { applicationId: { in: applicationIds } } });
-        // notification-service owns the new notifications: ask it to purge too.
+        // notification-service owns notifications: ask it to purge (outbox, same tx).
         await this.notificationsService?.purgeByApplicationIds(
           tx,
           applicationIds,

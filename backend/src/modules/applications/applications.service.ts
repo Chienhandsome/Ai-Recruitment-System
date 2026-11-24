@@ -1276,10 +1276,8 @@ export class ApplicationsService {
       }
       await this.contractRetention.confirmApplicationDeletion(prisma, [applicationId]);
 
-      // Legacy rows created before the notification-service split still have a
-      // FK to applications, so delete them here; notification-service purges
-      // its own copy through the outbox event (same transaction).
-      await prisma.notification.deleteMany({ where: { applicationId } });
+      // notification-service owns notifications and purges them through the
+      // outbox event (same transaction).
       await this.notificationsService?.purgeByApplicationIds(prisma, [
         applicationId,
       ]);

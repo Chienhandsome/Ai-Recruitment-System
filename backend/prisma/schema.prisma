@@ -323,12 +323,6 @@ enum NotificationType {
   SYSTEM_ALERT
 }
 
-enum NotificationStatus {
-  UNREAD
-  READ
-  ARCHIVED
-}
-
 enum SkillSource {
   EXTRACTED
   SELF_DECLARED
@@ -455,7 +449,6 @@ model User {
   userRoles        UserRole[]
   recruiterProfile RecruiterProfile?
   candidateProfile CandidateProfile?
-  notifications    Notification[]
   cvUnlocks        CvUnlock[]
   jdFitAnalyses    CandidateJdFitAnalysis[]
   disputes         Dispute[]
@@ -943,7 +936,6 @@ model Application {
   interviewProcess    InterviewProcess?
   offer               Offer?
   contract            Contract?
-  notifications       Notification[]
   statusHistories     ApplicationStatusHistory[]
   disputes            Dispute[]
 
@@ -1108,25 +1100,6 @@ model AiInterviewCallbackEvent {
 
   @@index([aiInterviewSessionId, receivedAt])
   @@map("ai_interview_callback_events")
-}
-
-model Notification {
-  id              String             @id @default(uuid())
-  eventKey        String?            @unique @map("event_key")
-  applicationId   String?            @map("application_id")
-  application     Application?       @relation(fields: [applicationId], references: [id])
-  recipientUserId String?            @map("recipient_user_id") @db.Uuid
-  recipient       User?              @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
-  type            NotificationType   @default(APPLICATION_STATUS_CHANGED)
-  status          NotificationStatus @default(UNREAD)
-  title           String
-  message         String
-  payload         Json?
-  createdAt       DateTime           @default(now()) @map("created_at")
-  readAt          DateTime?          @map("read_at")
-
-  @@index([recipientUserId, status])
-  @@map("notifications")
 }
 
 model UnrecognizedSkill {

@@ -67,11 +67,13 @@ describe('AdminService.deleteJob contract retention', () => {
       },
       dispute: { findMany: jest.fn().mockResolvedValue([]) },
       application: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      notification: { deleteMany: jest.fn() },
       auditLog: { create: jest.fn() },
     };
     const prisma = { $transaction: (cb: (client: typeof tx) => unknown) => cb(tx) };
     const retention = { confirmApplicationDeletion: jest.fn().mockResolvedValue(undefined) };
+    const notifications = {
+      purgeByApplicationIds: jest.fn().mockResolvedValue(undefined),
+    };
     const service = new AdminService(
       prisma as never,
       {} as never,
@@ -79,16 +81,17 @@ describe('AdminService.deleteJob contract retention', () => {
       undefined,
       undefined,
       retention as never,
+      notifications as never,
     );
-    return { service, tx, retention };
+    return { service, tx, retention, notifications };
   }
 
   it('does not delete a job or notifications if Contracts cannot confirm', async () => {
-    const { service, tx, retention } = setup();
+    const { service, tx, retention, notifications } = setup();
     retention.confirmApplicationDeletion.mockRejectedValue(new Error('Contract check unavailable'));
     await expect(service.deleteJob('job-1', 'admin')).rejects.toThrow('Contract check unavailable');
     expect(tx.jobPosting.update).not.toHaveBeenCalled();
-    expect(tx.notification.deleteMany).not.toHaveBeenCalled();
+    expect(notifications.purgeByApplicationIds).not.toHaveBeenCalled();
   });
 
   it('confirms with Contracts before deleting and auditing the job', async () => {

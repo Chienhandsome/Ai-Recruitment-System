@@ -100,14 +100,32 @@ Webhook PayOS đổi sang `https://api.<ip>.sslip.io/api/billing/webhook/payos`.
 | RabbitMQ UI | `ssh -L 15672:127.0.0.1:15672 ubuntu@<IP>` rồi mở http://localhost:15672 |
 | Tạm tắt cho đỡ tốn | Stop instance trong console. Lưu ý IP public đổi sau khi start lại, phải sửa `.env` và Vercel |
 
-## 7. Chạy thử stack production trên máy dev
+## 7. Chạy stack microservice trên máy dev (Windows)
 
-```bash
-cd deploy
-# tạo .env.local-test (giống .env.prod.example, domain để trống)
-docker compose -f docker-compose.prod.yml -f docker-compose.local-test.yml --env-file .env.local-test up -d --build
-curl http://localhost:8088/api/health
+Stack chạy hoàn toàn tách biệt: Postgres, RabbitMQ và Redis đều nằm trong Docker. Chỉ Supabase Auth và Storage là dùng chung với bản thật. Yêu cầu: Docker Desktop, Node, Git Bash, đang ở nhánh `feat/microservice-split`, và đã có `backend/.env` cùng `ai-service/.env`.
+
+```powershell
+.\deploy\scripts\local.ps1 up              # lần đầu: tự tạo deploy/.env.local-test, build image, in các URL
+.\deploy\scripts\local.ps1 import          # chép dữ liệu thật từ Supabase vào DB local (chỉ đọc Supabase)
+.\deploy\scripts\local.ps1 frontend        # Next.js trỏ vào gateway local, mở http://localhost:3000
+.\deploy\scripts\local.ps1 status
+.\deploy\scripts\local.ps1 logs core-service
+.\deploy\scripts\local.ps1 stop            # tắt, giữ dữ liệu
 ```
+
+Nếu PowerShell chặn script, chạy kèm `powershell -ExecutionPolicy Bypass -File .\deploy\scripts\local.ps1 up`.
+
+| Gì | Ở đâu |
+|---|---|
+| API qua gateway | http://127.0.0.1:8088/api |
+| interview-service | http://127.0.0.1:8089 |
+| RabbitMQ UI | http://127.0.0.1:15673 (user `app`, mật khẩu `RABBITMQ_PASSWORD` trong `deploy/.env.local-test`) |
+| Postgres | `127.0.0.1:5434`, user `postgres`; các DB `core_db`, `billing_db`, `notification_db` |
+
+**Không được làm trên nhánh này:**
+- Không chạy `npm run start:dev`/`start:prod` trong `backend/` với `backend/.env` đang trỏ vào Supabase thật, vì core mới sẽ ghi vào DB production và `start:prod` còn chạy migration.
+- Không dùng `docker compose ... down -v`, vì lệnh này xoá dữ liệu local.
+- Không merge vào `main` khi production còn chạy trên Render. Ngày 24/11 đã xảy ra sự cố vì merge vào `main`; xem commit revert `7d77b8e`.
 
 ## 8. Sau khi bảo vệ (hết 31/12)
 

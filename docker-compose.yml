@@ -44,6 +44,7 @@ services:
       POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification_svc}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:-billing_svc}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -79,17 +80,52 @@ services:
     networks:
       - ai-recruitment-network
 
+  billing-service:
+    build: ./services/billing-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      PORT: 3020
+      NODE_ENV: ${BILLING_NODE_ENV:-development}
+      DATABASE_URL: postgresql://billing_svc:${BILLING_DB_PASSWORD:-billing_svc}@postgres:5432/billing_db
+      # Must be the same broker core uses (outbox commands + entitlement events).
+      RABBITMQ_URL: ${BILLING_RABBITMQ_URL:-amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672}
+      # core-service: roles, profiles and job counts (internal API).
+      CORE_SERVICE_URL: ${CORE_SERVICE_URL:-http://host.docker.internal:3001}
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in .env}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?set SUPABASE_PUBLISHABLE_KEY in .env}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
+      FRONTEND_SITE_URL: ${FRONTEND_SITE_URL:-http://localhost:3000}
+      ALLOW_MOCK_PAYMENT: ${ALLOW_MOCK_PAYMENT:-true}
+      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
+      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
+      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${BILLING_SERVICE_PORT:-3020}:3020"
+    mem_limit: 256m
+    networks:
+      - ai-recruitment-network
+
   # Single public entry point. Frontend: NEXT_PUBLIC_API_URL=http://localhost:8080/api
   gateway:
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on:
       - notification-service
+      - billing-service
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
     environment:
       GATEWAY_ADDRESS: ":8080"
       NOTIFICATION_UPSTREAM: notification-service:3010
+      BILLING_UPSTREAM: billing-service:3020
       # core-service still runs on the host during development.
       CORE_UPSTREAM: ${CORE_UPSTREAM:-host.docker.internal:3001}
     extra_hosts:

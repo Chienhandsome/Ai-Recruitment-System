@@ -3,9 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntitlementStatus, Prisma } from '@prisma/client';
+import { PackageAudience, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { EntitlementsService } from './entitlements.service';
+import { USAGE_FEATURES } from './billing.types';
 import { QueryTalentPoolDto } from './dto/query-talent-pool.dto';
 import { talentPoolVisibilityWhere } from './talent-pool-visibility';
 import { talentPoolRedactor } from './talent-pool-privacy';
@@ -304,42 +305,38 @@ export class TalentPoolService {
       );
     }
 
-    const entitlementId = entitlement.entitlementId;
+    // Quota lives in billing-service, the unlock record in core: no shared
+    // transaction, so consume first and compensate (refund) if core fails.
+    // Deterministic requestId => concurrent/duplicate clicks are charged once.
+    const requestId = `cv-unlock:${userId}:${candidateProfileId}`;
+    const consume = await this.entitlements.consumeQuotaAtomically({
+      userId,
+      audience: PackageAudience.EMPLOYER,
+      featureCode: USAGE_FEATURES.CV_UNLOCK,
+      requestId,
+      quotaField: 'cvUnlockRemaining',
+      refType: 'candidate_profile',
+      refId: candidateProfileId,
+      requireTalentPoolAccess: true,
+    });
 
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const now = new Date();
         const stillVisible = await tx.candidateProfile.findFirst({
-          where: { id: candidateProfileId, ...talentPoolVisibilityWhere(now) },
+          where: { id: candidateProfileId, ...talentPoolVisibilityWhere(new Date()) },
           select: { id: true },
         });
         if (!stillVisible)
           throw new NotFoundException('Ứng viên đã ngừng hiển thị hồ sơ.');
-        const updated = await tx.packageEntitlement.updateMany({
-          where: {
-            id: entitlementId,
-            status: EntitlementStatus.ACTIVE,
-            startsAt: { lte: now },
-            endsAt: { gt: now },
-            talentPoolAccess: true,
-            cvUnlockRemaining: { gt: 0 },
-          },
-          data: { cvUnlockRemaining: { decrement: 1 } },
-        });
-        if (updated.count === 0) {
-          throw new ForbiddenException('Không còn lượt mở khóa CV.');
-        }
 
         await tx.cvUnlock.create({
           data: {
-            entitlementId,
+            entitlementId: consume.usage.entitlementId,
             unlockedByUserId: userId,
             candidateProfileId,
           },
         });
 
-        // Read the response before commit so a visibility/read failure rolls
-        // back both the quota debit and the unlock record.
         return this.getCandidateCard(userId, candidateProfileId, tx);
       });
     } catch (error) {
@@ -347,7 +344,13 @@ export class TalentPoolService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
+        // Already unlocked by a concurrent request: the single charge stands.
         return this.getCandidate(userId, candidateProfileId);
+      }
+      if (!consume.reused) {
+        await this.entitlements
+          .refundQuotaForRequest({ userId, requestId, quotaField: 'cvUnlockRemaining' })
+          .catch(() => undefined);
       }
       throw error;
     }

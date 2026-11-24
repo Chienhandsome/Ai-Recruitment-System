@@ -6,7 +6,7 @@ import {
 } from '@prisma/client';
 import { PayOS } from '@payos/node';
 import type { Webhook, WebhookData } from '@payos/node/lib/resources/webhooks/webhook';
-import { createIpv4PreferringFetch } from '../../../common/utils/prefer-ipv4-dns';
+import { createIpv4PreferringFetch } from '../../common/prefer-ipv4-dns';
 import {
   PaymentCheckoutRequest,
   PaymentCheckoutResult,

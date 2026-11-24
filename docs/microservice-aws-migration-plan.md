@@ -156,7 +156,10 @@ Không chuyển backend sang Nest monorepo (đổi đường dẫn ~20k dòng, r
 4. Bảng `outbox_events` dùng chung trong core (`backend/src/infrastructure/outbox`) cho mọi event gửi sang service khác.
 5. Gateway Caddy (`infrastructure/gateway/Caddyfile`) định tuyến theo path; `/api/internal/*` bị chặn từ Internet.
 
-**Tiến độ:** notification-service đã tách (xem `services/notification-service/README.md`).
+**Tiến độ:**
+- notification-service đã tách (xem `services/notification-service/README.md`).
+- billing-service đã tách (xem `services/billing-service/README.md`): 5 bảng billing sang `billing_db`, core giữ facade `EntitlementsService` + talent pool, bỏ 3 FK từ core sang `package_entitlements`.
+- Còn lại tuần 2–3: contract-service, interview-service.
 
 ### Giai đoạn 2 — Tách các service ít phụ thuộc trước (tuần 1–3)
 Thứ tự: **notification → billing → contract → interview**.

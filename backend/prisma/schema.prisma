@@ -415,7 +415,6 @@ model Company {
 
   departments       Department[]
   recruiterProfiles RecruiterProfile[]
-  entitlements      PackageEntitlement[]
   warrantyClaims    WarrantyClaim[]
 
   @@index([status])
@@ -457,10 +456,7 @@ model User {
   recruiterProfile RecruiterProfile?
   candidateProfile CandidateProfile?
   notifications    Notification[]
-  packageOrders    PackageOrder[]
-  entitlements     PackageEntitlement[]
   cvUnlocks        CvUnlock[]
-  packageUsageLogs PackageUsageLog[]
   jdFitAnalyses    CandidateJdFitAnalysis[]
   disputes         Dispute[]
   contractSigningOtps ContractSigningOtp[]
@@ -707,7 +703,6 @@ model CandidateProfile {
   jobSeekingConfirmedAt DateTime?            @map("job_seeking_confirmed_at")
   jobSeekingUntil     DateTime?              @map("job_seeking_until")
   jobSeekingEntitlementId String?            @map("job_seeking_entitlement_id")
-  jobSeekingEntitlement PackageEntitlement?  @relation("JobSeekingEntitlement", fields: [jobSeekingEntitlementId], references: [id], onDelete: SetNull)
   primaryResumeId     String?                @unique @map("primary_resume_id")
   primaryResume       Resume?                @relation("PrimaryResume", fields: [primaryResumeId], references: [id], onDelete: SetNull)
   createdAt           DateTime               @default(now()) @map("created_at")
@@ -1396,155 +1391,11 @@ model Dispute {
 // BILLING / EMPLOYER PACKAGES (Phase 1)
 // ==========================================
 
-model ServicePackage {
-  id               String          @id @default(uuid())
-  code             String          @unique
-  name             String
-  description      String?
-  audience         PackageAudience @default(EMPLOYER)
-  priceVnd         Int             @map("price_vnd")
-  durationDays     Int?            @map("duration_days")
-  maxActiveJobs    Int?            @map("max_active_jobs")
-  /// Employer Free: max new JD creates in calendar month (VN). null = unlimited
-  monthlyJobCreateLimit Int?       @map("monthly_job_create_limit")
-  /// Employer Free: max applications per JD before hiding from candidates. null = unlimited
-  maxApplicantsPerJob   Int?       @map("max_applicants_per_job")
-  cvUnlockQuota    Int             @default(0) @map("cv_unlock_quota")
-  aiRanking        Boolean         @default(false) @map("ai_ranking")
-  advancedFilters  Boolean         @default(false) @map("advanced_filters")
-  recruitmentStats Boolean         @default(false) @map("recruitment_stats")
-  talentPoolAccess Boolean         @default(false) @map("talent_pool_access")
-  jobSeekingAccess Boolean         @default(false) @map("job_seeking_access")
-  /// Candidate Pro: CV–JD fit analysis
-  jdFitAnalysis         Boolean @default(false) @map("jd_fit_analysis")
-  cvImproveSuggestions  Boolean @default(false) @map("cv_improve_suggestions")
-  jdFitQuota            Int     @default(0) @map("jd_fit_quota")
-  /// Candidate Premium: AI mock interview by JD
-  aiMockInterview       Boolean @default(false) @map("ai_mock_interview")
-  mockInterviewQuota    Int     @default(0) @map("mock_interview_quota")
-  isActive         Boolean         @default(true) @map("is_active")
-  sortOrder        Int             @default(0) @map("sort_order")
-  createdAt        DateTime        @default(now()) @map("created_at")
-  updatedAt        DateTime        @updatedAt @map("updated_at")
-
-  orders       PackageOrder[]
-  entitlements PackageEntitlement[]
-
-  @@index([audience, isActive, sortOrder])
-  @@map("service_packages")
-}
-
-model PackageOrder {
-  id                    String             @id @default(uuid())
-  orderCode             String             @unique @map("order_code")
-  userId                String             @map("user_id") @db.Uuid
-  user                  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  packageId             String             @map("package_id")
-  package               ServicePackage     @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  amountVnd             Int                @map("amount_vnd")
-  currency              String             @default("VND")
-  status                PackageOrderStatus @default(PENDING)
-  paymentProvider       PaymentProvider    @default(MOCK) @map("payment_provider")
-  /// Snapshots at order time (admin price changes must not rewrite these)
-  packageCodeSnapshot   String             @map("package_code_snapshot")
-  durationDaysSnapshot  Int?               @map("duration_days_snapshot")
-  featuresSnapshot      Json               @map("features_snapshot")
-  expiresAt             DateTime?          @map("expires_at")
-  paidAt                DateTime?          @map("paid_at")
-  createdAt             DateTime           @default(now()) @map("created_at")
-  updatedAt             DateTime           @updatedAt @map("updated_at")
-
-  transactions PaymentTransaction[]
-  entitlement  PackageEntitlement?
-
-  @@index([userId, createdAt])
-  @@index([status])
-  @@map("package_orders")
-}
-
-model PaymentTransaction {
-  id            String                   @id @default(uuid())
-  orderId       String                   @map("order_id")
-  order         PackageOrder             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  provider      PaymentProvider          @default(MOCK)
-  providerTxnId String?                  @map("provider_txn_id")
-  amountVnd     Int                      @map("amount_vnd")
-  status        PaymentTransactionStatus @default(PENDING)
-  rawPayload    Json?                    @map("raw_payload")
-  paidAt        DateTime?                @map("paid_at")
-  createdAt     DateTime                 @default(now()) @map("created_at")
-  updatedAt     DateTime                 @updatedAt @map("updated_at")
-
-  @@index([orderId])
-  @@index([provider, providerTxnId])
-  @@map("payment_transactions")
-}
-
-model PackageEntitlement {
-  id                String             @id @default(uuid())
-  userId            String             @map("user_id") @db.Uuid
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  companyId         String?            @map("company_id")
-  company           Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  packageId         String             @map("package_id")
-  package           ServicePackage     @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  orderId           String?            @unique @map("order_id")
-  order             PackageOrder?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  status            EntitlementStatus @default(ACTIVE)
-  startsAt          DateTime           @map("starts_at")
-  endsAt            DateTime?          @map("ends_at")
-  maxActiveJobs     Int?               @map("max_active_jobs")
-  monthlyJobCreateLimit Int?           @map("monthly_job_create_limit")
-  maxApplicantsPerJob   Int?           @map("max_applicants_per_job")
-  cvUnlockRemaining Int                @default(0) @map("cv_unlock_remaining")
-  aiRanking         Boolean            @default(false) @map("ai_ranking")
-  advancedFilters   Boolean            @default(false) @map("advanced_filters")
-  recruitmentStats  Boolean            @default(false) @map("recruitment_stats")
-  talentPoolAccess  Boolean            @default(false) @map("talent_pool_access")
-  jobSeekingAccess Boolean             @default(false) @map("job_seeking_access")
-  jdFitAnalysis         Boolean @default(false) @map("jd_fit_analysis")
-  cvImproveSuggestions  Boolean @default(false) @map("cv_improve_suggestions")
-  jdFitRemaining        Int     @default(0) @map("jd_fit_remaining")
-  aiMockInterview       Boolean @default(false) @map("ai_mock_interview")
-  mockInterviewRemaining Int    @default(0) @map("mock_interview_remaining")
-  createdAt         DateTime           @default(now()) @map("created_at")
-  updatedAt         DateTime           @updatedAt @map("updated_at")
-
-  cvUnlocks  CvUnlock[]
-  jobSeekingCandidates CandidateProfile[] @relation("JobSeekingEntitlement")
-  usageLogs  PackageUsageLog[]
-  jdFitAnalyses CandidateJdFitAnalysis[]
-
-  @@index([userId, status, endsAt])
-  @@index([companyId, status])
-  @@map("package_entitlements")
-}
-
-model PackageUsageLog {
-  id            String              @id @default(uuid())
-  userId        String              @map("user_id") @db.Uuid
-  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  entitlementId String              @map("entitlement_id")
-  entitlement   PackageEntitlement  @relation(fields: [entitlementId], references: [id], onDelete: Cascade)
-  featureCode   String              @map("feature_code")
-  requestId     String              @map("request_id")
-  refType       String?             @map("ref_type")
-  refId         String?             @map("ref_id")
-  status        String              @default("CONSUMED")
-  createdAt     DateTime            @default(now()) @map("created_at")
-
-  @@unique([userId, requestId])
-  @@index([entitlementId, featureCode, createdAt])
-  @@index([userId, featureCode, createdAt])
-  @@map("package_usage_logs")
-}
-
 model CandidateJdFitAnalysis {
   id               String             @id @default(uuid())
   userId           String             @map("user_id") @db.Uuid
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   entitlementId    String?            @map("entitlement_id")
-  entitlement      PackageEntitlement? @relation(fields: [entitlementId], references: [id], onDelete: SetNull)
   jobId            String             @map("job_id")
   job              JobPosting         @relation(fields: [jobId], references: [id], onDelete: Cascade)
   resumeId         String             @map("resume_id")
@@ -1564,7 +1415,6 @@ model CandidateJdFitAnalysis {
 model CvUnlock {
   id                 String             @id @default(uuid())
   entitlementId      String             @map("entitlement_id")
-  entitlement        PackageEntitlement @relation(fields: [entitlementId], references: [id], onDelete: Cascade)
   unlockedByUserId   String             @map("unlocked_by_user_id") @db.Uuid
   unlockedBy         User               @relation(fields: [unlockedByUserId], references: [id], onDelete: Cascade)
   candidateProfileId String             @map("candidate_profile_id")

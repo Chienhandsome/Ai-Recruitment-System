@@ -14,8 +14,9 @@ import {
   PaymentTransactionStatus,
   Prisma,
 } from '@prisma/client';
-import { PrismaService } from '../../database/prisma.service';
-import { EntitlementsService } from './entitlements.service';
+import { PrismaService } from '../database/prisma.service';
+import { EntitlementsService } from '../entitlements/entitlements.service';
+import { CoreClient } from '../core-client/core.client';
 import {
   PAYMENT_PROVIDER,
   type PaymentProviderAdapter,
@@ -39,6 +40,7 @@ export class BillingService {
     @Inject(PAYMENT_PROVIDER)
     private readonly paymentProvider: PaymentProviderAdapter,
     private readonly payosProvider: PayosPaymentProvider,
+    private readonly core: CoreClient,
   ) {}
 
   listPackages(audience: PackageAudience, includeInactive = false) {
@@ -251,22 +253,16 @@ export class BillingService {
       throw new NotFoundException('Gói dịch vụ không tồn tại hoặc đã tắt.');
     }
 
+    // Profiles live in core-service: ask it instead of reading its tables.
+    const context = await this.core.getBillingContext(userId, { fresh: true });
     if (pkg.audience === PackageAudience.EMPLOYER) {
-      const recruiter = await this.prisma.recruiterProfile.findUnique({
-        where: { userId },
-        select: { id: true },
-      });
-      if (!recruiter) {
+      if (!context.hasRecruiterProfile) {
         throw new ForbiddenException(
           'Chỉ tài khoản nhà tuyển dụng mới mua gói HR.',
         );
       }
     } else {
-      const candidate = await this.prisma.candidateProfile.findUnique({
-        where: { userId },
-        select: { id: true },
-      });
-      if (!candidate) {
+      if (!context.hasCandidateProfile) {
         throw new ForbiddenException(
           'Chỉ tài khoản ứng viên mới mua gói Candidate.',
         );
@@ -286,24 +282,22 @@ export class BillingService {
     const now = new Date();
     let targetAmountVnd = pkg.priceVnd;
 
-    if (this.prisma.packageEntitlement?.findFirst) {
-      const activeCurrent = await this.prisma.packageOrder
-        ? await this.prisma.packageEntitlement.findFirst({
-            where: {
-              userId,
-              status: 'ACTIVE',
-              endsAt: { gt: now },
-              package: {
-                audience: pkg.audience,
-                code: {
-                  notIn: [PACKAGE_CODES.HR_FREE, PACKAGE_CODES.CANDIDATE_FREE],
-                },
-              },
+    {
+      const activeCurrent = await this.prisma.packageEntitlement.findFirst({
+        where: {
+          userId,
+          status: 'ACTIVE',
+          endsAt: { gt: now },
+          package: {
+            audience: pkg.audience,
+            code: {
+              notIn: [PACKAGE_CODES.HR_FREE, PACKAGE_CODES.CANDIDATE_FREE],
             },
-            include: { package: true },
-            orderBy: { endsAt: 'desc' },
-          })
-        : null;
+          },
+        },
+        include: { package: true },
+        orderBy: { endsAt: 'desc' },
+      });
 
       if (
         activeCurrent?.package &&
@@ -518,6 +512,13 @@ export class BillingService {
     if (alreadyPaid) {
       this.logger.log(
         `Order ${updatedOrder.orderCode} already PAID — ensured entitlement is active.`,
+      );
+    } else {
+      // After commit: let core drop cached features so new limits apply immediately.
+      this.entitlements.notifyChanged(
+        updatedOrder.userId,
+        updatedOrder.package.audience,
+        'ACTIVATED',
       );
     }
 
@@ -814,6 +815,73 @@ export class BillingService {
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
+  }
+
+  /**
+   * Admin order list (called by core admin via the internal API). User search is
+   * resolved in core (it owns users) and passed in as userIds.
+   */
+  async listOrdersForAdmin(params: {
+    status?: string;
+    packageSearch?: string;
+    userIds?: string[];
+    page?: number;
+    limit?: number;
+  }) {
+    const page = Math.max(1, Number(params.page) || 1);
+    const take = Math.min(100, Math.max(1, Number(params.limit) || 10));
+    const where: Prisma.PackageOrderWhereInput = {};
+
+    if (params.status && params.status !== 'ALL') {
+      const statuses = Object.values(PackageOrderStatus) as string[];
+      if (!statuses.includes(params.status)) {
+        throw new BadRequestException('Trạng thái đơn hàng không hợp lệ.');
+      }
+      where.status = params.status as PackageOrderStatus;
+    }
+
+    const or: Prisma.PackageOrderWhereInput[] = [];
+    if (params.userIds?.length) or.push({ userId: { in: params.userIds } });
+    const q = params.packageSearch?.trim();
+    if (q) {
+      or.push(
+        { package: { code: { contains: q, mode: 'insensitive' } } },
+        { package: { name: { contains: q, mode: 'insensitive' } } },
+      );
+    }
+    if (or.length) where.OR = or;
+
+    const [total, orders] = await Promise.all([
+      this.prisma.packageOrder.count({ where }),
+      this.prisma.packageOrder.findMany({
+        where,
+        include: {
+          package: true,
+          transactions: {
+            select: {
+              id: true,
+              orderId: true,
+              amountVnd: true,
+              status: true,
+              provider: true,
+              providerTxnId: true,
+              paidAt: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+            orderBy: { createdAt: 'desc' },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * take,
+        take,
+      }),
+    ]);
+
+    return {
+      data: orders,
+      meta: { total, page, limit: take, totalPages: Math.ceil(total / take) || 1 },
+    };
   }
 
   private async findOwnedOrder(userId: string, orderId: string) {

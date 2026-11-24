@@ -6,7 +6,7 @@ import {
   PaymentTransactionStatus,
 } from '@prisma/client';
 import { BillingService } from './billing.service';
-import { EntitlementsService } from './entitlements.service';
+import { EntitlementsService } from '../entitlements/entitlements.service';
 import { PACKAGE_CODES } from './billing.types';
 
 describe('BillingService & EntitlementsService payment-activation atomicity', () => {
@@ -309,7 +309,8 @@ describe('BillingService & EntitlementsService payment-activation atomicity', ()
       }
     });
 
-    const entitlements = new EntitlementsService(prisma);
+    const coreClient = { getBillingContext: jest.fn().mockResolvedValue({ userId: 'u', status: 'ACTIVE', roles: [], hasRecruiterProfile: true, hasCandidateProfile: true, activeJobCount: 0, jobsCreatedThisMonth: 0 }) } as any;
+    const entitlements = new EntitlementsService(prisma, coreClient);
     const paymentProvider: any = {
       confirmMockPayment: jest.fn().mockResolvedValue({
         provider: PaymentProvider.MOCK,
@@ -329,6 +330,7 @@ describe('BillingService & EntitlementsService payment-activation atomicity', ()
       entitlements,
       paymentProvider,
       payosProvider,
+      coreClient,
     );
 
     return { state, prisma, entitlements, billing };

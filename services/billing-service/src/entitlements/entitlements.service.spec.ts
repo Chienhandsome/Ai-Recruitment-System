@@ -1,7 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { EntitlementStatus, PackageAudience } from '@prisma/client';
 import { EntitlementsService } from './entitlements.service';
-import { PACKAGE_CODES, USAGE_FEATURES } from './billing.types';
+import { PACKAGE_CODES, USAGE_FEATURES } from '../billing/billing.types';
 
 describe('EntitlementsService (candidate + shared core)', () => {
   let service: EntitlementsService;
@@ -77,7 +77,7 @@ describe('EntitlementsService (candidate + shared core)', () => {
         fn(prisma),
       ),
     };
-    service = new EntitlementsService(prisma);
+    service = new EntitlementsService(prisma, { getBillingContext: jest.fn().mockResolvedValue({ userId: 'u', status: 'ACTIVE', roles: [], hasRecruiterProfile: true, hasCandidateProfile: true, activeJobCount: 0, jobsCreatedThisMonth: 0 }) } as any);
   });
 
   it('returns virtual Free without creating DB entitlement', async () => {
@@ -91,9 +91,20 @@ describe('EntitlementsService (candidate + shared core)', () => {
     expect(prisma.packageEntitlement.create).not.toHaveBeenCalled();
   });
 
-  it('blocks JD-fit on Free', async () => {
-    await expect(service.assertCandidateJdFit('user-1')).rejects.toThrow(
-      ForbiddenException,
+  // Feature assertions (assertCandidateJdFit...) live in core; billing enforces
+  // the same rule when the quota is consumed.
+  it('blocks JD-fit quota consumption on Free', async () => {
+    await expect(
+      service.consumeQuotaAtomically({
+        userId: 'user-1',
+        audience: PackageAudience.CANDIDATE,
+        featureCode: USAGE_FEATURES.JD_FIT_ANALYSIS,
+        requestId: 'req-free',
+        quotaField: 'jdFitRemaining',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(prisma.packageEntitlement.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { jdFitRemaining: { decrement: 1 } } }),
     );
   });
 
@@ -263,8 +274,129 @@ describe('EntitlementsService (candidate + shared core)', () => {
         package: proCandidate,
       },
     ]);
+    prisma.packageEntitlement.updateMany.mockResolvedValue({ count: 0 });
     await expect(
-      service.assertCandidateMockInterview('user-1'),
+      service.consumeQuotaAtomically({
+        userId: 'user-1',
+        audience: PackageAudience.CANDIDATE,
+        featureCode: USAGE_FEATURES.AI_MOCK_INTERVIEW,
+        requestId: 'req-mock',
+        quotaField: 'mockInterviewRemaining',
+      }),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('charges again when the same requestId was refunded earlier (no free retry)', async () => {
+    prisma.packageEntitlement.findMany.mockResolvedValue([
+      {
+        id: 'ent-pro',
+        maxActiveJobs: null,
+        monthlyJobCreateLimit: null,
+        maxApplicantsPerJob: null,
+        cvUnlockRemaining: 0,
+        aiRanking: false,
+        advancedFilters: false,
+        recruitmentStats: false,
+        talentPoolAccess: false,
+        jdFitAnalysis: true,
+        cvImproveSuggestions: true,
+        jdFitRemaining: 5,
+        aiMockInterview: false,
+        mockInterviewRemaining: 0,
+        startsAt: new Date(),
+        endsAt: new Date(Date.now() + 86400000),
+        package: proCandidate,
+      },
+    ]);
+    prisma.packageUsageLog.findUnique.mockResolvedValue({
+      id: 'usage-1',
+      entitlementId: 'ent-pro',
+      status: 'REFUNDED',
+    });
+    prisma.packageUsageLog.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    prisma.packageUsageLog.findUniqueOrThrow = jest
+      .fn()
+      .mockResolvedValue({ id: 'usage-1', status: 'CONSUMED' });
+
+    const result = await service.consumeQuotaAtomically({
+      userId: 'user-1',
+      audience: PackageAudience.CANDIDATE,
+      featureCode: USAGE_FEATURES.JD_FIT_ANALYSIS,
+      requestId: 'req-retry',
+      quotaField: 'jdFitRemaining',
+    });
+
+    expect(result.reused).toBe(false);
+    expect(prisma.packageEntitlement.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { jdFitRemaining: { decrement: 1 } } }),
+    );
+    expect(prisma.packageUsageLog.updateMany).toHaveBeenCalledWith({
+      where: { id: 'usage-1', status: 'REFUNDED' },
+      data: { status: 'CONSUMED', entitlementId: 'ent-pro' },
+    });
+    expect(prisma.packageUsageLog.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown quota field instead of writing an arbitrary column', async () => {
+    await expect(
+      service.consumeQuotaAtomically({
+        userId: 'user-1',
+        audience: PackageAudience.CANDIDATE,
+        featureCode: 'X',
+        requestId: 'req-x',
+        quotaField: 'priceVnd' as never,
+      }),
+    ).rejects.toThrow('Unknown quota field');
+  });
+
+  describe('creditQuota (warranty refund command)', () => {
+    const command = {
+      userId: 'user-1',
+      audience: 'EMPLOYER' as const,
+      quotaField: 'cvUnlockRemaining' as const,
+      amount: 1,
+      requestId: 'warranty:claim-1',
+      featureCode: 'WARRANTY_REFUND',
+      refType: 'WARRANTY_CLAIM',
+      refId: 'claim-1',
+      occurredAt: new Date().toISOString(),
+    };
+
+    it('credits the active paid entitlement once and logs it', async () => {
+      prisma.packageUsageLog.findUnique.mockResolvedValue(null);
+      prisma.packageEntitlement.findFirst = jest.fn().mockResolvedValue({ id: 'ent-hr' });
+
+      const result = await service.creditQuota(command);
+
+      expect(result).toEqual({ credited: true, reason: 'APPLIED' });
+      expect(prisma.packageEntitlement.update).toHaveBeenCalledWith({
+        where: { id: 'ent-hr' },
+        data: { cvUnlockRemaining: { increment: 1 } },
+      });
+      expect(prisma.packageUsageLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ requestId: 'warranty:claim-1', status: 'REFUNDED' }),
+      });
+    });
+
+    it('is idempotent on requestId', async () => {
+      prisma.packageUsageLog.findUnique.mockResolvedValue({ id: 'usage-1' });
+
+      const result = await service.creditQuota(command);
+
+      expect(result).toEqual({ credited: false, reason: 'DUPLICATE' });
+      expect(prisma.packageEntitlement.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: { cvUnlockRemaining: { increment: 1 } } }),
+      );
+    });
+
+    it('skips when there is no active paid entitlement', async () => {
+      prisma.packageUsageLog.findUnique.mockResolvedValue(null);
+      prisma.packageEntitlement.findFirst = jest.fn().mockResolvedValue(null);
+
+      await expect(service.creditQuota(command)).resolves.toEqual({
+        credited: false,
+        reason: 'NO_ACTIVE_ENTITLEMENT',
+      });
+    });
   });
 });

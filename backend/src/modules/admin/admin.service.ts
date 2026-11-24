@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, Optional } from '@nestjs/common
 import { ContractRetentionService } from '../contracts/contract-retention.service';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { JobCacheService } from '../../infrastructure/cache/job-cache.service';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BillingClient } from '../../infrastructure/billing/billing.client';
 import { PrismaService } from '../../database/prisma.service';
 import { JobStatus, AccountStatus, ApplicationStage, Prisma } from '@prisma/client';
 import { invalidateUserRoleCache } from '../auth/guards/roles.guard';
@@ -24,6 +25,7 @@ export class AdminService {
     @Optional() private readonly jobCache?: JobCacheService,
     private readonly contractRetention: ContractRetentionService = new ContractRetentionService(),
     @Optional() private readonly notificationsService?: NotificationsService,
+    @Optional() private readonly billingClient?: BillingClient,
   ) {}
 
   async getDashboardStats() {
@@ -532,70 +534,52 @@ export class AdminService {
     return deletedUser;
   }
 
+  /**
+   * Orders live in billing-service, users in core. Resolve the user part of the
+   * search here, fetch orders from billing, then attach user info (same
+   * response shape as before the split).
+   */
   async getAdminBillingOrders(status?: string, search?: string, page = 1, limit = 10) {
-    const whereClause: Record<string, any> = {};
-
-    if (status && status !== 'ALL') {
-      whereClause.status = status;
+    if (!this.billingClient) {
+      throw new ServiceUnavailableException('Billing service chưa được cấu hình.');
     }
-
-    if (search && search.trim()) {
-      const q = search.trim();
-      whereClause.OR = [
-        { user: { email: { contains: q, mode: 'insensitive' } } },
-        { user: { fullName: { contains: q, mode: 'insensitive' } } },
-        { package: { code: { contains: q, mode: 'insensitive' } } },
-        { package: { name: { contains: q, mode: 'insensitive' } } },
-      ];
-    }
-
-    const currentPage = Math.max(1, page);
-    const take = Math.min(100, Math.max(1, limit));
-    const skip = (currentPage - 1) * take;
-
-    const [total, orders] = await Promise.all([
-      (this.prisma as any).packageOrder.count({ where: whereClause }),
-      (this.prisma as any).packageOrder.findMany({
-        where: whereClause,
-        include: {
-          user: {
-            select: {
-              id: true,
-              email: true,
-              fullName: true,
-              phone: true,
-            },
+    const q = search?.trim() || undefined;
+    const matchedUsers = q
+      ? await this.prisma.user.findMany({
+          where: {
+            OR: [
+              { email: { contains: q, mode: 'insensitive' } },
+              { fullName: { contains: q, mode: 'insensitive' } },
+            ],
           },
-          package: true,
-          transactions: {
-            select: {
-              id: true,
-              orderId: true,
-              amountVnd: true,
-              status: true,
-              provider: true,
-              providerTxnId: true,
-              paidAt: true,
-              createdAt: true,
-              updatedAt: true,
-            },
-            orderBy: { createdAt: 'desc' },
-          },
-        },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-      }),
-    ]);
+          select: { id: true },
+          take: 200,
+        })
+      : [];
+
+    const result = await this.billingClient.listOrders({
+      status,
+      packageSearch: q,
+      userIds: matchedUsers.map((u) => u.id),
+      page: Math.max(1, page),
+      limit: Math.min(100, Math.max(1, limit)),
+    });
+
+    const userIds = [...new Set(result.data.map((order) => order.userId))];
+    const users = userIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, email: true, fullName: true, phone: true },
+        })
+      : [];
+    const userById = new Map(users.map((u) => [u.id, u]));
 
     return {
-      data: orders,
-      meta: {
-        total,
-        page: currentPage,
-        limit: take,
-        totalPages: Math.ceil(total / take) || 1,
-      },
+      data: result.data.map((order) => ({
+        ...order,
+        user: userById.get(order.userId) ?? null,
+      })),
+      meta: result.meta,
     };
   }
 

@@ -1,6 +1,9 @@
 # API gateway: single public entry point for all services.
 # Local:      http://localhost:8080/api/...   (GATEWAY_ADDRESS=:8080)
 # Production: https://api.<domain>/api/...    (GATEWAY_ADDRESS=api.<domain>, automatic HTTPS)
+#
+# Routes are matched top-down with `handle` (first match wins), so the more
+# specific path must come first.
 {
 	admin off
 }
@@ -9,15 +12,33 @@
 	encode gzip
 
 	# Service-to-service endpoints are reachable only inside the Docker network.
-	@internal path /api/internal/*
-	respond @internal 404
+	handle /api/internal/* {
+		respond 404
+	}
 
 	# notification-service (own database). SSE needs unbuffered streaming.
 	@notifications path /api/notifications /api/notifications/*
-	reverse_proxy @notifications {$NOTIFICATION_UPSTREAM:notification-service:3010} {
-		flush_interval -1
+	handle @notifications {
+		reverse_proxy {$NOTIFICATION_UPSTREAM:notification-service:3010} {
+			flush_interval -1
+		}
+	}
+
+	# Talent pool searches candidate data, so it stays in core-service even though
+	# it lives under /api/billing. Must be matched before the billing route.
+	@talentPool path /api/billing/talent-pool /api/billing/talent-pool/*
+	handle @talentPool {
+		reverse_proxy {$CORE_UPSTREAM:host.docker.internal:3001}
+	}
+
+	# billing-service (own database): packages, orders, PayOS webhook, entitlements.
+	@billing path /api/billing /api/billing/*
+	handle @billing {
+		reverse_proxy {$BILLING_UPSTREAM:billing-service:3020}
 	}
 
 	# Everything not yet split out stays in core-service (the former monolith).
-	reverse_proxy {$CORE_UPSTREAM:host.docker.internal:3001}
+	handle {
+		reverse_proxy {$CORE_UPSTREAM:host.docker.internal:3001}
+	}
 }

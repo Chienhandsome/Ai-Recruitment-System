@@ -1,11 +1,13 @@
-import {
-  CandidateProfileStatus,
-  EntitlementStatus,
-  PackageAudience,
-  Prisma,
-} from '@prisma/client';
+import { CandidateProfileStatus, Prisma } from '@prisma/client';
 
-/** Shared by search, detail, unlock and the candidate's visibility indicator. */
+/**
+ * Shared by search, detail, unlock and the candidate's visibility indicator.
+ *
+ * Uses only core data. The package window is the snapshot taken when the
+ * candidate enabled job seeking (jobSeekingUntil / jobSeekingEntitlementId);
+ * CandidateEntitlementSyncConsumer keeps it in sync with billing-service via
+ * billing.entitlement.changed.v1 (replaces the former join on package_entitlements).
+ */
 export function talentPoolVisibilityWhere(
   now = new Date(),
 ): Prisma.CandidateProfileWhereInput {
@@ -19,23 +21,12 @@ export function talentPoolVisibilityWhere(
     isTalentPoolBanned: false,
     AND: [
       {
-        OR: [
-          { suspendedUntil: null },
-          { suspendedUntil: { lte: now } },
-        ],
+        OR: [{ suspendedUntil: null }, { suspendedUntil: { lte: now } }],
       },
     ],
     status: {
       in: [CandidateProfileStatus.READY, CandidateProfileStatus.NEEDS_REVIEW],
     },
-    jobSeekingEntitlement: {
-      is: {
-        status: EntitlementStatus.ACTIVE,
-        jobSeekingAccess: true,
-        startsAt: { lte: now },
-        endsAt: { gt: now },
-        package: { audience: PackageAudience.CANDIDATE },
-      },
-    },
+    jobSeekingEntitlementId: { not: null },
   };
 }

@@ -106,6 +106,66 @@ export class CandidateJobSeekingService {
     return this.getStatus(userId);
   }
 
+  /**
+   * Keep the job-seeking snapshot (jobSeekingUntil / jobSeekingEntitlementId)
+   * aligned with billing-service after the candidate's entitlement changed
+   * (purchase, upgrade, expiry). Called from billing.entitlement.changed.v1.
+   */
+  async syncWithEntitlement(userId: string) {
+    const profile = await this.prisma.candidateProfile.findUnique({
+      where: { userId },
+      select: {
+        id: true,
+        jobSeekingEnabled: true,
+        jobSeekingUntil: true,
+        jobSeekingEntitlementId: true,
+      },
+    });
+    if (!profile?.jobSeekingEnabled) return 'NOT_ENABLED' as const;
+
+    this.entitlements.invalidate(userId);
+    const features = await this.entitlements.getEffectiveEntitlement(
+      userId,
+      PackageAudience.CANDIDATE,
+    );
+    const now = new Date();
+    const stillEntitled = Boolean(
+      features.jobSeekingAccess &&
+      features.entitlementId &&
+      features.endsAt &&
+      features.endsAt > now,
+    );
+
+    if (!stillEntitled) {
+      await this.prisma.candidateProfile.update({
+        where: { id: profile.id },
+        data: {
+          jobSeekingEnabled: false,
+          isProfilePublic: false,
+          jobSeekingUntil: null,
+          jobSeekingEntitlementId: null,
+        },
+      });
+      return 'DISABLED' as const;
+    }
+
+    if (
+      profile.jobSeekingEntitlementId === features.entitlementId &&
+      profile.jobSeekingUntil?.getTime() === features.endsAt?.getTime()
+    ) {
+      return 'UNCHANGED' as const;
+    }
+
+    await this.prisma.candidateProfile.update({
+      where: { id: profile.id },
+      data: {
+        jobSeekingUntil: features.endsAt,
+        jobSeekingEntitlementId: features.entitlementId,
+      },
+    });
+    return 'UPDATED' as const;
+  }
+
   private isProfileReady(profile: {
     status: CandidateProfileStatus;
     desiredTitle: string | null;

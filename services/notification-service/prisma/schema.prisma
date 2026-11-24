@@ -1,0 +1,43 @@
+// Notification service owns ONLY the notifications table.
+// No foreign keys to other services: recipientUserId (Supabase auth user id)
+// and applicationId are plain references.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum NotificationType {
+  APPLICATION_STATUS_CHANGED
+  INTERVIEW_SCHEDULED
+  MATCHING_COMPLETED
+  SYSTEM_ALERT
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+  ARCHIVED
+}
+
+model Notification {
+  id              String             @id @default(uuid())
+  eventKey        String?            @unique @map("event_key")
+  applicationId   String?            @map("application_id")
+  recipientUserId String?            @map("recipient_user_id") @db.Uuid
+  type            NotificationType   @default(APPLICATION_STATUS_CHANGED)
+  status          NotificationStatus @default(UNREAD)
+  title           String
+  message         String
+  payload         Json?
+  createdAt       DateTime           @default(now()) @map("created_at")
+  readAt          DateTime?          @map("read_at")
+
+  @@index([recipientUserId, status])
+  @@index([applicationId])
+  @@map("notifications")
+}

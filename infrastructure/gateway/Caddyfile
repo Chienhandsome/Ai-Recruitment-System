@@ -1,0 +1,54 @@
+# API gateway: single public entry point for all services.
+# Local:      http://localhost:8080/api/...   (GATEWAY_ADDRESS=:8080)
+# Production: https://api.<domain>/api/...    (GATEWAY_ADDRESS=api.<domain>, automatic HTTPS)
+#
+# Routes are matched top-down with `handle` (first match wins), so the more
+# specific path must come first.
+{
+	admin off
+}
+
+{$GATEWAY_ADDRESS::8080} {
+	encode gzip
+
+	# Service-to-service endpoints are reachable only inside the Docker network.
+	handle /api/internal/* {
+		respond 404
+	}
+
+	# notification-service (own database). SSE needs unbuffered streaming.
+	@notifications path /api/notifications /api/notifications/*
+	handle @notifications {
+		reverse_proxy {$NOTIFICATION_UPSTREAM:notification-service:3010} {
+			flush_interval -1
+		}
+	}
+
+	# Talent pool searches candidate data, so it stays in core-service even though
+	# it lives under /api/billing. Must be matched before the billing route.
+	@talentPool path /api/billing/talent-pool /api/billing/talent-pool/*
+	handle @talentPool {
+		reverse_proxy {$CORE_UPSTREAM:host.docker.internal:3001}
+	}
+
+	# billing-service (own database): packages, orders, PayOS webhook, entitlements.
+	@billing path /api/billing /api/billing/*
+	handle @billing {
+		reverse_proxy {$BILLING_UPSTREAM:billing-service:3020}
+	}
+
+	# Everything not yet split out stays in core-service (the former monolith).
+	handle {
+		reverse_proxy {$CORE_UPSTREAM:host.docker.internal:3001}
+	}
+}
+
+# interview-service: candidate web + core call it directly (paths are not under
+# /api). Production: INTERVIEW_ADDRESS=interview.<domain>. Locally :8081.
+{$INTERVIEW_ADDRESS::8081} {
+	encode gzip
+	request_body {
+		max_size 60MB
+	}
+	reverse_proxy {$INTERVIEW_UPSTREAM:interview-service:8010}
+}

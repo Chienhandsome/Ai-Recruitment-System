@@ -19,6 +19,7 @@ import {
   getUnreadNotificationCount,
   markAllNotificationsAsRead,
   markNotificationAsRead,
+  subscribeToNotificationStream,
 } from '@/lib/notification-api';
 import { createClient } from '@/lib/supabase/client';
 
@@ -77,47 +78,21 @@ export function NotificationBell() {
     // Poll unread count every 30s as a fallback
     const interval = setInterval(fetchUnreadCount, 30000);
 
-    // Subscribe to realtime database changes for instant notification updates
+    // Realtime signals from notification-service (SSE) for instant updates
     const supabase = createClient();
-    let channel: any = null;
-    let isMounted = true;
-
-    const setupRealtime = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!isMounted) return;
-      const userId = session?.user?.id;
-      const channelId = `candidate_notifications_${userId || 'anon'}_${Math.random().toString(36).slice(2, 9)}`;
-
-      channel = supabase
-        .channel(channelId)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'notifications',
-            filter: userId ? `recipient_user_id=eq.${userId}` : undefined,
-          },
-          () => {
-            fetchUnreadCount();
-            if (isOpenRef.current) {
-              fetchNotifications();
-            }
-          },
-        )
-        .subscribe();
-    };
-
-    setupRealtime();
+    const unsubscribe = subscribeToNotificationStream(
+      async () => (await supabase.auth.getSession()).data.session?.access_token,
+      () => {
+        fetchUnreadCount();
+        if (isOpenRef.current) {
+          fetchNotifications();
+        }
+      },
+    );
 
     return () => {
-      isMounted = false;
       clearInterval(interval);
-      if (channel) {
-        supabase.removeChannel(channel);
-      }
+      unsubscribe();
     };
   }, []);
 

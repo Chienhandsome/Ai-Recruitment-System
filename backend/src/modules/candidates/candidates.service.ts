@@ -4,11 +4,15 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import {
+  NotificationsService,
+  type UnreadSummary,
+} from '../notifications/notifications.service';
+import {
   CandidateProfileStatus,
-  NotificationStatus,
   SkillSource,
   WorkingModel,
 } from '@prisma/client';
@@ -52,7 +56,10 @@ export interface ResolvedCandidateProfile {
 export class CandidatesService {
   private readonly logger = new Logger(CandidatesService.name);
 
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) { }
 
   /**
    * Get a candidate profile by ID with deduplicated personal info.
@@ -761,7 +768,11 @@ export class CandidatesService {
 
     const now = new Date();
 
-    const [applications, pendingInvitationsCount, unreadNotificationsCount] =
+    const emptyUnread: UnreadSummary = {
+      unreadCount: 0,
+      applicationIdsWithUnread: new Set(),
+    };
+    const [applications, pendingInvitationsCount, unreadSummary] =
       await Promise.all([
         this.prisma.application.findMany({
           where: { candidateId: profile.id },
@@ -798,13 +809,6 @@ export class CandidatesService {
               },
             },
             offer: true,
-            notifications: {
-              where: {
-                status: NotificationStatus.UNREAD,
-                recipientUserId: userId,
-              },
-              select: { id: true },
-            },
           },
           orderBy: { appliedAt: 'desc' },
         }),
@@ -815,13 +819,10 @@ export class CandidatesService {
             expiresAt: { gte: now },
           },
         }),
-        this.prisma.notification.count({
-          where: {
-            recipientUserId: userId,
-            status: NotificationStatus.UNREAD,
-          },
-        }),
+        // Notifications live in notification-service (own database).
+        this.notifications?.getUnreadSummary(userId) ?? emptyUnread,
       ]);
+    const unreadNotificationsCount = unreadSummary.unreadCount;
 
     const stageCounts: Record<string, number> = {
       RECEIVED: 0,
@@ -958,7 +959,7 @@ export class CandidatesService {
       currentStage: app.currentStage,
       processingStatus: app.processingStatus,
       appliedAt: app.appliedAt.toISOString(),
-      hasUnreadUpdate: (app.notifications?.length ?? 0) > 0,
+      hasUnreadUpdate: unreadSummary.applicationIdsWithUnread.has(app.id),
     }));
 
     return {

@@ -15,6 +15,10 @@ services:
     environment:
       INTERVIEW_ALLOW_INSECURE_CALLBACKS: "true"
       INTERVIEW_CALLBACK_ALLOWED_HOSTS: gateway
+      # Never share the real online_interviews table from a local test (it could
+      # re-send callbacks for real interviews): use the SQLite fallback.
+      SUPABASE_URL: ""
+      SUPABASE_SERVICE_ROLE_KEY: ""
   core-service:
     environment:
       RECRUITMENT_PUBLIC_API_URL: http://gateway/api

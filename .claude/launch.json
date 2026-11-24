@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend-prod-stack",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "env": { "NEXT_PUBLIC_API_URL": "http://127.0.0.1:8088/api" },
+      "port": 3000
+    }
+  ]
+}

@@ -141,9 +141,11 @@ async function main() {
     },
   });
 
-  // 7. Entitlements live in billing-service (own database). A user without a
-  //    paid entitlement there is on the Free tier automatically.
-  console.log('Entitlements are managed by billing-service; this user starts on the Free tier.');
+  // 7. Ensure no paid package entitlement exists (clean Free state)
+  const deletedEntitlements = await prisma.packageEntitlement.deleteMany({
+    where: { userId: user.id },
+  });
+  console.log(`Cleaned up ${deletedEntitlements.count} old entitlements to guarantee pure Free tier.`);
 
   console.log('\n=========================================');
   console.log('🎉 TÀI KHOẢN HR FREE ĐÃ ĐƯỢC TẠO THÀNH CÔNG:');

@@ -1,18 +1,8 @@
 /* eslint-disable @typescript-eslint/require-await -- Database doubles preserve asynchronous Prisma signatures. */
-import { type Prisma } from '@prisma/client';
+import { NotificationStatus, type Prisma } from '@prisma/client';
 import { ApplicationsConsumer } from './applications.consumer';
 import { ApplicationEvaluationService } from './application-evaluation.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { OutboxService } from '../../infrastructure/outbox/outbox.service';
-
-// Row as stored by notification-service (its own database), keyed by eventKey.
-type NotificationRow = {
-  eventKey: string;
-  recipientUserId: string;
-  status?: 'UNREAD' | 'READ';
-  readAt?: Date;
-  [field: string]: unknown;
-};
 
 const now = new Date('2026-10-18T10:00:00Z');
 const cutoff = new Date('2026-10-18T09:50:00Z');
@@ -33,7 +23,7 @@ function setup(attempts = 1) {
       currentStage: 'RECEIVED',
       updatedAt: new Date('2026-10-18T09:00:00Z'),
     },
-    notifications: new Map<string, NotificationRow>(),
+    notifications: new Map<string, Prisma.NotificationCreateManyInput>(),
     resultCount: 0,
     historyCount: 0,
   };
@@ -85,7 +75,7 @@ function setup(attempts = 1) {
                 'lte' in where.updatedAt &&
                 where.updatedAt.lte &&
                 draft.application.updatedAt >
-                  new Date(where.updatedAt.lte as Date | string)
+                new Date(where.updatedAt.lte as Date | string)
               )
                 return { count: 0 };
               Object.assign(draft.application, data);
@@ -110,20 +100,26 @@ function setup(attempts = 1) {
               draft.historyCount++;
             },
           },
-          // Outbox row written in the business transaction. The Map models the
-          // notification-service table, which dedups on eventKey downstream.
-          outboxEvent: {
-            create: async ({ data }: Prisma.OutboxEventCreateArgs) => {
-              const row = data.payload as unknown as NotificationRow;
-              if (row.recipientUserId === failingRecipient) {
-                failingRecipient = undefined;
-                throw new Error('Temporary notification write failure');
-              }
-              if (!row.eventKey) throw new Error('Missing event key');
-              if (!draft.notifications.has(row.eventKey)) {
+          notification: {
+            createMany: async ({
+              data,
+              skipDuplicates,
+            }: Prisma.NotificationCreateManyArgs) => {
+              let count = 0;
+              for (const row of Array.isArray(data) ? data : [data]) {
+                if (row.recipientUserId === failingRecipient) {
+                  failingRecipient = undefined;
+                  throw new Error('Temporary notification write failure');
+                }
+                if (!row.eventKey) throw new Error('Missing event key');
+                if (draft.notifications.has(row.eventKey)) {
+                  if (skipDuplicates) continue;
+                  throw new Error('Duplicate event');
+                }
                 draft.notifications.set(row.eventKey, row);
+                count++;
               }
-              return data;
+              return { count };
             },
           },
         };
@@ -135,10 +131,7 @@ function setup(attempts = 1) {
       return transaction;
     }),
   };
-  const notifications = new NotificationsService(
-    new OutboxService(prisma as never, {} as never),
-    { get: () => undefined } as never,
-  );
+  const notifications = new NotificationsService(prisma as never);
   const evaluation = new ApplicationEvaluationService(
     prisma as never,
     { publish: jest.fn() } as never,
@@ -191,7 +184,7 @@ describe('Atomic application notifications', () => {
     await h.consumer.handleMessage(message);
     const key = 'evaluation:application-1:1:completed:recruiter';
     Object.assign(h.state.notifications.get(key)!, {
-      status: 'READ',
+      status: NotificationStatus.READ,
       readAt: now,
     });
     await h.consumer.handleMessage(message);

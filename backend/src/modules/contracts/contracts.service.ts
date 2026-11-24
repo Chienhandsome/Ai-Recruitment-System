@@ -49,11 +49,6 @@ import { ContractVerificationService } from '../contract-verification/contract-v
 
 import { SmartCaGateway } from './smartca/smartca.gateway';
 import { ContractPdfGeneratorService } from './contract-pdf-generator.service';
-import { OutboxService } from '../../infrastructure/outbox/outbox.service';
-import {
-  BILLING_ROUTING_KEYS,
-  type QuotaCreditRequestedV1,
-} from '../../infrastructure/billing/billing-contracts';
 
 type PendingScan = {
   certificate: {
@@ -82,7 +77,6 @@ export class ContractsService {
     @Optional() private readonly entitlementsService?: EntitlementsService,
     @Optional() private readonly smartCa?: SmartCaGateway,
     @Optional() private readonly pdfGenerator?: ContractPdfGeneratorService,
-    @Optional() private readonly outbox?: OutboxService,
   ) {}
 
   /**
@@ -3014,21 +3008,6 @@ export class ContractsService {
     const now = new Date();
     const contract = claim.contract;
 
-    // CV-unlock credit is billing-service state: check eligibility up front (same
-    // rule as before: an ACTIVE paid EMPLOYER entitlement), then send the credit
-    // command through the outbox inside the approval transaction below.
-    const recruiterEntitlement = this.entitlementsService
-      ? await this.entitlementsService.getEffectiveEntitlement(
-          claim.recruiterUserId,
-          'EMPLOYER' as never,
-        )
-      : null;
-    const canCreditCvUnlock = Boolean(
-      this.outbox &&
-        recruiterEntitlement?.entitlementId &&
-        !recruiterEntitlement.isVirtualFree,
-    );
-
     const result = await this.prisma.$transaction(async (tx) => {
       const decision = await tx.warrantyClaim.updateMany({
         where: { id: claimId, status: WarrantyClaimStatus.PENDING },
@@ -3073,28 +3052,39 @@ export class ContractsService {
         },
       });
 
-      // Compensate: Refund 1 CV Unlock credit (only on ACTIVE paid EMPLOYER entitlement) & extend job posting by 30 days.
-      // billing-service applies it idempotently (requestId = warranty:<claimId>).
-      if (canCreditCvUnlock && this.outbox) {
-        const command: QuotaCreditRequestedV1 = {
+      // Compensate: Refund 1 CV Unlock credit (only on ACTIVE unexpired EMPLOYER entitlement) & extend job posting by 30 days
+      const entitlement = await tx.packageEntitlement.findFirst({
+        where: {
           userId: claim.recruiterUserId,
-          audience: 'EMPLOYER',
-          quotaField: 'cvUnlockRemaining',
-          amount: 1,
-          requestId: `warranty:${claim.id}`,
-          featureCode: 'WARRANTY_REFUND',
-          refType: 'WARRANTY_CLAIM',
-          refId: claim.id,
-          occurredAt: now.toISOString(),
-        };
-        await this.outbox.enqueue(
-          BILLING_ROUTING_KEYS.QUOTA_CREDIT_REQUESTED,
-          command as unknown as Prisma.InputJsonValue,
-          tx,
-        );
+          status: 'ACTIVE',
+          endsAt: { gt: now },
+          package: { audience: 'EMPLOYER' },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (entitlement) {
+        await tx.packageEntitlement.update({
+          where: { id: entitlement.id },
+          data: {
+            cvUnlockRemaining: { increment: 1 },
+          },
+        });
+
+        await tx.packageUsageLog.create({
+          data: {
+            userId: claim.recruiterUserId,
+            entitlementId: entitlement.id,
+            featureCode: 'WARRANTY_REFUND',
+            requestId: crypto.randomUUID(),
+            refType: 'WARRANTY_CLAIM',
+            refId: claim.id,
+            status: 'REFUNDED',
+          },
+        });
       }
 
-      const creditRefunded = canCreditCvUnlock ? 1 : 0;
+      const creditRefunded = entitlement ? 1 : 0;
       const refundMessage = creditRefunded
         ? 'Đã cộng 1 lượt mở khóa CV.'
         : 'Không cộng lượt mở khóa CV do không có gói còn hiệu lực.';

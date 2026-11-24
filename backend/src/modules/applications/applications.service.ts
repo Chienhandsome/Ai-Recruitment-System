@@ -15,6 +15,7 @@ import {
   ContractStatus,
   InterviewStatus,
   JobStatus,
+  NotificationStatus,
   NotificationType,
   InterviewProcessStatus,
   InterviewRoundStatus,
@@ -1276,11 +1277,10 @@ export class ApplicationsService {
       }
       await this.contractRetention.confirmApplicationDeletion(prisma, [applicationId]);
 
-      // notification-service owns notifications and purges them through the
-      // outbox event (same transaction).
-      await this.notificationsService?.purgeByApplicationIds(prisma, [
-        applicationId,
-      ]);
+      // Notifications do not currently use a cascading foreign key, so remove
+      // them explicitly before deleting the application. All other dependent
+      // application records are configured with onDelete: Cascade.
+      await prisma.notification.deleteMany({ where: { applicationId } });
       await prisma.application.delete({ where: { id: application.id } });
     });
 
@@ -1484,7 +1484,7 @@ export class ApplicationsService {
     };
     const skip = (query.page - 1) * query.limit;
 
-    const [total, applications, unreadSummary] = await Promise.all([
+    const [total, applications] = await Promise.all([
       this.prisma.application.count({ where }),
       this.prisma.application.findMany({
         where,
@@ -1515,6 +1515,13 @@ export class ApplicationsService {
               fileSizeBytes: true,
               createdAt: true,
             },
+          },
+          notifications: {
+            where: {
+              status: NotificationStatus.UNREAD,
+              recipientUserId: userId,
+            },
+            select: { id: true },
           },
           job: {
             select: {
@@ -1607,11 +1614,6 @@ export class ApplicationsService {
           offer: true,
         },
       }),
-      // Notifications live in notification-service (own database).
-      this.notificationsService?.getUnreadSummary(userId) ?? {
-        unreadCount: 0,
-        applicationIdsWithUnread: new Set<string>(),
-      },
     ]);
 
     return {
@@ -1633,9 +1635,7 @@ export class ApplicationsService {
         },
         currentStage: application.currentStage,
         processingStatus: application.processingStatus,
-        hasUnreadUpdate: unreadSummary.applicationIdsWithUnread.has(
-          application.id,
-        ),
+        hasUnreadUpdate: (application.notifications?.length ?? 0) > 0,
         interviews: application.interviews,
         interviewProcess: application.interviewProcess,
         aiInterviewSessions: application.aiInterviewSessions,

@@ -1,104 +1,129 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
-  Logger,
-  OnApplicationBootstrap,
-  Optional,
 } from '@nestjs/common';
 import {
+  EntitlementStatus,
   JobCloseReason,
   JobStatus,
   PackageAudience,
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { BillingClient } from '../../infrastructure/billing/billing.client';
-import {
-  BILLING_ROUTING_KEYS,
-  type EntitlementChangedV1,
-  type QuotaField,
-} from '../../infrastructure/billing/billing-contracts';
-import { RabbitMQService } from '../../infrastructure/rabbitmq/rabbitmq.service';
 import {
   ActiveJobQuotaExceededError,
   ApplicantCapReachedError,
   EntitlementFeatures,
   MonthlyJobCreateQuotaExceededError,
+  PACKAGE_CODES,
   PackageFeatureDeniedError,
+  PackageFeaturesSnapshot,
   QuotaExceededError,
   USAGE_FEATURES,
+  UsageFeatureCode,
+  freeCodeForAudience,
+  snapshotFromPackage,
+  tierRank,
   vietnamMonthWindow,
 } from './billing.types';
 
-const FEATURE_CACHE_TTL_MS = 15_000;
-const ENTITLEMENT_CHANGED_QUEUE = 'core.billing.entitlement-changed';
+const packageSelect = {
+  id: true,
+  code: true,
+  name: true,
+  audience: true,
+  maxActiveJobs: true,
+  monthlyJobCreateLimit: true,
+  maxApplicantsPerJob: true,
+  cvUnlockQuota: true,
+  aiRanking: true,
+  advancedFilters: true,
+  recruitmentStats: true,
+  talentPoolAccess: true,
+  jobSeekingAccess: true,
+  jdFitAnalysis: true,
+  cvImproveSuggestions: true,
+  jdFitQuota: true,
+  aiMockInterview: true,
+  mockInterviewQuota: true,
+  durationDays: true,
+  priceVnd: true,
+} satisfies Prisma.ServicePackageSelect;
 
-/**
- * Core-side facade over billing-service. Public method names are unchanged, so
- * the ~10 modules calling it did not change.
- *
- * - Entitlement STATE (features, remaining quota, usage log) lives in
- *   billing-service and is read over its internal API (cached 15s, dropped on
- *   billing.entitlement.changed.v1).
- * - Rules that need core data (job quotas, applicant caps) stay here because
- *   jobs and applications are core data.
- */
+type QuotaField = 'jdFitRemaining' | 'mockInterviewRemaining' | 'cvUnlockRemaining';
+
+type EntitlementRow = {
+  id: string;
+  maxActiveJobs: number | null;
+  monthlyJobCreateLimit: number | null;
+  maxApplicantsPerJob: number | null;
+  cvUnlockRemaining: number;
+  aiRanking: boolean;
+  advancedFilters: boolean;
+  recruitmentStats: boolean;
+  talentPoolAccess: boolean;
+  jobSeekingAccess: boolean;
+  jdFitAnalysis: boolean;
+  cvImproveSuggestions: boolean;
+  jdFitRemaining: number;
+  aiMockInterview: boolean;
+  mockInterviewRemaining: number;
+  startsAt: Date;
+  endsAt: Date | null;
+  package: { code: string; name: string };
+};
+
 @Injectable()
-export class EntitlementsService implements OnApplicationBootstrap {
-  private readonly logger = new Logger(EntitlementsService.name);
-  private readonly cache = new Map<
-    string,
-    { value: EntitlementFeatures; expiresAt: number }
-  >();
+export class EntitlementsService {
+  constructor(private readonly prisma: PrismaService) {}
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly billing: BillingClient,
-    @Optional() private readonly rabbit?: RabbitMQService,
-  ) {}
-
-  async onApplicationBootstrap() {
-    await this.rabbit?.subscribe(
-      ENTITLEMENT_CHANGED_QUEUE,
-      [BILLING_ROUTING_KEYS.ENTITLEMENT_CHANGED],
-      // eslint-disable-next-line @typescript-eslint/require-await -- handler contract is async
-      async (message) => {
-        const event = message as Partial<EntitlementChangedV1>;
-        if (typeof event?.userId === 'string') this.invalidate(event.userId);
+  async expireStaleEntitlements(userId: string) {
+    await this.prisma.packageEntitlement.updateMany({
+      where: {
+        userId,
+        status: EntitlementStatus.ACTIVE,
+        endsAt: { lte: new Date() },
       },
-    );
+      data: { status: EntitlementStatus.EXPIRED },
+    });
   }
 
-  /** Drop cached features for a user (both audiences). */
-  invalidate(userId: string) {
-    this.cache.delete(`${userId}:${PackageAudience.EMPLOYER}`);
-    this.cache.delete(`${userId}:${PackageAudience.CANDIDATE}`);
-  }
-
-  /** Highest paid active entitlement for audience, else virtual Free. */
+  /**
+   * Highest paid active entitlement for audience, else virtual Free (no DB row).
+   */
   async getEffectiveEntitlement(
     userId: string,
     audience: PackageAudience,
   ): Promise<EntitlementFeatures> {
-    const key = `${userId}:${audience}`;
-    const now = Date.now();
-    const cached = this.cache.get(key);
-    if (cached && cached.expiresAt > now) return cached.value;
+    await this.expireStaleEntitlements(userId);
 
-    const raw = await this.billing.getEffectiveEntitlement(userId, audience);
-    // JSON turns dates into strings; callers compare endsAt with Date objects.
-    const value: EntitlementFeatures = {
-      ...raw,
-      startsAt: raw.startsAt ? new Date(raw.startsAt) : null,
-      endsAt: raw.endsAt ? new Date(raw.endsAt) : null,
-    };
+    const active = await this.prisma.packageEntitlement.findMany({
+      where: {
+        userId,
+        status: EntitlementStatus.ACTIVE,
+        startsAt: { lte: new Date() },
+        package: { audience },
+        OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }],
+      },
+      include: { package: { select: packageSelect } },
+      orderBy: { startsAt: 'desc' },
+    });
 
-    if (this.cache.size > 5000) {
-      for (const [k, entry] of this.cache)
-        if (entry.expiresAt <= now) this.cache.delete(k);
+    const paid = active.filter(
+      (row) =>
+        row.package.code !== PACKAGE_CODES.HR_FREE &&
+        row.package.code !== PACKAGE_CODES.CANDIDATE_FREE,
+    );
+
+    if (paid.length > 0) {
+      const best = [...paid].sort(
+        (a, b) => tierRank(b.package.code) - tierRank(a.package.code),
+      )[0];
+      return this.toFeatures(best, audience, false);
     }
-    this.cache.set(key, { value, expiresAt: now + FEATURE_CACHE_TTL_MS });
-    return value;
+
+    return this.virtualFreeEntitlement(audience);
   }
 
   async getEntitlementStatus(userId: string, audience: PackageAudience) {
@@ -112,6 +137,10 @@ export class EntitlementsService implements OnApplicationBootstrap {
         ? await this.countJobsCreatedThisMonth(userId)
         : 0;
     const monthlyLimit = features.monthlyJobCreateLimit;
+    const canCreateMoreJobs =
+      audience !== PackageAudience.EMPLOYER ||
+      monthlyLimit === null ||
+      jobsCreatedThisMonth < monthlyLimit;
 
     return {
       ...features,
@@ -121,12 +150,11 @@ export class EntitlementsService implements OnApplicationBootstrap {
         monthlyLimit === null
           ? null
           : Math.max(0, monthlyLimit - jobsCreatedThisMonth),
-      canCreateMoreJobs:
-        audience !== PackageAudience.EMPLOYER ||
-        monthlyLimit === null ||
-        jobsCreatedThisMonth < monthlyLimit,
+      canCreateMoreJobs,
       canPublishMoreJobs:
         features.maxActiveJobs === null || activeJobs < features.maxActiveJobs,
+      disclaimer:
+        'AI chỉ hỗ trợ đánh giá và gợi ý. Quyết định cuối cùng thuộc về người dùng. Hệ thống không cam kết tuyển được người hay đậu phỏng vấn.',
     };
   }
 
@@ -152,7 +180,10 @@ export class EntitlementsService implements OnApplicationBootstrap {
 
     const { start, end } = vietnamMonthWindow(now);
     return this.prisma.jobPosting.count({
-      where: { recruiterId: recruiter.id, createdAt: { gte: start, lt: end } },
+      where: {
+        recruiterId: recruiter.id,
+        createdAt: { gte: start, lt: end },
+      },
     });
   }
 
@@ -223,7 +254,9 @@ export class EntitlementsService implements OnApplicationBootstrap {
     return features;
   }
 
-  /** Resolve applicant cap for a job from the owning recruiter's entitlement. */
+  /**
+   * Resolve applicant cap for a job from the owning recruiter's entitlement.
+   */
   async getApplicantCapForJobOwner(recruiterUserId: string) {
     const features = await this.getEffectiveEntitlement(
       recruiterUserId,
@@ -232,7 +265,9 @@ export class EntitlementsService implements OnApplicationBootstrap {
     return features.maxApplicantsPerJob;
   }
 
-  /** After a successful apply: if Free cap reached, hide job from candidates (PAUSED). */
+  /**
+   * After a successful apply: if Free cap reached, hide job from candidates (PAUSED).
+   */
   async hideJobIfApplicantCapReached(jobId: string, recruiterUserId: string) {
     const cap = await this.getApplicantCapForJobOwner(recruiterUserId);
     if (cap == null) return null;
@@ -246,7 +281,12 @@ export class EntitlementsService implements OnApplicationBootstrap {
         status: JobStatus.PAUSED,
         closeReason: JobCloseReason.APPLICANT_CAP_REACHED,
       },
-      select: { id: true, status: true, closeReason: true, title: true },
+      select: {
+        id: true,
+        status: true,
+        closeReason: true,
+        title: true,
+      },
     });
   }
 
@@ -254,7 +294,10 @@ export class EntitlementsService implements OnApplicationBootstrap {
     userId: string,
     feature: keyof Pick<
       EntitlementFeatures,
-      'aiRanking' | 'advancedFilters' | 'recruitmentStats' | 'talentPoolAccess'
+      | 'aiRanking'
+      | 'advancedFilters'
+      | 'recruitmentStats'
+      | 'talentPoolAccess'
     >,
     requiredPackageLabel: string,
   ) {
@@ -314,8 +357,10 @@ export class EntitlementsService implements OnApplicationBootstrap {
     );
     if (!entitlement.aiMockInterview) {
       throw new ForbiddenException(
-        new PackageFeatureDeniedError('aiMockInterview', 'CANDIDATE Premium')
-          .message,
+        new PackageFeatureDeniedError(
+          'aiMockInterview',
+          'CANDIDATE Premium',
+        ).message,
       );
     }
     if ((entitlement.mockInterviewRemaining ?? 0) <= 0) {
@@ -326,21 +371,89 @@ export class EntitlementsService implements OnApplicationBootstrap {
     return entitlement;
   }
 
-  /** Idempotent quota consume in billing-service (same requestId -> reused). */
+  /**
+   * Idempotent quota consume. Returns existing usage when requestId already seen.
+   */
   async consumeQuotaAtomically(params: {
     userId: string;
     audience: PackageAudience;
-    featureCode: string;
+    featureCode: UsageFeatureCode;
     requestId: string;
     quotaField: QuotaField;
     refType?: string;
     refId?: string;
-    requireTalentPoolAccess?: boolean;
   }) {
+    const existing = await this.prisma.packageUsageLog.findUnique({
+      where: {
+        userId_requestId: {
+          userId: params.userId,
+          requestId: params.requestId,
+        },
+      },
+    });
+    if (existing) {
+      return { reused: true as const, usage: existing };
+    }
+
+    const entitlement = await this.getEffectiveEntitlement(
+      params.userId,
+      params.audience,
+    );
+    if (!entitlement.entitlementId || entitlement.isVirtualFree) {
+      throw new ForbiddenException(
+        new PackageFeatureDeniedError(
+          params.featureCode,
+          'gói trả phí còn hiệu lực',
+        ).message,
+      );
+    }
+
     try {
-      return await this.billing.consumeQuota(params);
-    } finally {
-      this.invalidate(params.userId);
+      const usage = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.packageEntitlement.updateMany({
+          where: {
+            id: entitlement.entitlementId!,
+            status: EntitlementStatus.ACTIVE,
+            [params.quotaField]: { gt: 0 },
+          },
+          data: { [params.quotaField]: { decrement: 1 } },
+        });
+        if (updated.count === 0) {
+          throw new ForbiddenException(
+            new QuotaExceededError(params.featureCode).message,
+          );
+        }
+
+        return tx.packageUsageLog.create({
+          data: {
+            userId: params.userId,
+            entitlementId: entitlement.entitlementId!,
+            featureCode: params.featureCode,
+            requestId: params.requestId,
+            refType: params.refType,
+            refId: params.refId,
+            status: 'CONSUMED',
+          },
+        });
+      });
+
+      return { reused: false as const, usage };
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const again = await this.prisma.packageUsageLog.findUnique({
+          where: {
+            userId_requestId: {
+              userId: params.userId,
+              requestId: params.requestId,
+            },
+          },
+        });
+        if (again) return { reused: true as const, usage: again };
+      }
+      throw error;
     }
   }
 
@@ -349,14 +462,275 @@ export class EntitlementsService implements OnApplicationBootstrap {
     requestId: string;
     quotaField: QuotaField;
   }) {
-    try {
-      await this.billing.refundQuota(params);
-    } finally {
-      this.invalidate(params.userId);
-    }
+    await this.prisma.$transaction(async (tx) => {
+      const usage = await tx.packageUsageLog.findUnique({
+        where: {
+          userId_requestId: {
+            userId: params.userId,
+            requestId: params.requestId,
+          },
+        },
+      });
+      if (!usage || usage.status === 'REFUNDED') return;
+
+      await tx.packageEntitlement.update({
+        where: { id: usage.entitlementId },
+        data: { [params.quotaField]: { increment: 1 } },
+      });
+      await tx.packageUsageLog.update({
+        where: { id: usage.id },
+        data: { status: 'REFUNDED' },
+      });
+    });
   }
 
   findUsageByRequestId(userId: string, requestId: string) {
-    return this.billing.findUsage(userId, requestId);
+    return this.prisma.packageUsageLog.findUnique({
+      where: { userId_requestId: { userId, requestId } },
+    });
+  }
+
+  /**
+   * Activate paid package. Entitlement is always per-user (recruiter), not company.
+   * When `tx` is omitted, runs expire+create inside its own Prisma transaction.
+   */
+  async activateFromPaidOrder(params: {
+    userId: string;
+    packageId: string;
+    orderId: string;
+    audience: PackageAudience;
+    featuresSnapshot?: PackageFeaturesSnapshot;
+    durationDaysSnapshot?: number | null;
+    tx?: Prisma.TransactionClient;
+  }) {
+    const runActivation = async (client: Prisma.TransactionClient) => {
+      // Idempotent: webhook + check-status may both try to activate the same order.
+      const existingForOrder = await client.packageEntitlement.findUnique({
+        where: { orderId: params.orderId },
+        include: { package: { select: packageSelect } },
+      });
+      if (existingForOrder) {
+        return existingForOrder;
+      }
+
+      const pkg = await client.servicePackage.findFirst({
+        where: {
+          id: params.packageId,
+          audience: params.audience,
+        },
+        select: packageSelect,
+      });
+      if (!pkg) {
+        throw new BadRequestException('Gói dịch vụ không hợp lệ.');
+      }
+      if (
+        pkg.code === PACKAGE_CODES.HR_FREE ||
+        pkg.code === PACKAGE_CODES.CANDIDATE_FREE ||
+        pkg.priceVnd <= 0
+      ) {
+        throw new BadRequestException('Không thể thanh toán gói Free.');
+      }
+
+      const durationDays =
+        params.durationDaysSnapshot ?? pkg.durationDays ?? null;
+      if (!durationDays || durationDays <= 0) {
+        throw new BadRequestException('Gói trả phí phải có thời hạn.');
+      }
+
+      const snapshot = params.featuresSnapshot ?? snapshotFromPackage(pkg);
+      const startsAt = new Date();
+      const endsAt = new Date(startsAt);
+      endsAt.setDate(endsAt.getDate() + durationDays);
+
+      const activePriorList = client.packageEntitlement.findMany
+        ? await client.packageEntitlement.findMany({
+            where: {
+              userId: params.userId,
+              status: EntitlementStatus.ACTIVE,
+              endsAt: { gt: startsAt },
+              package: {
+                audience: params.audience,
+                code: {
+                  notIn: [PACKAGE_CODES.HR_FREE, PACKAGE_CODES.CANDIDATE_FREE],
+                },
+              },
+            },
+            select: {
+              cvUnlockRemaining: true,
+              jdFitRemaining: true,
+              mockInterviewRemaining: true,
+            },
+          })
+        : [];
+
+      const carryCvUnlock = activePriorList.reduce(
+        (sum, item) => sum + Math.max(0, item.cvUnlockRemaining ?? 0),
+        0,
+      );
+      const carryJdFit = activePriorList.reduce(
+        (sum, item) => sum + Math.max(0, item.jdFitRemaining ?? 0),
+        0,
+      );
+      const carryMockInterview = activePriorList.reduce(
+        (sum, item) => sum + Math.max(0, item.mockInterviewRemaining ?? 0),
+        0,
+      );
+
+      await client.packageEntitlement.updateMany({
+        where: {
+          userId: params.userId,
+          status: EntitlementStatus.ACTIVE,
+          package: {
+            audience: params.audience,
+            code: {
+              notIn: [PACKAGE_CODES.HR_FREE, PACKAGE_CODES.CANDIDATE_FREE],
+            },
+          },
+        },
+        data: { status: EntitlementStatus.EXPIRED },
+      });
+
+      return client.packageEntitlement.create({
+        data: {
+          userId: params.userId,
+          companyId: null,
+          packageId: pkg.id,
+          orderId: params.orderId,
+          status: EntitlementStatus.ACTIVE,
+          startsAt,
+          endsAt,
+          maxActiveJobs: snapshot.maxActiveJobs,
+          monthlyJobCreateLimit: snapshot.monthlyJobCreateLimit ?? null,
+          maxApplicantsPerJob: snapshot.maxApplicantsPerJob ?? null,
+          cvUnlockRemaining: (snapshot.cvUnlockQuota ?? 0) + carryCvUnlock,
+          aiRanking: snapshot.aiRanking,
+          advancedFilters: snapshot.advancedFilters,
+          recruitmentStats: snapshot.recruitmentStats,
+          talentPoolAccess: snapshot.talentPoolAccess,
+          jobSeekingAccess: snapshot.jobSeekingAccess ?? pkg.jobSeekingAccess,
+          jdFitAnalysis: snapshot.jdFitAnalysis,
+          cvImproveSuggestions: snapshot.cvImproveSuggestions,
+          jdFitRemaining: (snapshot.jdFitQuota ?? 0) + carryJdFit,
+          aiMockInterview: snapshot.aiMockInterview,
+          mockInterviewRemaining:
+            (snapshot.mockInterviewQuota ?? 0) + carryMockInterview,
+        },
+        include: { package: { select: packageSelect } },
+      });
+    };
+
+    try {
+      if (params.tx) {
+        return await runActivation(params.tx);
+      }
+      return await this.prisma.$transaction(async (innerTx) =>
+        runActivation(innerTx),
+      );
+    } catch (err) {
+      // Concurrent activate for the same orderId (P2002).
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        const raced = await this.prisma.packageEntitlement.findUnique({
+          where: { orderId: params.orderId },
+          include: { package: { select: packageSelect } },
+        });
+        if (raced) return raced;
+      }
+      throw err;
+    }
+  }
+
+  private async virtualFreeEntitlement(
+    audience: PackageAudience,
+  ): Promise<EntitlementFeatures> {
+    const code = freeCodeForAudience(audience);
+    const freePackage = await this.prisma.servicePackage.findUnique({
+      where: { code },
+      select: packageSelect,
+    });
+    if (!freePackage) {
+      return {
+        audience,
+        packageCode: code,
+        packageName:
+          audience === PackageAudience.CANDIDATE ? 'Candidate Free' : 'HR Free',
+        entitlementId: null,
+        isVirtualFree: true,
+        maxActiveJobs: null,
+        monthlyJobCreateLimit:
+          audience === PackageAudience.EMPLOYER ? 3 : null,
+        maxApplicantsPerJob:
+          audience === PackageAudience.EMPLOYER ? 100 : null,
+        cvUnlockRemaining: 0,
+        aiRanking: audience === PackageAudience.EMPLOYER,
+        advancedFilters: false,
+        recruitmentStats: false,
+        talentPoolAccess: false,
+        jobSeekingAccess: false,
+        jdFitAnalysis: false,
+        cvImproveSuggestions: false,
+        jdFitRemaining: 0,
+        aiMockInterview: false,
+        mockInterviewRemaining: 0,
+        startsAt: null,
+        endsAt: null,
+      };
+    }
+
+    return {
+      audience,
+      packageCode: freePackage.code,
+      packageName: freePackage.name,
+      entitlementId: null,
+      isVirtualFree: true,
+      maxActiveJobs: freePackage.maxActiveJobs,
+      monthlyJobCreateLimit: freePackage.monthlyJobCreateLimit,
+      maxApplicantsPerJob: freePackage.maxApplicantsPerJob,
+      cvUnlockRemaining: freePackage.cvUnlockQuota ?? 0,
+      aiRanking: freePackage.aiRanking,
+      advancedFilters: freePackage.advancedFilters,
+      recruitmentStats: freePackage.recruitmentStats,
+      talentPoolAccess: freePackage.talentPoolAccess,
+      jobSeekingAccess: Boolean(freePackage.jobSeekingAccess),
+      jdFitAnalysis: freePackage.jdFitAnalysis,
+      cvImproveSuggestions: freePackage.cvImproveSuggestions,
+      jdFitRemaining: freePackage.jdFitQuota ?? 0,
+      aiMockInterview: freePackage.aiMockInterview,
+      mockInterviewRemaining: freePackage.mockInterviewQuota ?? 0,
+      startsAt: null,
+      endsAt: null,
+    };
+  }
+
+  private toFeatures(
+    row: EntitlementRow,
+    audience: PackageAudience,
+    isVirtualFree: boolean,
+  ): EntitlementFeatures {
+    return {
+      audience,
+      packageCode: row.package.code,
+      packageName: row.package.name,
+      entitlementId: row.id,
+      isVirtualFree,
+      maxActiveJobs: row.maxActiveJobs,
+      monthlyJobCreateLimit: row.monthlyJobCreateLimit,
+      maxApplicantsPerJob: row.maxApplicantsPerJob,
+      cvUnlockRemaining: row.cvUnlockRemaining,
+      aiRanking: row.aiRanking,
+      advancedFilters: row.advancedFilters,
+      recruitmentStats: row.recruitmentStats,
+      talentPoolAccess: row.talentPoolAccess,
+      jobSeekingAccess: row.jobSeekingAccess ?? false,
+      jdFitAnalysis: row.jdFitAnalysis,
+      cvImproveSuggestions: row.cvImproveSuggestions,
+      jdFitRemaining: row.jdFitRemaining,
+      aiMockInterview: row.aiMockInterview,
+      mockInterviewRemaining: row.mockInterviewRemaining,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+    };
   }
 }

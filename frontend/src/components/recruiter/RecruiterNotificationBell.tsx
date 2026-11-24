@@ -23,7 +23,6 @@ import {
   getUnreadNotificationCount,
   markAllNotificationsAsRead,
   markNotificationAsRead,
-  subscribeToNotificationStream,
 } from '@/lib/notification-api';
 import { type InterviewData, getInterviews } from '@/lib/interview-api';
 import { createClient } from '@/lib/supabase/client';
@@ -112,25 +111,31 @@ export function RecruiterNotificationBell({
     };
     window.addEventListener('focus', handleFocus);
 
+    // Subscribe to realtime changes on notifications & interviews
     const supabase = createClient();
-
-    // Notifications: realtime signals from notification-service (SSE)
-    const unsubscribeNotifications = subscribeToNotificationStream(
-      async () => (await supabase.auth.getSession()).data.session?.access_token,
-      () => {
-        loadUnreadCountOnly();
-      },
-    );
-
-    // Interviews still live in the core database: keep Supabase Realtime for them
     let isCancelled = false;
     let activeChannel: ReturnType<typeof supabase.channel> | null = null;
 
     void supabase.auth.getSession().then((res: { data?: { session?: { user?: { id?: string } } | null } }) => {
       if (isCancelled) return;
       const userId = res.data?.session?.user?.id;
-      const channelId = `recruiter_interviews_${userId || Math.random().toString(36).slice(2, 9)}`;
+      const channelId = `recruiter_notifications_${userId || Math.random().toString(36).slice(2, 9)}`;
       const channel = supabase.channel(channelId);
+
+      if (userId) {
+        channel.on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'notifications',
+            filter: `recipient_user_id=eq.${userId}`,
+          },
+          () => {
+            loadUnreadCountOnly();
+          },
+        );
+      }
 
       channel
         .on(
@@ -147,7 +152,6 @@ export function RecruiterNotificationBell({
 
     return () => {
       isCancelled = true;
-      unsubscribeNotifications();
       clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
       if (activeChannel) {

@@ -1,13 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { NotificationType, Prisma } from '@prisma/client';
-import { randomUUID } from 'crypto';
-import { OutboxService } from '../../infrastructure/outbox/outbox.service';
-import {
-  NOTIFICATION_ROUTING_KEYS,
-  type NotificationCreateRequestedV1,
-  type NotificationPurgeByApplicationRequestedV1,
-} from '../../infrastructure/outbox/notification-events';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { NotificationStatus, NotificationType, Prisma } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
 
 export interface CreateNotificationInput {
   recipientUserId: string;
@@ -18,134 +11,158 @@ export interface CreateNotificationInput {
   payload?: Prisma.InputJsonValue;
 }
 
-export interface UnreadSummary {
-  unreadCount: number;
-  applicationIdsWithUnread: Set<string>;
-}
-
-type OutboxClient = Pick<Prisma.TransactionClient, 'outboxEvent'>;
-
-const UNREAD_SUMMARY_TIMEOUT_MS = 1_500;
-
-/**
- * Facade kept with the old method names so callers did not change.
- * Notifications are no longer stored here: they belong to notification-service.
- * This class only enqueues commands in the outbox (same transaction as the
- * business change) and reads the unread count over the internal HTTP API.
- */
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(
-    private readonly outbox: OutboxService,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  /** Atomic with the caller's transaction; idempotent on eventKey downstream. */
+  /** Persist with the business transaction; failures must roll it back. */
   async createNotificationOnce(
-    client: OutboxClient,
+    client: Prisma.TransactionClient,
     eventKey: string,
     input: CreateNotificationInput,
   ) {
-    await this.outbox.enqueue(
-      NOTIFICATION_ROUTING_KEYS.CREATE_REQUESTED,
-      this.toEvent(eventKey, input) as unknown as Prisma.InputJsonValue,
-      client,
-    );
+    // ON CONFLICT DO NOTHING also handles concurrent consumers without
+    // changing an existing notification's read status or publishing an UPDATE.
+    return client.notification.createMany({
+      data: {
+        eventKey,
+        recipientUserId: input.recipientUserId,
+        applicationId: input.applicationId,
+        type: input.type ?? NotificationType.APPLICATION_STATUS_CHANGED,
+        status: NotificationStatus.UNREAD,
+        title: input.title,
+        message: input.message,
+        payload: input.payload,
+      },
+      skipDuplicates: true,
+    });
   }
 
-  /** Best effort (same contract as before): never throws, returns null on failure. */
   async createNotification(input: CreateNotificationInput) {
-    const eventKey = `adhoc:${randomUUID()}`;
     try {
-      await this.outbox.enqueue(
-        NOTIFICATION_ROUTING_KEYS.CREATE_REQUESTED,
-        this.toEvent(eventKey, input) as unknown as Prisma.InputJsonValue,
+      const notification = await this.prisma.notification.create({
+        data: {
+          recipientUserId: input.recipientUserId,
+          applicationId: input.applicationId,
+          type: input.type ?? NotificationType.APPLICATION_STATUS_CHANGED,
+          status: NotificationStatus.UNREAD,
+          title: input.title,
+          message: input.message,
+          payload: input.payload,
+        },
+      });
+
+      this.logger.log(
+        `Created notification ${notification.id} for user ${input.recipientUserId}: ${input.title}`,
       );
-      return { eventKey };
+      return notification;
     } catch (error) {
       this.logger.error(
-        `Failed to enqueue notification for user ${input.recipientUserId}: ${String(error)}`,
+        `Failed to create notification for user ${input.recipientUserId}: ${String(error)}`,
       );
       return null;
     }
   }
 
-  /** Ask notification-service to delete notifications of removed applications. */
-  async purgeByApplicationIds(client: OutboxClient, applicationIds: string[]) {
-    if (applicationIds.length === 0) return;
-    const event: NotificationPurgeByApplicationRequestedV1 = {
-      applicationIds,
-      occurredAt: new Date().toISOString(),
+  async findMyNotifications(
+    userId: string,
+    params?: { status?: NotificationStatus; page?: number; limit?: number },
+  ) {
+    const page = params?.page ?? 1;
+    const limit = params?.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.NotificationWhereInput = {
+      recipientUserId: userId,
+      ...(params?.status ? { status: params.status } : {}),
     };
-    await this.outbox.enqueue(
-      NOTIFICATION_ROUTING_KEYS.PURGE_BY_APPLICATION_REQUESTED,
-      event as unknown as Prisma.InputJsonValue,
-      client,
-    );
-  }
 
-  /**
-   * Synchronous read from notification-service. Degrades to "nothing unread"
-   * when the service is down, so core pages still render.
-   */
-  async getUnreadSummary(userId: string): Promise<UnreadSummary> {
-    const empty: UnreadSummary = {
-      unreadCount: 0,
-      applicationIdsWithUnread: new Set(),
-    };
-    const baseUrl = this.config.get<string>('NOTIFICATION_SERVICE_URL');
-    const token = this.config.get<string>('INTERNAL_SERVICE_TOKEN');
-    if (!baseUrl || !token) return empty;
+    const [total, unreadCount, items] = await Promise.all([
+      this.prisma.notification.count({ where }),
+      this.prisma.notification.count({
+        where: { recipientUserId: userId, status: NotificationStatus.UNREAD },
+      }),
+      this.prisma.notification.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
 
-    try {
-      const url = new URL(
-        '/api/internal/notifications/unread-summary',
-        baseUrl,
-      );
-      url.searchParams.set('userId', userId);
-      const response = await fetch(url, {
-        headers: { 'x-internal-token': token },
-        signal: AbortSignal.timeout(UNREAD_SUMMARY_TIMEOUT_MS),
-      });
-      if (!response.ok) return empty;
-      const body = (await response.json()) as {
-        unreadCount?: unknown;
-        applicationIdsWithUnread?: unknown;
-      };
-      return {
-        unreadCount:
-          typeof body.unreadCount === 'number' ? body.unreadCount : 0,
-        applicationIdsWithUnread: new Set(
-          Array.isArray(body.applicationIdsWithUnread)
-            ? body.applicationIdsWithUnread.filter(
-                (id): id is string => typeof id === 'string',
-              )
-            : [],
-        ),
-      };
-    } catch (error) {
-      this.logger.warn(
-        `notification-service unread-summary unavailable: ${String(error)}`,
-      );
-      return empty;
-    }
-  }
-
-  private toEvent(
-    eventKey: string,
-    input: CreateNotificationInput,
-  ): NotificationCreateRequestedV1 {
     return {
-      eventKey,
-      recipientUserId: input.recipientUserId,
-      applicationId: input.applicationId ?? null,
-      type: input.type ?? NotificationType.APPLICATION_STATUS_CHANGED,
-      title: input.title,
-      message: input.message,
-      payload: input.payload ?? null,
-      occurredAt: new Date().toISOString(),
+      data: items,
+      meta: {
+        total,
+        unreadCount,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
     };
+  }
+
+  async getUnreadCount(userId: string) {
+    const unreadCount = await this.prisma.notification.count({
+      where: {
+        recipientUserId: userId,
+        status: NotificationStatus.UNREAD,
+      },
+    });
+
+    return { unreadCount };
+  }
+
+  async markAsRead(userId: string, notificationId: string) {
+    const existing = await this.prisma.notification.findFirst({
+      where: { id: notificationId, recipientUserId: userId },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Không tìm thấy thông báo.');
+    }
+
+    const updated = await this.prisma.notification.update({
+      where: { id: notificationId },
+      data: {
+        status: NotificationStatus.READ,
+        readAt: new Date(),
+      },
+    });
+
+    return updated;
+  }
+
+  async markAllAsRead(userId: string) {
+    const result = await this.prisma.notification.updateMany({
+      where: {
+        recipientUserId: userId,
+        status: NotificationStatus.UNREAD,
+      },
+      data: {
+        status: NotificationStatus.READ,
+        readAt: new Date(),
+      },
+    });
+
+    return { updatedCount: result.count };
+  }
+
+  async markByApplicationId(userId: string, applicationId: string) {
+    const result = await this.prisma.notification.updateMany({
+      where: {
+        recipientUserId: userId,
+        applicationId,
+        status: NotificationStatus.UNREAD,
+      },
+      data: {
+        status: NotificationStatus.READ,
+        readAt: new Date(),
+      },
+    });
+
+    return { updatedCount: result.count };
   }
 }

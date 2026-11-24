@@ -5,24 +5,11 @@ import { PrismaModule } from '../../database/prisma.module';
 import { AuthModule } from '../auth/auth.module';
 import { BillingModule } from '../billing/billing.module';
 import { CandidateJobSeekingService } from './candidate-job-seeking.service';
-import { NotificationsModule } from '../notifications/notifications.module';
-import { RabbitMQModule } from '../../infrastructure/rabbitmq/rabbitmq.module';
-import { CandidateEntitlementSyncConsumer } from './candidate-entitlement-sync.consumer';
 
 @Module({
-  imports: [
-    PrismaModule,
-    AuthModule,
-    BillingModule,
-    NotificationsModule,
-    RabbitMQModule,
-  ],
+  imports: [PrismaModule, AuthModule, BillingModule],
   controllers: [CandidatesController],
-  providers: [
-    CandidatesService,
-    CandidateJobSeekingService,
-    CandidateEntitlementSyncConsumer,
-  ],
+  providers: [CandidatesService, CandidateJobSeekingService],
   exports: [CandidatesService],
 })
 export class CandidatesModule {}

@@ -1,5 +1,0 @@
-.env
-.env.local-test
-backups/
-secrets/*
-!secrets/README.md

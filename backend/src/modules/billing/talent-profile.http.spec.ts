@@ -3,7 +3,8 @@ import { Test } from '@nestjs/testing';
 import { Reflector } from '@nestjs/core';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { TalentPoolController } from './billing.controller';
+import { BillingController } from './billing.controller';
+import { BillingService } from './billing.service';
 import { TalentPoolService } from './talent-pool.service';
 import { TalentResumeService } from './talent-resume.service';
 import { EntitlementsService } from './entitlements.service';
@@ -17,10 +18,6 @@ const candidateId = '22222222-2222-4222-8222-222222222222';
 const hrId = '11111111-1111-4111-8111-111111111111';
 describe('Talent profile and CV HTTP integration (in-memory DB/storage)', () => {
   let app: INestApplication<App>;
-  const consumeQuota = jest.fn().mockResolvedValue({
-    reused: false,
-    usage: { entitlementId: 'ent-1' },
-  });
   let visible: boolean;
   let unlocked: boolean;
   let paid: boolean;
@@ -91,12 +88,16 @@ describe('Talent profile and CV HTTP integration (in-memory DB/storage)', () => 
           return Promise.resolve({ id: 'unlock-1' });
         }),
       },
+      packageEntitlement: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
     };
     const module = await Test.createTestingModule({
-      controllers: [TalentPoolController],
+      controllers: [BillingController],
       providers: [
         TalentPoolService,
         TalentResumeService,
+        { provide: BillingService, useValue: {} },
         {
           provide: PrismaService,
           useValue: {
@@ -115,10 +116,6 @@ describe('Talent profile and CV HTTP integration (in-memory DB/storage)', () => 
                 cvUnlockRemaining: 2,
               });
             },
-            // Quota is debited in billing-service; counted here to prove a
-            // single charge across unlock + preview + download.
-            consumeQuotaAtomically: consumeQuota,
-            refundQuotaForRequest: jest.fn(),
           },
         },
         { provide: SupabaseStorageService, useValue: storage },
@@ -153,7 +150,6 @@ describe('Talent profile and CV HTTP integration (in-memory DB/storage)', () => 
     paid = true;
     clearAllUserRoleCache();
     storage.createSignedDownloadUrl.mockClear();
-    consumeQuota.mockClear();
   });
   afterAll(async () => {
     clearAllUserRoleCache();
@@ -203,7 +199,6 @@ describe('Talent profile and CV HTTP integration (in-memory DB/storage)', () => 
       60,
       { bucket: 'resumes', download: 'test.pdf' },
     );
-    expect(consumeQuota).toHaveBeenCalledTimes(1);
   });
   it('blocks anonymous and candidate requests through the actual auth/role guards', async () => {
     await request(app.getHttpServer())

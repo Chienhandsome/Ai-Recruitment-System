@@ -5,7 +5,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { NotificationStatus, Prisma } from '@prisma/client';
 import { ApplicationsService } from './applications.service';
 import { EvaluationPayloadBuilder } from '../evaluation/evaluation-payload.builder';
 
@@ -382,6 +382,9 @@ describe('ApplicationsService', () => {
         findFirst: jest.fn().mockResolvedValue({ id: 'application-1' }),
         delete: jest.fn().mockResolvedValue({ id: 'application-1' }),
       },
+      notification: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 2 }),
+      },
     };
     const prisma = {
       $transaction: jest.fn(
@@ -393,9 +396,6 @@ describe('ApplicationsService', () => {
     const accessService = {
       recruiterApplicationWhere: jest.fn().mockResolvedValue(scope),
     };
-    const notifications = {
-      purgeByApplicationIds: jest.fn().mockResolvedValue(undefined),
-    };
     const service = new ApplicationsService(
       prisma as never,
       {} as never,
@@ -404,8 +404,6 @@ describe('ApplicationsService', () => {
         getEffectiveEntitlement: jest.fn(),
       } as never,
       new EvaluationPayloadBuilder() as never,
-      notifications as never,
-      undefined, // real ContractRetentionService against the mocked client
     );
 
     await expect(
@@ -422,11 +420,9 @@ describe('ApplicationsService', () => {
         currentStage: true,
       },
     });
-    // notification-service purges through the outbox, in the same transaction.
-    expect(notifications.purgeByApplicationIds).toHaveBeenCalledWith(
-      transactionClient,
-      ['application-1'],
-    );
+    expect(transactionClient.notification.deleteMany).toHaveBeenCalledWith({
+      where: { applicationId: 'application-1' },
+    });
     expect(transactionClient.application.delete).toHaveBeenCalledWith({
       where: { id: 'application-1' },
     });
@@ -440,6 +436,7 @@ describe('ApplicationsService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
         delete: jest.fn(),
       },
+      notification: { deleteMany: jest.fn() },
     };
     const prisma = {
       $transaction: jest.fn(
@@ -453,7 +450,6 @@ describe('ApplicationsService', () => {
         .fn()
         .mockResolvedValue({ job: { recruiterId: 'recruiter-1' } }),
     };
-    const notifications = { purgeByApplicationIds: jest.fn() };
     const service = new ApplicationsService(
       prisma as never,
       {} as never,
@@ -462,13 +458,12 @@ describe('ApplicationsService', () => {
         getEffectiveEntitlement: jest.fn(),
       } as never,
       new EvaluationPayloadBuilder() as never,
-      notifications as never,
     );
 
     await expect(
       service.removeForRecruiter('recruiter-user-1', 'application-2'),
     ).rejects.toBeInstanceOf(NotFoundException);
-    expect(notifications.purgeByApplicationIds).not.toHaveBeenCalled();
+    expect(transactionClient.notification.deleteMany).not.toHaveBeenCalled();
     expect(transactionClient.application.delete).not.toHaveBeenCalled();
   });
 });
@@ -498,10 +493,6 @@ function invitationApplicationDependencies() {
   const notifications = {
     createNotificationOnce: jest.fn().mockResolvedValue({ count: 1 }),
     createNotification: jest.fn().mockResolvedValue({}),
-    getUnreadSummary: jest.fn().mockResolvedValue({
-      unreadCount: 0,
-      applicationIdsWithUnread: new Set<string>(),
-    }),
   };
   const accessService = {
     candidateProfileId: jest.fn().mockResolvedValue('candidate-profile-1'),
@@ -875,19 +866,24 @@ describe('ApplicationsService invitation acceptance', () => {
   });
 
   describe('Candidate query protection and scoping (BUG-03, BUG-05, BUG-08)', () => {
-    it('findMine omits interviewerNotes from interview select and scopes unread notifications to the caller (BUG-03, BUG-05)', async () => {
-      const { service, prisma, notifications } = invitationApplicationDependencies();
+    it('findMine omits interviewerNotes from interview select and filters unread notifications by recipientUserId (BUG-03, BUG-05)', async () => {
+      const { service, prisma } = invitationApplicationDependencies();
       prisma.candidateProfile.findUnique = jest.fn().mockResolvedValue({ id: 'candidate-profile-1' });
       prisma.application.findMany = jest.fn().mockResolvedValue([]);
       prisma.application.count = jest.fn().mockResolvedValue(0);
 
       await service.findMine('candidate-user-1', { page: 1, limit: 10 });
 
-      // Unread state now comes from notification-service, scoped by the caller's user id.
-      expect(notifications.getUnreadSummary).toHaveBeenCalledWith('candidate-user-1');
       expect(prisma.application.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           select: expect.objectContaining({
+            notifications: {
+              where: {
+                status: NotificationStatus.UNREAD,
+                recipientUserId: 'candidate-user-1',
+              },
+              select: { id: true },
+            },
             interviews: expect.objectContaining({
               select: expect.not.objectContaining({
                 interviewerNotes: true,

@@ -10,9 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr-vie \
     && rm -rf /var/lib/apt/lists/*
 
-ARG REQUIREMENTS=requirements.txt
-COPY requirements*.txt ./
-RUN pip install --no-cache-dir -r ${REQUIREMENTS}
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 

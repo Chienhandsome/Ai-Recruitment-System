@@ -1,9 +1,0 @@
-__pycache__
-*.pyc
-.env
-.env.*
-data
-private-media
-uploads
-supabase
-*.json

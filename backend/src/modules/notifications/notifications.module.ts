@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
+import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 
-/**
- * Notifications moved to services/notification-service (own DB + RabbitMQ).
- * The HTTP endpoints /api/notifications/* are served there via the gateway.
- * This module only exposes the publishing facade used by core modules.
- */
 @Module({
+  imports: [AuthModule],
+  controllers: [NotificationsController],
   providers: [NotificationsService],
   exports: [NotificationsService],
 })

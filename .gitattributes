@@ -1,6 +1,2 @@
 # Auto detect text files and perform LF normalization
 * text=auto
-
-# Files executed inside Linux containers must keep LF endings
-*.sh text eol=lf
-Caddyfile text eol=lf

@@ -526,6 +526,7 @@ describe('CandidatesService unified skill editing', () => {
             },
           ],
           offer: null,
+          notifications: [{ id: 'notif-1' }],
         },
         {
           id: 'app-2',
@@ -549,6 +550,7 @@ describe('CandidatesService unified skill editing', () => {
             status: 'PENDING',
             benefits: 'Full health insurance + annual bonus',
           },
+          notifications: [],
         },
       ];
 
@@ -562,20 +564,13 @@ describe('CandidatesService unified skill editing', () => {
         talentInvitation: {
           count: jest.fn().mockResolvedValue(2),
         },
-      };
-      const notifications = {
-        getUnreadSummary: jest.fn().mockResolvedValue({
-          unreadCount: 1,
-          applicationIdsWithUnread: new Set(['app-1']),
-        }),
+        notification: {
+          count: jest.fn().mockResolvedValue(1),
+        },
       };
 
-      const service = new CandidatesService(
-        prisma as unknown as PrismaService,
-        notifications as never,
-      );
+      const service = new CandidatesService(prisma as unknown as PrismaService);
       const dashboard = await service.getDashboard('user-1');
-      expect(notifications.getUnreadSummary).toHaveBeenCalledWith('user-1');
 
       expect(dashboard.candidate.fullName).toBe('Le Van B');
       expect(dashboard.candidate.avatarUrl).toBe('https://example.com/avatar.jpg');

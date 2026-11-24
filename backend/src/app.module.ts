@@ -9,7 +9,6 @@ import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { PrismaModule } from './database/prisma.module';
 import { SupabaseModule } from './infrastructure/supabase/supabase.module';
 import { RabbitMQModule } from './infrastructure/rabbitmq/rabbitmq.module';
-import { OutboxModule } from './infrastructure/outbox/outbox.module';
 import { EmailModule } from './infrastructure/email/email.module';
 import { CacheModule } from '@nestjs/cache-manager';
 import { JobCacheModule } from './infrastructure/cache/job-cache.module';
@@ -31,7 +30,6 @@ import { RecruitersModule } from './modules/recruiters/recruiters.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { OffersModule } from './modules/offers/offers.module';
 import { BillingModule } from './modules/billing/billing.module';
-import { InternalModule } from './modules/internal/internal.module';
 import { CandidateInsightsModule } from './modules/candidate-insights/candidate-insights.module';
 import { ContractsModule } from './modules/contracts/contracts.module';
 import { PoliciesModule } from './modules/policies/policies.module';
@@ -75,7 +73,6 @@ import { DisputesModule } from './modules/disputes/disputes.module';
     PrismaModule,
     SupabaseModule,
     RabbitMQModule,
-    OutboxModule,
     EmailModule,
     CompaniesModule,
     DepartmentsModule,
@@ -94,7 +91,6 @@ import { DisputesModule } from './modules/disputes/disputes.module';
     AdminModule,
     OffersModule,
     BillingModule,
-    InternalModule,
     CandidateInsightsModule,
     ContractsModule,
     PoliciesModule,

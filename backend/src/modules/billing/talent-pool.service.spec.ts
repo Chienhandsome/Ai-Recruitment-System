@@ -32,6 +32,9 @@ describe('TalentPoolService paid visibility and contact privacy', () => {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({}),
       },
+      packageEntitlement: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
     };
     prisma.$transaction = jest.fn(async (fn: (tx: typeof prisma) => unknown) =>
       fn(prisma),
@@ -40,11 +43,6 @@ describe('TalentPoolService paid visibility and contact privacy', () => {
       assertTalentPool: jest
         .fn()
         .mockResolvedValue({ entitlementId: 'hr-ent', cvUnlockRemaining: 2 }),
-      consumeQuotaAtomically: jest.fn().mockResolvedValue({
-        reused: false,
-        usage: { entitlementId: 'hr-ent' },
-      }),
-      refundQuotaForRequest: jest.fn().mockResolvedValue(undefined),
     };
     service = new TalentPoolService(prisma, entitlements);
   });
@@ -80,10 +78,13 @@ describe('TalentPoolService paid visibility and contact privacy', () => {
       skip: 20,
       take: 20,
     });
-    // Live candidate package = snapshot kept in sync from billing-service events.
-    expect(eligibility).toMatchObject({
-      jobSeekingUntil: { gt: new Date() },
-      jobSeekingEntitlementId: { not: null },
+    expect(eligibility.jobSeekingEntitlement).toMatchObject({
+      is: {
+        status: 'ACTIVE',
+        jobSeekingAccess: true,
+        endsAt: { gt: new Date() },
+        package: { audience: 'CANDIDATE' },
+      },
     });
     expect(result.data[0].contact).toBeNull();
     expect(JSON.stringify(result.data)).not.toContain('private@example.com');
@@ -103,7 +104,7 @@ describe('TalentPoolService paid visibility and contact privacy', () => {
         where: { id: 'candidate', ...talentPoolVisibilityWhere(new Date()) },
       }),
     );
-    expect(entitlements.consumeQuotaAtomically).not.toHaveBeenCalled();
+    expect(prisma.packageEntitlement.updateMany).not.toHaveBeenCalled();
   });
 
   it('redacts contacts embedded in list and detail fields until this HR unlocks the profile', async () => {
@@ -148,60 +149,45 @@ describe('TalentPoolService paid visibility and contact privacy', () => {
     expect(privateProfile.professionalSummary).toContain('private@example.com');
   });
 
-  it('refunds the quota if the candidate withdraws before the unlock is recorded', async () => {
+  it('does not debit quota if the candidate withdraws before the unlock transaction', async () => {
     prisma.candidateProfile.findFirst
       .mockResolvedValueOnce(profile)
       .mockResolvedValueOnce(null);
     await expect(service.unlock('hr', 'candidate')).rejects.toThrow(
       NotFoundException,
     );
-    expect(prisma.cvUnlock.create).not.toHaveBeenCalled();
-    expect(entitlements.refundQuotaForRequest).toHaveBeenCalledWith({
-      userId: 'hr',
-      requestId: 'cv-unlock:hr:candidate',
-      quotaField: 'cvUnlockRemaining',
-    });
+    expect(prisma.packageEntitlement.updateMany).not.toHaveBeenCalled();
   });
 
   it('does not charge twice for a previously unlocked profile', async () => {
     prisma.cvUnlock.findUnique.mockResolvedValue({ id: 'existing' });
     const result = await service.unlock('hr', 'candidate');
     expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(entitlements.consumeQuotaAtomically).not.toHaveBeenCalled();
     expect(result.contact?.email).toBe(profile.email);
   });
 
-  it('checks HR expiry and debits quota once (idempotent requestId) before exposing contact', async () => {
+  it('checks HR expiry and debits quota atomically before exposing contact', async () => {
     prisma.cvUnlock.findUnique
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: 'unlock' });
     const result = await service.unlock('hr', 'candidate');
-    // billing-service enforces ACTIVE, window, talentPoolAccess and quota > 0.
-    expect(entitlements.consumeQuotaAtomically).toHaveBeenCalledWith({
-      userId: 'hr',
-      audience: 'EMPLOYER',
-      featureCode: 'CV_UNLOCK',
-      requestId: 'cv-unlock:hr:candidate',
-      quotaField: 'cvUnlockRemaining',
-      refType: 'candidate_profile',
-      refId: 'candidate',
-      requireTalentPoolAccess: true,
-    });
-    expect(prisma.cvUnlock.create).toHaveBeenCalledWith({
-      data: {
-        entitlementId: 'hr-ent',
-        unlockedByUserId: 'hr',
-        candidateProfileId: 'candidate',
+    expect(prisma.packageEntitlement.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'hr-ent',
+        status: 'ACTIVE',
+        startsAt: { lte: new Date() },
+        endsAt: { gt: new Date() },
+        talentPoolAccess: true,
+        cvUnlockRemaining: { gt: 0 },
       },
+      data: { cvUnlockRemaining: { decrement: 1 } },
     });
-    expect(entitlements.refundQuotaForRequest).not.toHaveBeenCalled();
+    expect(prisma.cvUnlock.create).toHaveBeenCalledTimes(1);
     expect(result.contact?.phone).toBe(profile.phone);
   });
 
   it('keeps contact hidden and creates no unlock when quota is exhausted concurrently', async () => {
-    entitlements.consumeQuotaAtomically.mockRejectedValue(
-      new ForbiddenException('Không còn lượt mở khóa CV.'),
-    );
+    prisma.packageEntitlement.updateMany.mockResolvedValue({ count: 0 });
     await expect(service.unlock('hr', 'candidate')).rejects.toThrow(
       ForbiddenException,
     );
@@ -211,6 +197,7 @@ describe('TalentPoolService paid visibility and contact privacy', () => {
   it('returns the contact read inside the transaction without a fallible post-commit read', async () => {
     const tx = {
       candidateProfile: { findFirst: jest.fn().mockResolvedValue(profile) },
+      packageEntitlement: prisma.packageEntitlement,
       cvUnlock: {
         create: jest.fn().mockResolvedValue({ id: 'unlock' }),
         findUnique: jest.fn().mockResolvedValue({ id: 'unlock' }),
@@ -240,6 +227,7 @@ describe('TalentPoolService paid visibility and contact privacy', () => {
         candidateProfile: {
           findFirst: jest.fn().mockResolvedValueOnce(profile),
         },
+        packageEntitlement: prisma.packageEntitlement,
         cvUnlock: prisma.cvUnlock,
       };
       const error = new Error('Contact read unavailable');
@@ -259,9 +247,7 @@ describe('TalentPoolService paid visibility and contact privacy', () => {
         failure === 'withdrawn' ? NotFoundException : error,
       );
       expect(committed).toBe(false);
-      expect(entitlements.consumeQuotaAtomically).toHaveBeenCalledTimes(1);
-      // Compensation: the quota debited in billing-service is given back.
-      expect(entitlements.refundQuotaForRequest).toHaveBeenCalledTimes(1);
+      expect(prisma.packageEntitlement.updateMany).toHaveBeenCalledTimes(1);
     },
   );
 });

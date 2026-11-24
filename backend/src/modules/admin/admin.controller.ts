@@ -30,7 +30,7 @@ import {
 } from './dto/update-admin-status.dto';
 import { AdminApplicationQueryDto } from './dto/admin-application.dto';
 import { AuditLogQueryDto } from './dto/audit-log-query.dto';
-import { BillingClient } from '../../infrastructure/billing/billing.client';
+import { BillingService } from '../billing/billing.service';
 import { UpdatePackageDto } from '../billing/dto/update-package.dto';
 import { PackageAudience } from '@prisma/client';
 
@@ -42,7 +42,7 @@ import { PackageAudience } from '@prisma/client';
 export class AdminController {
   constructor(
     private readonly adminService: AdminService,
-    private readonly billingClient: BillingClient,
+    private readonly billingService: BillingService,
   ) {}
 
   @Get('stats')
@@ -180,14 +180,14 @@ export class AdminController {
   @ApiQuery({ name: 'audience', required: false, enum: ['EMPLOYER', 'CANDIDATE'] })
   listPackages(@Query('audience') audience?: string) {
     if (audience === 'EMPLOYER') {
-      return this.billingClient.listPackages(PackageAudience.EMPLOYER, true);
+      return this.billingService.listPackages(PackageAudience.EMPLOYER, true);
     }
     if (audience === 'CANDIDATE') {
-      return this.billingClient.listPackages(PackageAudience.CANDIDATE, true);
+      return this.billingService.listPackages(PackageAudience.CANDIDATE, true);
     }
     return Promise.all([
-      this.billingClient.listPackages(PackageAudience.EMPLOYER, true),
-      this.billingClient.listPackages(PackageAudience.CANDIDATE, true),
+      this.billingService.listPackages(PackageAudience.EMPLOYER, true),
+      this.billingService.listPackages(PackageAudience.CANDIDATE, true),
     ]).then(([employer, candidate]) => [...employer, ...candidate]);
   }
 
@@ -197,7 +197,7 @@ export class AdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePackageDto,
   ) {
-    return this.billingClient.updatePackage(id, dto);
+    return this.billingService.updatePackage(id, dto);
   }
 
   @Get('applications')

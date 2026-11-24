@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import {
   Briefcase,
@@ -16,18 +16,21 @@ import {
   ShieldCheck,
   CheckCircle2,
   ChevronRight,
-  ExternalLink,
   Upload,
   UserCheck,
   TrendingUp,
-  AlertCircle,
-  HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { applicationStageLabels, applicationStageStyles } from "@/lib/application-stage";
 import type { CandidateDashboardResponse } from "@/lib/candidate-api";
 import { ResumeManagementModal } from "@/components/candidate/ResumeManagementModal";
+import { interviewTypeLabels, type InterviewType } from "@/lib/interview-api";
+import { formatDateTimeVN, formatDateVN, formatMoney, formatSalaryPeriod } from "@/lib/format";
+
+const interviewTypeLabel = (type: string) => interviewTypeLabels[type as InterviewType] ?? type;
+const applicationHref = (applicationId: string) =>
+  `/candidate/applications?applicationId=${encodeURIComponent(applicationId)}`;
 
 interface CandidateDashboardViewProps {
   data: CandidateDashboardResponse;
@@ -39,6 +42,8 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
 
   const nextInterview = upcomingInterviews.length > 0 ? upcomingInterviews[0] : null;
   const primaryOffer = activeOffers.length > 0 ? activeOffers[0] : null;
+  // The first interview is already in the banner; the sidebar lists the rest.
+  const laterInterviews = upcomingInterviews.slice(1);
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 font-sans">
@@ -66,10 +71,6 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                 <span>Độ uy tín: <strong className="text-white">{candidate.reliabilityScore}/100</strong></span>
               </div>
             )}
-            <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/10 border border-white/10 text-xs font-semibold">
-              <span className={`size-2.5 rounded-full ${candidate.jobSeekingEnabled ? "bg-emerald-400 animate-pulse" : "bg-slate-400"}`} />
-              <span>{candidate.jobSeekingEnabled ? "Đang bật tìm việc" : "Tìm việc tắt"}</span>
-            </div>
             <Button
               asChild
               className="rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-md"
@@ -100,7 +101,8 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                 {primaryOffer.companyName} đã gửi đề nghị tuyển dụng cho vị trí {primaryOffer.jobTitle}
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                Mức lương: <strong className="text-[#2563EB] font-bold">{primaryOffer.salary.toLocaleString("vi-VN")} {primaryOffer.currency}</strong>/{primaryOffer.salaryPeriod === "MONTHLY" ? "tháng" : "năm"}
+                Mức lương: <strong className="text-[#2563EB] font-bold">{formatMoney(primaryOffer.salary, primaryOffer.currency)}</strong>
+                {formatSalaryPeriod(primaryOffer.salaryPeriod) ? ` / ${formatSalaryPeriod(primaryOffer.salaryPeriod)}` : ""}
                 {primaryOffer.benefits ? ` • ${primaryOffer.benefits}` : ""}
               </p>
             </div>
@@ -109,7 +111,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
             asChild
             className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0"
           >
-            <Link href="/candidate/applications">
+            <Link href={applicationHref(primaryOffer.applicationId)}>
               Xem chi tiết đề nghị
               <ArrowRight className="size-3.5 ml-1.5" />
             </Link>
@@ -130,21 +132,14 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                 </span>
                 <span className="text-xs text-slate-500 flex items-center gap-1">
                   <Clock className="size-3" />
-                  {new Date(nextInterview.scheduledAt).toLocaleString("vi-VN", {
-                    weekday: "short",
-                    year: "numeric",
-                    month: "2-digit",
-                    day: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {formatDateTimeVN(nextInterview.scheduledAt)}
                 </span>
               </div>
               <h3 className="text-base font-bold text-[#1F2937] mt-1">
                 {nextInterview.title} • {nextInterview.companyName} ({nextInterview.jobTitle})
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                Thời lượng: {nextInterview.durationMinutes} phút • Định dạng: {nextInterview.type}
+                Thời lượng: {nextInterview.durationMinutes} phút • Hình thức: {interviewTypeLabel(nextInterview.type)}
               </p>
             </div>
           </div>
@@ -167,7 +162,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
               size="sm"
               className="rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold"
             >
-              <Link href="/candidate/applications">
+              <Link href={applicationHref(nextInterview.applicationId)}>
                 Chi tiết
                 <ArrowRight className="size-3.5 ml-1" />
               </Link>
@@ -177,7 +172,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
       )}
 
       {/* ─── KPI Stats Grid ─────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Card 1: Active Applications */}
         <Link href="/candidate/applications" className="group">
           <Card className="rounded-2xl border border-slate-200/80 bg-white hover:border-blue-400 hover:shadow-md transition-all duration-200">
@@ -200,7 +195,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
         </Link>
 
         {/* Card 2: Upcoming Interviews */}
-        <Link href="/candidate/applications" className="group">
+        <Link href="/candidate/applications?stage=INTERVIEW_SCHEDULED" className="group">
           <Card className="rounded-2xl border border-slate-200/80 bg-white hover:border-blue-400 hover:shadow-md transition-all duration-200">
             <CardContent className="p-5 flex items-center justify-between">
               <div className="space-y-1">
@@ -221,7 +216,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
         </Link>
 
         {/* Card 3: Pending Offers */}
-        <Link href="/candidate/applications" className="group">
+        <Link href="/candidate/applications?stage=OFFERED" className="group">
           <Card className="rounded-2xl border border-slate-200/80 bg-white hover:border-blue-400 hover:shadow-md transition-all duration-200">
             <CardContent className="p-5 flex items-center justify-between">
               <div className="space-y-1">
@@ -241,34 +236,25 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
           </Card>
         </Link>
 
-        {/* Card 4: Profile Completeness */}
-        <Link href="/candidate/profile" className="group">
-          <Card className="rounded-2xl border border-slate-200/80 bg-white hover:border-blue-400 hover:shadow-md transition-all duration-200">
-            <CardContent className="p-5 flex items-center justify-between">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-slate-500">Độ hoàn thiện hồ sơ</p>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-extrabold text-[#1F2937]">{profileCompleteness.score}%</span>
-                  <span className="text-xs text-slate-400">{profileCompleteness.score === 100 ? "Tối ưu" : "Cần hoàn thiện"}</span>
-                </div>
-                <p className="text-[11px] text-blue-600 font-medium group-hover:underline flex items-center gap-0.5">
-                  Cập nhật hồ sơ <ChevronRight className="size-3" />
-                </p>
-              </div>
-              <div className="p-3 rounded-2xl bg-emerald-50 text-emerald-600 group-hover:scale-105 transition-transform">
-                <ShieldCheck className="size-6" />
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
       </div>
 
       {/* ─── Main Content Grid: Left 2 Cols, Right 1 Col ─────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Left Column (Span 2) */}
         <div className="lg:col-span-2 space-y-8">
-          {/* Profile Completeness Checklist (if < 100%) */}
-          {profileCompleteness.score < 100 && (
+          {/* Profile completeness: compact when complete, checklist otherwise */}
+          {profileCompleteness.score >= 100 ? (
+            <Link
+              href="/candidate/profile"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 text-sm font-semibold text-emerald-800 hover:border-emerald-300"
+            >
+              <span className="flex items-center gap-2">
+                <CheckCircle2 className="size-4 text-emerald-600" />
+                Hồ sơ đã hoàn thiện 100% — sẵn sàng cho AI Matching
+              </span>
+              <ChevronRight className="size-4" />
+            </Link>
+          ) : (
             <Card className="rounded-2xl border border-blue-100 bg-[#EFF6FF]/60 shadow-2xs overflow-hidden">
               <CardHeader className="pb-3 border-b border-blue-100/80 bg-white/70">
                 <div className="flex items-center justify-between">
@@ -464,7 +450,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                             </span>
                             <span className="flex items-center gap-1">
                               <Clock className="size-3" />
-                              Ứng tuyển: {new Date(app.appliedAt).toLocaleDateString("vi-VN")}
+                              Ứng tuyển: {formatDateVN(app.appliedAt)}
                             </span>
                           </div>
                         </div>
@@ -479,7 +465,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                             className="rounded-xl text-xs font-semibold text-slate-600 hover:text-[#2563EB] hover:bg-blue-50"
                             asChild
                           >
-                            <Link href="/candidate/applications">
+                            <Link href={applicationHref(app.id)}>
                               Xem tiến trình
                               <ArrowRight className="size-3.5 ml-1" />
                             </Link>
@@ -496,17 +482,20 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
 
         {/* Right Column (Span 1) */}
         <div className="space-y-8">
-          {/* Upcoming Schedule Widget */}
+          {/* Upcoming Schedule Widget (hidden when the only interview is already in the banner) */}
+          {(upcomingInterviews.length === 0 || laterInterviews.length > 0) && (
           <Card className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
             <CardHeader className="pb-3 border-b border-slate-100">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-bold text-[#1F2937] flex items-center gap-2">
                   <Calendar className="size-4 text-[#2563EB]" />
-                  Lịch hẹn phỏng vấn
+                  {laterInterviews.length > 0 ? "Lịch phỏng vấn tiếp theo" : "Lịch hẹn phỏng vấn"}
                 </CardTitle>
-                <span className="text-xs text-slate-500 font-medium">
-                  {upcomingInterviews.length} lịch
-                </span>
+                {laterInterviews.length > 0 && (
+                  <span className="text-xs text-slate-500 font-medium">
+                    {laterInterviews.length} lịch
+                  </span>
+                )}
               </div>
             </CardHeader>
             <CardContent className="p-5">
@@ -520,7 +509,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {upcomingInterviews.map((int) => (
+                  {laterInterviews.map((int) => (
                     <div
                       key={int.id}
                       className="p-3.5 rounded-xl border border-blue-100 bg-[#EFF6FF]/50 space-y-2 hover:border-blue-300 transition-colors"
@@ -528,16 +517,16 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-xs font-bold text-[#1F2937] line-clamp-1">{int.title}</p>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-[#2563EB] shrink-0">
-                          {int.type}
+                          {interviewTypeLabel(int.type)}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 font-medium">{int.companyName}</p>
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                         <Clock className="size-3 text-[#2563EB]" />
                         <span>
-                          {new Date(int.scheduledAt).toLocaleString("vi-VN", {
-                            month: "numeric",
-                            day: "numeric",
+                          {formatDateTimeVN(int.scheduledAt, {
+                            day: "2-digit",
+                            month: "2-digit",
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
@@ -565,6 +554,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
               )}
             </CardContent>
           </Card>
+          )}
 
           {/* Talent Pool & Recruiter Visibility Card */}
           <Card className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">

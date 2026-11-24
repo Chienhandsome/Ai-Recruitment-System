@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { requireProfile } from '@/lib/server-profile';
-import { getCandidateDashboard } from '@/lib/candidate-api';
+import { CandidateApiError, getCandidateDashboard } from '@/lib/candidate-api';
 import { CandidateDashboardView } from '@/components/candidate/dashboard/CandidateDashboardView';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,27 @@ export const metadata: Metadata = {
   title: 'Tổng quan bảng điều khiển | SmartRecruit AI',
   description: 'Trung tâm tổng hợp tiến trình ứng tuyển, lịch phỏng vấn và độ hoàn thiện hồ sơ ứng viên.',
 };
+
+/**
+ * Message shown to the candidate. Technical details ("fetch failed", stack
+ * traces, upstream messages) only go to the server log.
+ */
+function dashboardErrorMessage(error: unknown): string {
+  if (error instanceof CandidateApiError) {
+    if (error.status === 403) {
+      return 'Tài khoản của bạn hiện không có quyền xem bảng điều khiển này.';
+    }
+    if (error.status === 429) {
+      return 'Bạn thao tác hơi nhanh. Vui lòng đợi vài giây rồi thử lại.';
+    }
+    if (error.status >= 500) {
+      return 'Máy chủ đang gặp sự cố tạm thời. Vui lòng thử lại sau ít phút.';
+    }
+    return 'Không thể tải dữ liệu bảng điều khiển. Vui lòng thử lại.';
+  }
+  // fetch() rejects with a TypeError when the API cannot be reached at all.
+  return 'Không kết nối được tới máy chủ. Vui lòng kiểm tra mạng hoặc thử lại sau ít phút.';
+}
 
 export default async function CandidateDashboardPage() {
   await requireProfile('CANDIDATE');
@@ -27,10 +48,14 @@ export default async function CandidateDashboardPage() {
     redirect('/login?next=/candidate/dashboard');
   }
 
+  let dashboardData: Awaited<ReturnType<typeof getCandidateDashboard>>;
   try {
-    const dashboardData = await getCandidateDashboard(session.access_token);
-    return <CandidateDashboardView data={dashboardData} token={session.access_token} />;
+    dashboardData = await getCandidateDashboard(session.access_token);
   } catch (error) {
+    if (error instanceof CandidateApiError && error.status === 401) {
+      redirect('/login?next=/candidate/dashboard');
+    }
+    console.error('[candidate-dashboard] failed to load dashboard', error);
     return (
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 font-sans">
         <div className="max-w-md mx-auto text-center space-y-4 p-8 rounded-2xl bg-white border border-rose-100 shadow-sm">
@@ -38,9 +63,7 @@ export default async function CandidateDashboardPage() {
             <AlertCircle className="size-6" />
           </div>
           <h2 className="text-lg font-bold text-slate-800">Không thể tải bảng điều khiển</h2>
-          <p className="text-xs text-slate-500">
-            {error instanceof Error ? error.message : 'Đã có lỗi xảy ra khi đồng bộ dữ liệu. Vui lòng thử lại.'}
-          </p>
+          <p className="text-sm text-slate-600">{dashboardErrorMessage(error)}</p>
           <div className="flex items-center justify-center gap-3 pt-2">
             <Button asChild size="sm" className="rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold">
               <Link href="/candidate/dashboard">
@@ -56,4 +79,6 @@ export default async function CandidateDashboardPage() {
       </div>
     );
   }
+
+  return <CandidateDashboardView data={dashboardData} token={session.access_token} />;
 }

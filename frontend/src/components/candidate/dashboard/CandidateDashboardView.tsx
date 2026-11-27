@@ -53,11 +53,10 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EFF6FF] text-xs font-semibold text-[#2563EB] border border-blue-100">
-              <Sparkles className="size-3.5 text-amber-500" />
               <span>SmartRecruit AI Dashboard</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Xin chào, <span className="text-[#2563EB]">{candidate.fullName}</span>! 👋
+              Xin chào, <span className="text-[#2563EB]">{candidate.fullName}</span>
             </h1>
             <p className="text-sm text-slate-600 max-w-xl">
               {candidate.desiredTitle || "Ứng viên chuyên nghiệp"} • {candidate.email}

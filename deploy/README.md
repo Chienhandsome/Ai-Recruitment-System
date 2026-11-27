@@ -1,6 +1,6 @@
 # Deploy lên AWS (1 máy EC2)
 
-Toàn bộ backend chạy trên **một EC2 `t4g.small`** (2 vCPU, 2 GB RAM + 2 GB swap) ở region **Sydney (`ap-southeast-2`)** bằng Docker Compose. Frontend và interview-web giữ trên Vercel. Supabase chỉ còn dùng cho **Auth + Storage**. Dữ liệu nằm trong Postgres trên EC2, mỗi service một database.
+Toàn bộ backend chạy trên **một EC2 `t4g.small`** (2 vCPU, 2 GB RAM + 2 GB swap) ở region **Sydney (`ap-southeast-2`)** bằng Docker Compose. Frontend giữ trên Vercel, interview-web (trang tĩnh) giữ trên Render (`https://ai-recruitment-system-1har.onrender.com`). Supabase chỉ còn dùng cho **Auth + Storage**. Dữ liệu nằm trong Postgres trên EC2, mỗi service một database.
 
 **Vì sao Sydney, vì sao 1 máy small:**
 - Tài khoản AWS gói Free bị gán vùng Sydney. Dùng vùng khác (ví dụ Singapore, gần Supabase hơn) phải nâng cấp gói, nên không nâng cấp.
@@ -109,11 +109,11 @@ Làm theo thứ tự, chọn lúc không ai thao tác trên hệ thống cũ:
 1. **Làm mới dữ liệu.** Dữ liệu trên EC2 là bản chép tại thời điểm import. Dừng ghi trên Render rồi chạy lại `import-from-supabase.sh` (nó xoá và nạp lại các DB trên EC2).
 2. **Sửa `.env` trên EC2 rồi `docker compose -f docker-compose.prod.yml up -d`:**
    - Xoá hai dòng `INTERVIEW_SUPABASE_*` để interview-service dùng bảng thật.
-   - Đặt `INTERVIEW_WEB_ORIGIN` và `INTERVIEW_CORS_ORIGINS` đúng URL interview-web trên Vercel.
+   - Đặt `INTERVIEW_WEB_ORIGIN` và `INTERVIEW_CORS_ORIGINS` đúng URL interview-web (đã đặt là `https://ai-recruitment-system-1har.onrender.com`).
    - Quyết định `ALLOW_MOCK_PAYMENT`, bỏ `http://localhost:3000` khỏi `CORS_ORIGIN`.
-3. **Vercel**, đặt các biến sau rồi redeploy:
-   - `NEXT_PUBLIC_API_URL=https://api.<ip>.sslip.io/api` cho frontend.
-   - `INTERVIEW_WEB_API_URL=https://interview.<ip>.sslip.io` cho interview-web.
+3. **Đổi địa chỉ API ở hai nơi rồi redeploy:**
+   - **Vercel** (frontend): `NEXT_PUBLIC_API_URL=https://api.<ip>.sslip.io/api`.
+   - **Render** (interview-web, trang tĩnh): `INTERVIEW_WEB_API_URL=https://interview.<ip>.sslip.io`. Biến này được nướng vào bản build nên phải build lại.
 4. **PayOS:** webhook đổi sang `https://api.<ip>.sslip.io/api/billing/webhook/payos`.
 5. Thử đăng nhập và các luồng chính trên giao diện thật, rồi mới tạm dừng Render.
 

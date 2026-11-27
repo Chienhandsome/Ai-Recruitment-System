@@ -69,6 +69,7 @@ nano .env
 - Đặt file key Google Speech vào `deploy/secrets/google-credentials.json` (tuỳ chọn).
 - **Giai đoạn thử (trước khi chuyển hẳn):** để trống `INTERVIEW_SUPABASE_URL=` và `INTERVIEW_SUPABASE_SERVICE_ROLE_KEY=`. Khi đó interview-service dùng file SQLite riêng, không đụng bảng `online_interviews` thật mà Render vẫn đang dùng (tránh gửi trùng callback). Xoá hai dòng này khi chuyển hẳn.
 - `ALLOW_MOCK_PAYMENT=true` chỉ để thử thanh toán sandbox; đặt `false` nếu muốn dùng PayOS thật.
+- **Giai đoạn thử: để trống `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`.** Có khoá thì billing-service luôn tạo link thanh toán PayOS thật (trang `pay.payos.vn`), bỏ qua sandbox. Điền khoá vào ở bước chuyển hẳn, nếu cần thanh toán thật.
 - `CORS_ORIGIN` đang có thêm `http://localhost:3000` để thử frontend chạy trên máy phát triển; bỏ khi chuyển hẳn.
 
 ## 4. Chuyển dữ liệu từ Supabase và khởi động

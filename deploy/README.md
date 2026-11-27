@@ -46,13 +46,15 @@ Không dùng (đắt): NAT Gateway, ALB, RDS, EKS, Elastic IP không gắn máy.
 
 ## 2. Cài đặt máy (một lần)
 
+Repo GitHub là **private**, nên không `git clone` trên máy (sẽ phải để token trên máy chủ). Thay vào đó đóng gói code đã commit và gửi lên bằng `scp` (chạy trên máy phát triển, ở nhánh `feat/microservice-split`):
+
 ```bash
-ssh -i key.pem ubuntu@<IP>
-git clone <repo-url> app && cd app
-git checkout feat/microservice-split
-bash deploy/scripts/ec2-bootstrap.sh
-exit   # đăng nhập lại để nhận quyền docker
+git archive --format=tar.gz -o app.tar.gz HEAD backend services ai-service interview-service deploy infrastructure
+scp -i key.pem app.tar.gz ubuntu@<IP>:/home/ubuntu/
+ssh -i key.pem ubuntu@<IP> 'mkdir -p ~/app && tar xzf ~/app.tar.gz -C ~/app && rm ~/app.tar.gz && bash ~/app/deploy/scripts/ec2-bootstrap.sh'
 ```
+
+Lưu ý khi dùng Windows: OpenSSH báo `UNPROTECTED PRIVATE KEY FILE` nếu file `.pem` còn quyền cho nhóm khác. Sao chép file `.pem` sang một thư mục riêng rồi chạy `icacls <file> /inheritance:r` và `icacls <file> /grant:r "%USERNAME%:R"` trên bản sao. Cập nhật code về sau: tạo lại tarball, gửi lên, rồi chạy `bash ~/app/deploy/scripts/deploy.sh` (script tự bỏ qua bước `git pull` khi không có `.git`).
 
 ## 3. Cấu hình
 
@@ -65,6 +67,9 @@ nano .env
 - Thay `1-2-3-4` bằng IP public, dùng dấu gạch ngang. Ví dụ `api.13-250-10-7.sslip.io`.
 - Sinh mỗi secret bằng `openssl rand -hex 32`.
 - Đặt file key Google Speech vào `deploy/secrets/google-credentials.json` (tuỳ chọn).
+- **Giai đoạn thử (trước khi chuyển hẳn):** để trống `INTERVIEW_SUPABASE_URL=` và `INTERVIEW_SUPABASE_SERVICE_ROLE_KEY=`. Khi đó interview-service dùng file SQLite riêng, không đụng bảng `online_interviews` thật mà Render vẫn đang dùng (tránh gửi trùng callback). Xoá hai dòng này khi chuyển hẳn.
+- `ALLOW_MOCK_PAYMENT=true` chỉ để thử thanh toán sandbox; đặt `false` nếu muốn dùng PayOS thật.
+- `CORS_ORIGIN` đang có thêm `http://localhost:3000` để thử frontend chạy trên máy phát triển; bỏ khi chuyển hẳn.
 
 ## 4. Chuyển dữ liệu từ Supabase và khởi động
 
@@ -79,7 +84,7 @@ SUPABASE_DB_URL='postgresql://postgres.<ref>:<pw>@aws-0-<region>.pooler.supabase
 bash scripts/deploy.sh
 ```
 
-Script này build từng service (mất khoảng 10–15 phút lần đầu) rồi khởi động stack với DB trống. Không build lúc đang có người dùng.
+Script này build từng service (vài phút lần đầu) rồi khởi động stack với DB trống; core tự dựng schema trên DB trống. Không build lúc đang có người dùng. Chạy trong nền nếu SSH hay bị ngắt: `nohup bash scripts/deploy.sh > ~/build.log 2>&1 &`.
 
 Sau đó chạy lệnh import ở trên. Script import làm các việc sau:
 
@@ -96,14 +101,22 @@ curl https://api.<ip>.sslip.io/api/health
 docker compose -f docker-compose.prod.yml ps
 ```
 
-## 5. Trỏ frontend sang API mới
+## 5. Chuyển hẳn sang AWS (cutover)
 
-Trên Vercel, đặt các biến sau rồi redeploy:
+Làm theo thứ tự, chọn lúc không ai thao tác trên hệ thống cũ:
 
-- `NEXT_PUBLIC_API_URL=https://api.<ip>.sslip.io/api` cho frontend.
-- `INTERVIEW_WEB_API_URL=https://interview.<ip>.sslip.io` cho interview-web.
+1. **Làm mới dữ liệu.** Dữ liệu trên EC2 là bản chép tại thời điểm import. Dừng ghi trên Render rồi chạy lại `import-from-supabase.sh` (nó xoá và nạp lại các DB trên EC2).
+2. **Sửa `.env` trên EC2 rồi `docker compose -f docker-compose.prod.yml up -d`:**
+   - Xoá hai dòng `INTERVIEW_SUPABASE_*` để interview-service dùng bảng thật.
+   - Đặt `INTERVIEW_WEB_ORIGIN` và `INTERVIEW_CORS_ORIGINS` đúng URL interview-web trên Vercel.
+   - Quyết định `ALLOW_MOCK_PAYMENT`, bỏ `http://localhost:3000` khỏi `CORS_ORIGIN`.
+3. **Vercel**, đặt các biến sau rồi redeploy:
+   - `NEXT_PUBLIC_API_URL=https://api.<ip>.sslip.io/api` cho frontend.
+   - `INTERVIEW_WEB_API_URL=https://interview.<ip>.sslip.io` cho interview-web.
+4. **PayOS:** webhook đổi sang `https://api.<ip>.sslip.io/api/billing/webhook/payos`.
+5. Thử đăng nhập và các luồng chính trên giao diện thật, rồi mới tạm dừng Render.
 
-Webhook PayOS đổi sang `https://api.<ip>.sslip.io/api/billing/webhook/payos`.
+Thử trước khi chuyển hẳn: chạy frontend trên máy phát triển trỏ vào EC2 (cấu hình `frontend-ec2` trong `.claude/launch.json`, hoặc `NEXT_PUBLIC_API_URL=https://api.<ip>.sslip.io/api npm --prefix frontend run dev`), mở http://localhost:3000.
 
 ## 6. Vận hành
 

@@ -216,8 +216,12 @@ services:
       INTERVIEW_LLM_MODEL: ${INTERVIEW_LLM_MODEL:-gemini-2.5-flash-lite}
       INTERVIEW_CORS_ORIGINS: ${INTERVIEW_CORS_ORIGINS:?set INTERVIEW_CORS_ORIGINS}
       INTERVIEW_WEB_ORIGIN: ${INTERVIEW_WEB_ORIGIN:?set INTERVIEW_WEB_ORIGIN}
-      SUPABASE_URL: ${SUPABASE_URL}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      # interview-service stores interviews in Supabase (online_interviews), which the Render
+      # deployment also uses. Until Render is switched off set INTERVIEW_SUPABASE_URL= and
+      # INTERVIEW_SUPABASE_SERVICE_ROLE_KEY= (empty) in .env: it then uses its own SQLite file
+      # and cannot touch real interviews. After cutover remove both lines.
+      SUPABASE_URL: ${INTERVIEW_SUPABASE_URL-${SUPABASE_URL}}
+      SUPABASE_SERVICE_ROLE_KEY: ${INTERVIEW_SUPABASE_SERVICE_ROLE_KEY-${SUPABASE_SERVICE_ROLE_KEY}}
       SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
       SUPABASE_INTERVIEW_BUCKET: ${SUPABASE_INTERVIEW_BUCKET:-interview-videos}
       INTERVIEW_DATABASE_PATH: /app/data/interviews.sqlite3

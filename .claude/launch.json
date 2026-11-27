@@ -7,6 +7,13 @@
       "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
       "env": { "NEXT_PUBLIC_API_URL": "http://127.0.0.1:8088/api" },
       "port": 3000
+    },
+    {
+      "name": "frontend-ec2",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "env": { "NEXT_PUBLIC_API_URL": "https://api.54-153-197-158.sslip.io/api" },
+      "port": 3000
     }
   ]
 }

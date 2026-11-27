@@ -67,10 +67,10 @@ nano .env
 - Thay `1-2-3-4` bằng IP public, dùng dấu gạch ngang. Ví dụ `api.13-250-10-7.sslip.io`.
 - Sinh mỗi secret bằng `openssl rand -hex 32`.
 - Đặt file key Google Speech vào `deploy/secrets/google-credentials.json` (tuỳ chọn).
-- **Giai đoạn thử (trước khi chuyển hẳn):** để trống `INTERVIEW_SUPABASE_URL=` và `INTERVIEW_SUPABASE_SERVICE_ROLE_KEY=`. Khi đó interview-service dùng file SQLite riêng, không đụng bảng `online_interviews` thật mà Render vẫn đang dùng (tránh gửi trùng callback). Xoá hai dòng này khi chuyển hẳn.
+- **Giữ `INTERVIEW_SUPABASE_SERVICE_ROLE_KEY=` để trống.** Khi đó interview-service lưu phỏng vấn vào file SQLite riêng và ghi hình vào ổ của máy này, không đụng bảng `online_interviews` trên Supabase (Render vẫn dùng bảng đó). `SUPABASE_URL` vẫn phải có để gửi OTP qua Supabase Auth. Không đặt `INTERVIEW_SUPABASE_URL` trống, vì OTP sẽ không chạy.
 - `ALLOW_MOCK_PAYMENT=true` chỉ để thử thanh toán sandbox; đặt `false` nếu muốn dùng PayOS thật.
-- **Giai đoạn thử: để trống `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`.** Có khoá thì billing-service luôn tạo link thanh toán PayOS thật (trang `pay.payos.vn`), bỏ qua sandbox. Điền khoá vào ở bước chuyển hẳn, nếu cần thanh toán thật.
-- `CORS_ORIGIN` đang có thêm `http://localhost:3000` để thử frontend chạy trên máy phát triển; bỏ khi chuyển hẳn.
+- **Để trống `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` nếu demo bằng thanh toán sandbox.** Có khoá thì billing-service luôn tạo link thanh toán PayOS thật (trang `pay.payos.vn`), bỏ qua sandbox. Khi để trống thì không cần đổi webhook PayOS.
+- `http://localhost:3000` vẫn được phép gọi API dù không có trong `CORS_ORIGIN`, vì code của core và interview-service có sẵn danh sách origin mặc định cho máy phát triển.
 
 ## 4. Chuyển dữ liệu từ Supabase và khởi động
 
@@ -106,16 +106,13 @@ docker compose -f docker-compose.prod.yml ps
 
 Làm theo thứ tự, chọn lúc không ai thao tác trên hệ thống cũ:
 
-1. **Làm mới dữ liệu.** Dữ liệu trên EC2 là bản chép tại thời điểm import. Dừng ghi trên Render rồi chạy lại `import-from-supabase.sh` (nó xoá và nạp lại các DB trên EC2).
-2. **Sửa `.env` trên EC2 rồi `docker compose -f docker-compose.prod.yml up -d`:**
-   - Xoá hai dòng `INTERVIEW_SUPABASE_*` để interview-service dùng bảng thật.
-   - Đặt `INTERVIEW_WEB_ORIGIN` và `INTERVIEW_CORS_ORIGINS` đúng URL interview-web (đã đặt là `https://ai-recruitment-system-1har.onrender.com`).
-   - Quyết định `ALLOW_MOCK_PAYMENT`, bỏ `http://localhost:3000` khỏi `CORS_ORIGIN`.
+1. **Dữ liệu.** Nếu cần giữ dữ liệu thật, dừng ghi trên Render rồi chạy lại `import-from-supabase.sh` (nó xoá và nạp lại các DB trên EC2). Nếu sẽ tạo dữ liệu mới để demo thì bỏ qua bước này và dùng `reset-demo-data.sh` (mục 6.1).
+2. **Cấu hình trên EC2** (đã làm xong cho stack hiện tại): interview-service dùng SQLite riêng (xem mục 3), `INTERVIEW_WEB_ORIGIN` và `INTERVIEW_CORS_ORIGINS` đã có URL interview-web `https://ai-recruitment-system-1har.onrender.com`, thanh toán sandbox (`ALLOW_MOCK_PAYMENT=true`, khoá PayOS để trống).
 3. **Đổi địa chỉ API ở hai nơi rồi redeploy:**
    - **Vercel** (frontend): `NEXT_PUBLIC_API_URL=https://api.<ip>.sslip.io/api`.
    - **Render** (interview-web, trang tĩnh): `INTERVIEW_WEB_API_URL=https://interview.<ip>.sslip.io`. Biến này được nướng vào bản build nên phải build lại.
-4. **PayOS:** webhook đổi sang `https://api.<ip>.sslip.io/api/billing/webhook/payos`.
-5. Thử đăng nhập và các luồng chính trên giao diện thật, rồi mới tạm dừng Render.
+4. **PayOS:** chỉ khi dùng thanh toán thật (điền khoá PayOS), đổi webhook sang `https://api.<ip>.sslip.io/api/billing/webhook/payos`. Demo bằng sandbox thì bỏ qua.
+5. Thử đăng nhập và các luồng chính trên giao diện thật. Render có thể để chạy làm bản dự phòng đến hết buổi bảo vệ.
 
 Thử trước khi chuyển hẳn: chạy frontend trên máy phát triển trỏ vào EC2 (cấu hình `frontend-ec2` trong `.claude/launch.json`, hoặc `NEXT_PUBLIC_API_URL=https://api.<ip>.sslip.io/api npm --prefix frontend run dev`), mở http://localhost:3000.
 
@@ -131,6 +128,23 @@ Thử trước khi chuyển hẳn: chạy frontend trên máy phát triển tr�
 | Xem hàng đợi RabbitMQ | `docker compose -f docker-compose.prod.yml exec rabbitmq rabbitmqctl list_queues name messages consumers` |
 | RabbitMQ UI (mặc định tắt để tiết kiệm ~35 MB) | Bật: `docker compose -f docker-compose.prod.yml exec rabbitmq rabbitmq-plugins enable rabbitmq_management`, rồi `ssh -L 15672:127.0.0.1:15672 ubuntu@<IP>` và mở http://localhost:15672 (user `app`, mật khẩu `RABBITMQ_PASSWORD`). Tắt lại: `... rabbitmq-plugins disable rabbitmq_management` |
 | Tạm tắt cho đỡ tốn | Stop instance trong console. Lưu ý IP public đổi sau khi start lại, phải sửa `.env` và Vercel |
+
+### 6.1 Xoá dữ liệu để demo
+
+Chạy trên EC2, ở thư mục `~/app/deploy`:
+
+```bash
+bash scripts/reset-demo-data.sh --dry-run   # chỉ in kế hoạch và số dòng, không đổi gì
+bash scripts/reset-demo-data.sh             # hỏi gõ RESET; thêm --yes khi chạy không có terminal
+```
+
+Script tự backup lên S3 trước (bỏ bằng `--no-backup`), dừng các service, rồi:
+
+- **Xoá:** mọi dữ liệu người dùng tạo ra trong `core_db` (hồ sơ, CV, tin tuyển dụng, đơn ứng tuyển, phỏng vấn, hợp đồng, khiếu nại…), mọi tài khoản **trừ ADMIN**, đơn hàng và quyền lợi gói trong `billing_db`, thông báo, hàng đợi RabbitMQ, cache Redis, dữ liệu interview-service và file upload cục bộ của core.
+- **Giữ:** danh mục (kỹ năng, nhóm kỹ năng, bí danh kỹ năng, nhóm nghề, chính sách hệ thống, vai trò), danh mục gói dịch vụ, tài khoản ADMIN và lịch sử migration. Không có ADMIN thì script từ chối chạy (`--allow-no-admin` để bỏ qua).
+- **Không đụng tới Supabase:** tài khoản trong Auth, file trong Storage và bảng `online_interviews` cũ. Muốn sạch hoàn toàn thì xoá tay trên dashboard Supabase.
+
+Nếu script dừng giữa chừng sau khi đã dừng service, nó tự khởi động lại các service.
 
 ## 7. Chạy stack microservice trên máy dev (Windows)
 

@@ -126,7 +126,7 @@ Thử trước khi chuyển hẳn: chạy frontend trên máy phát triển tr�
 | Cập nhật code | `bash ~/app/deploy/scripts/deploy.sh` |
 | Xem log | `docker compose -f docker-compose.prod.yml logs -f core-service` |
 | Backup thủ công | `bash ~/app/deploy/scripts/backup.sh` |
-| Backup hằng ngày | `crontab -e` → `30 19 * * * /home/ubuntu/app/deploy/scripts/backup.sh >> /home/ubuntu/backup.log 2>&1` |
+| Backup hằng ngày | `crontab -e` → `30 19 * * * /bin/bash /home/ubuntu/app/deploy/scripts/backup.sh >> /home/ubuntu/backup.log 2>&1` (19:30 UTC = 02:30 giờ Việt Nam). Cần đặt `BACKUP_S3_BUCKET` và `AWS_DEFAULT_REGION` trong `deploy/.env` |
 | Xem RAM | `free -m` (xem cột swap), `docker stats --no-stream` |
 | Xem hàng đợi RabbitMQ | `docker compose -f docker-compose.prod.yml exec rabbitmq rabbitmqctl list_queues name messages consumers` |
 | RabbitMQ UI (mặc định tắt để tiết kiệm ~35 MB) | Bật: `docker compose -f docker-compose.prod.yml exec rabbitmq rabbitmq-plugins enable rabbitmq_management`, rồi `ssh -L 15672:127.0.0.1:15672 ubuntu@<IP>` và mở http://localhost:15672 (user `app`, mật khẩu `RABBITMQ_PASSWORD`). Tắt lại: `... rabbitmq-plugins disable rabbitmq_management` |

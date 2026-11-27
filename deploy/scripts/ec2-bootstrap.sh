@@ -3,7 +3,7 @@
 #   curl -fsSL <raw url> | bash     or     bash deploy/scripts/ec2-bootstrap.sh
 set -euo pipefail
 
-# 2 GB swap: building the NestJS images on a 4 GB host needs headroom.
+# 2 GB swap: the t4g.small host has only 2 GB RAM; swap absorbs spikes and image builds.
 if ! swapon --show | grep -q /swapfile; then
   sudo fallocate -l 2G /swapfile
   sudo chmod 600 /swapfile

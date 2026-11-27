@@ -1,4 +1,8 @@
-# Production stack for a single EC2 host (t4g.medium, 4 GB RAM + 2 GB swap).
+# Production stack for a single EC2 host (t4g.small: 2 vCPU, 2 GB RAM + 2 GB swap).
+#
+# Memory: all containers together use ~0.86-0.90 GB when idle (measured). The mem_limit values
+# are per-container ceilings; their sum is higher than the host RAM on purpose: a runaway
+# container is restarted alone and the 2 GB swap absorbs short spikes.
 #
 #   cd deploy
 #   cp .env.prod.example .env      # fill in secrets
@@ -34,9 +38,9 @@ services:
     command:
       - postgres
       - -c
-      - shared_buffers=128MB
+      - shared_buffers=64MB
       - -c
-      - max_connections=100
+      - max_connections=50
       - -c
       - work_mem=4MB
     volumes:
@@ -51,10 +55,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    mem_limit: 512m
+    mem_limit: 256m
 
   rabbitmq:
-    image: rabbitmq:3-management-alpine
+    image: rabbitmq:3-alpine
     <<: [*restart, *logging]
     hostname: rabbitmq
     environment:
@@ -63,14 +67,16 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     ports:
-      # Management UI via SSH tunnel only: ssh -L 15672:127.0.0.1:15672 ...
+      # The management UI is NOT enabled by default (saves ~35 MB). To look at queues enable it
+      # temporarily (see deploy/README.md) and open it through an SSH tunnel:
+      #   ssh -L 15672:127.0.0.1:15672 ubuntu@<IP>
       - "127.0.0.1:15672:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 15s
       timeout: 10s
       retries: 5
-    mem_limit: 384m
+    mem_limit: 192m
 
   redis:
     image: redis:7-alpine
@@ -81,7 +87,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
-    mem_limit: 64m
+    mem_limit: 48m
 
   # ------------------------------------------------------------- services
   core-service:
@@ -95,7 +101,7 @@ services:
     environment:
       PORT: 3001
       NODE_ENV: production
-      NODE_OPTIONS: --max-old-space-size=448
+      NODE_OPTIONS: --max-old-space-size=384
       DATABASE_URL: postgresql://core_svc:${CORE_DB_PASSWORD}@postgres:5432/core_db?connection_limit=10
       DIRECT_URL: postgresql://core_svc:${CORE_DB_PASSWORD}@postgres:5432/core_db
       RABBITMQ_URL: *rabbitmq-url
@@ -126,7 +132,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
     volumes:
       - core_uploads:/app/uploads
-    mem_limit: 640m
+    mem_limit: 512m
 
   notification-service:
     build: ../services/notification-service
@@ -138,14 +144,14 @@ services:
     environment:
       PORT: 3010
       NODE_ENV: production
-      NODE_OPTIONS: --max-old-space-size=160
+      NODE_OPTIONS: --max-old-space-size=128
       DATABASE_URL: postgresql://notification_svc:${NOTIFICATION_DB_PASSWORD}@postgres:5432/notification_db?connection_limit=5
       RABBITMQ_URL: *rabbitmq-url
       SUPABASE_URL: ${SUPABASE_URL}
       SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
       CORS_ORIGIN: ${CORS_ORIGIN}
-    mem_limit: 224m
+    mem_limit: 192m
 
   billing-service:
     build: ../services/billing-service
@@ -157,7 +163,7 @@ services:
     environment:
       PORT: 3020
       NODE_ENV: production
-      NODE_OPTIONS: --max-old-space-size=192
+      NODE_OPTIONS: --max-old-space-size=160
       DATABASE_URL: postgresql://billing_svc:${BILLING_DB_PASSWORD}@postgres:5432/billing_db?connection_limit=5
       RABBITMQ_URL: *rabbitmq-url
       CORE_SERVICE_URL: http://core-service:3001
@@ -170,7 +176,7 @@ services:
       PAYOS_API_KEY: ${PAYOS_API_KEY:-}
       PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
       CORS_ORIGIN: ${CORS_ORIGIN}
-    mem_limit: 256m
+    mem_limit: 224m
 
   ai-service:
     build:
@@ -198,7 +204,7 @@ services:
       MODAL_EMBEDDING_URL: ${MODAL_EMBEDDING_URL:-}
       MODAL_PROXY_TOKEN_ID: ${MODAL_PROXY_TOKEN_ID:-}
       MODAL_PROXY_TOKEN_SECRET: ${MODAL_PROXY_TOKEN_SECRET:-}
-    mem_limit: 768m
+    mem_limit: 640m
 
   interview-service:
     build: ../interview-service
@@ -235,7 +241,7 @@ services:
       - interview_media:/app/private-media
       # Put the Google service-account key at deploy/secrets/google-credentials.json.
       - ./secrets:/run/secrets:ro
-    mem_limit: 256m
+    mem_limit: 192m
 
   # -------------------------------------------------------------- gateway
   # The only container with public ports. Automatic HTTPS (Let's Encrypt) for
@@ -263,7 +269,7 @@ services:
       - ../infrastructure/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    mem_limit: 96m
+    mem_limit: 64m
 
 volumes:
   postgres_data:

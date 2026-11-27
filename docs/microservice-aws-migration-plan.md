@@ -1,7 +1,7 @@
 # Kế hoạch tách Microservice và chuyển deploy sang AWS
 
-> Ràng buộc chính: **100 USD credit AWS**. Mọi lựa chọn bên dưới ưu tiên chi phí cố định thấp.
-> Ngày lập: 24/11/2026.
+> Ràng buộc chính: **credit AWS** (ban đầu tính theo 100 USD; tài khoản thực tế có **160 USD**). Mọi lựa chọn bên dưới ưu tiên chi phí cố định thấp.
+> Ngày lập: 24/11/2026. **Cập nhật 27/11/2026:** tài khoản gói Free bị gán vùng **Sydney** và chỉ tạo được máy nhỏ, nên chốt **1 EC2 `t4g.small` ở Sydney** (xem mục 2.1 và 5).
 
 ## 1. Hiện trạng
 
@@ -20,23 +20,23 @@ Vấn đề: backend là **modular monolith**. 14 cặp domain bị nối bằng
 - Đã có bảng outbox/inbox: `ContractSignedOutbox`, `OfferAcceptedOutbox`, `RecruitmentContractInbox`, `ContractAcceptedOffer`.
 - Xác thực JWT dùng `supabase.auth.getClaims()`. Hàm này kiểm tra chữ ký bằng JWKS nên mọi service có thể tự xác thực, không cần gọi về một auth service trung tâm.
 
-## 2. Kiến trúc đích trên AWS (tối ưu cho 100 USD)
+## 2. Kiến trúc đích trên AWS (tối ưu chi phí)
 
 ### 2.1 Các dịch vụ AWS sử dụng
 
 | Dịch vụ | Vai trò | Chi phí ước tính/tháng |
 |---|---|---|
-| **1 EC2 `t4g.medium`** (ARM, 2 vCPU, 4 GB RAM) | Chạy toàn bộ container bằng Docker Compose | ~25–31 USD tuỳ region |
+| **1 EC2 `t4g.small`** (ARM, 2 vCPU, 2 GB RAM + 2 GB swap), Sydney `ap-southeast-2` | Chạy toàn bộ container bằng Docker Compose | ~15–37 USD (giá t4g.small ở các nguồn tổng hợp khác nhau: 0,021 hoặc 0,050 USD/giờ) |
 | EBS gp3 30 GB | Ổ đĩa (code, Postgres data, RabbitMQ) | ~2.5–3 USD |
 | Public IPv4 / Elastic IP | Địa chỉ cố định | ~3.6 USD |
 | S3 | File CV, hợp đồng PDF, backup DB hằng ngày | < 1 USD |
 | AWS Budgets | Cảnh báo chi phí | Miễn phí |
-| **Tổng** | | **~32–38 USD/tháng** |
+| **Tổng** | | **~25–48 USD cho 34 ngày** |
 
-Hệ thống chỉ cần chạy **đến 31/12/2026** (bảo vệ xong đồ án). Từ cuối tháng 11 đến hết tháng 12 khoảng 5–6 tuần, bật 24/7 tốn khoảng **40–50 USD**, còn dư hơn một nửa credit. Phần dư dùng cho phát sinh (data transfer, chạy thử, dựng lại máy). Sau khi bảo vệ: chụp backup DB lên S3 rồi **terminate EC2, xoá EBS, release Elastic IP** để không bị trừ tiếp.
+Hệ thống chỉ cần chạy **đến 31/12/2026** (bảo vệ xong đồ án). Từ 27/11 đến hết tháng 12 là khoảng 34 ngày, bật 24/7 tốn khoảng **25–48 USD** trên 160 USD credit, còn dư nhiều để thêm máy thứ hai nếu cần. Phần dư dùng cho phát sinh (data transfer, chạy thử, dựng lại máy). Sau khi bảo vệ: chụp backup DB lên S3 rồi **terminate EC2, xoá EBS, release Elastic IP** để không bị trừ tiếp.
 
 > Các con số là ước tính on-demand. Kiểm tra lại giá theo region trước khi tạo tài nguyên.
-> Region gợi ý: `ap-southeast-1` (Singapore, gần VN, đắt hơn một chút) hoặc `us-east-1` (rẻ nhất, độ trễ cao hơn).
+> Region: **Sydney `ap-southeast-2`** (tài khoản chỉ dùng được vùng này; dùng vùng khác phải nâng cấp gói). Độ trễ đo từ máy phát triển: Singapore ~35 ms, Sydney ~236 ms, Oregon ~220 ms (nơi Render đang chạy). Supabase ở Singapore nên EC2 gọi Auth/Storage chậm thêm khoảng 90–100 ms mỗi lệnh, chấp nhận được cho buổi bảo vệ.
 
 ### 2.2 Những thứ KHÔNG dùng (vì đốt credit)
 
@@ -62,7 +62,7 @@ Thay thế: **Caddy** làm API gateway + HTTPS tự động (Let's Encrypt), Pos
                  Internet
                     │ HTTPS
           ┌─────────▼──────────┐
-Vercel ──►│  Caddy (gateway)   │  EC2 t4g.medium
+Vercel ──►│  Caddy (gateway)   │  EC2 t4g.small
 (Next.js) │  /api/identity/*   │
           │  /api/jobs/*       │
           │  /api/candidates/* │
@@ -142,7 +142,7 @@ Mục tiêu: hệ thống đã tách chạy trên AWS.
 1. Tạo AWS Budget: cảnh báo ở 20 / 50 / 80 USD.
 2. Viết `Dockerfile` cho backend và interview-service (ai-service đã có).
 3. Viết `deploy/docker-compose.prod.yml`: Caddy, backend, ai-service, interview-service, Postgres, RabbitMQ, Redis.
-4. Tạo EC2 t4g.medium (Ubuntu 24.04 ARM), Security Group chỉ mở 22 (IP của nhóm), 80, 443.
+4. Tạo EC2 t4g.small ở Sydney (Ubuntu 24.04 ARM), Security Group chỉ mở 22 (IP của nhóm), 80, 443.
 5. Migrate DB: `pg_dump` từ Supabase → restore vào Postgres container. Giữ Supabase Auth.
 6. Script backup `pg_dump` hằng ngày → S3 (IAM role cho EC2, không dùng access key).
 7. Cập nhật: SSH vào EC2 chạy `deploy/scripts/deploy.sh` (git pull, build từng image, `up -d`). Hướng dẫn đầy đủ: `deploy/README.md`.
@@ -183,27 +183,32 @@ Thứ tự: **identity → job → candidate → application**. Phần còn lạ
 - Log tập trung đơn giản (CloudWatch Agent, hoặc `docker logs` + log rotation để tiết kiệm).
 - Tài liệu kiến trúc + sơ đồ cho báo cáo đồ án.
 
-## 5. Ngân sách RAM trên t4g.medium (4 GB)
+## 5. Ngân sách RAM trên t4g.small (2 GB)
 
-| Container | RAM ước tính |
-|---|---|
-| 8 NestJS service (~120–180 MB mỗi cái) | ~1.2 GB |
-| ai-service (Python, embedding chạy trên Modal) | ~300 MB |
-| interview-runtime (Python) | ~150 MB |
-| Postgres | ~300–500 MB |
-| RabbitMQ | ~150 MB |
-| Redis (`maxmemory 25mb`) | ~30 MB |
-| Caddy | ~30 MB |
-| Hệ điều hành + Docker | ~400 MB |
-| **Tổng** | **~2.6–2.8 GB** (còn dư) + bật swap 2 GB phòng khi build |
+Số đo thật bằng `docker stats --no-stream` trên stack chạy local ngày 24/11 (chưa có tải, đã import dữ liệu):
 
-Lưu ý: image build ngay trên EC2 (không cần registry, 0$), lần lượt từng service và có swap 2 GB. ai-service dùng `requirements-deploy.txt` (bỏ torch, embedding trên Modal) nên nhẹ.
+| Container | RAM đo được (MiB) | mem_limit |
+|---|---|---|
+| core-service | 98 | 512m |
+| billing-service | 103 | 224m |
+| notification-service | 68 | 192m |
+| ai-service (Python, embedding trên Modal) | 285 | 640m |
+| interview-service (Python) | 69 | 192m |
+| Postgres | 65 | 256m |
+| RabbitMQ (bản có giao diện quản trị) | 153 | 192m (bản không có giao diện: đo lại 119 MiB, ít hơn ~35 MiB) |
+| Redis | 4 | 48m |
+| Caddy | 11 | 64m |
+| **Tổng container** | **~860–900** (đo lại sau khi chỉnh cấu hình: 902) | 2320m (giới hạn từng container, không phải mức dùng thật) |
+
+Cộng hệ điều hành và Docker (~450 MB) thì khoảng 1,3 GB trên ~1,9 GB RAM dùng được. Một lần xử lý CV (OCR) thêm khoảng 300 MB, còn swap 2 GB làm lưới an toàn. Mục tiêu chỉ là chạy ổn cho buổi bảo vệ, không cần chịu nhiều người dùng hay chấm hàng loạt CV.
+
+Lưu ý: image build ngay trên EC2 (không cần registry, 0$), lần lượt từng service (`deploy/scripts/deploy.sh`) và có swap 2 GB. ai-service dùng `requirements-deploy.txt` (bỏ torch, embedding trên Modal) nên nhẹ. Nếu thiếu RAM: thêm máy `t4g.small` thứ hai cùng AZ và chuyển ai-service sang đó (xem `deploy/README.md`, mục 8).
 
 ## 6. Rủi ro
 
 | Rủi ro | Giảm thiểu |
 |---|---|
-| Hết credit giữa chừng | Chỉ chạy đến 31/12 (~40–50 USD); Budget alarm 20/50/80 USD; terminate tài nguyên sau bảo vệ |
+| Hết credit giữa chừng | Chỉ chạy đến 31/12 (~25–48 USD trên 160 USD credit); Budget alarm 30/60/100 USD; terminate tài nguyên sau bảo vệ |
 | Một EC2 là điểm lỗi duy nhất | Chấp nhận cho đồ án; backup DB hằng ngày lên S3; có script dựng lại máy |
 | Mất nhất quán dữ liệu khi bỏ FK | Outbox + consumer idempotent (đã có inbox pattern); kiểm tra nghiệp vụ thay cho `RESTRICT` |
 | Migration dữ liệu lỗi | Chạy thử trên bản dump trước; giữ Supabase DB nguyên trạng đến khi xác nhận xong |
@@ -211,7 +216,7 @@ Lưu ý: image build ngay trên EC2 (không cần registry, 0$), lần lượt t
 
 ## 7. Quyết định cần chốt
 
-- Region: Singapore hay us-east-1.
+- ~~Region: Singapore hay us-east-1.~~ Đã chốt: Sydney (tài khoản gói Free chỉ dùng được vùng này).
 - Domain cho API (cần một tên miền hoặc dùng tạm `sslip.io`).
 - Frontend giữ Vercel hay chuyển Amplify.
 - Ai phụ trách từng service trong nhóm.

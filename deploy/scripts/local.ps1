@@ -39,17 +39,30 @@ function Invoke-Compose {
   } finally { Pop-Location }
 }
 
+# `docker info` writes to stderr when the daemon is down; with $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 turns that into a terminating error, so probe with 'Continue'.
+function Test-DockerRunning {
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    docker info 2>$null | Out-Null
+    return ($LASTEXITCODE -eq 0)
+  } catch {
+    return $false
+  } finally {
+    $ErrorActionPreference = $previous
+  }
+}
+
 function Assert-Docker {
-  docker info *> $null
-  if ($LASTEXITCODE -eq 0) { return }
+  if (Test-DockerRunning) { return }
   $desktop = 'C:\Program Files\Docker\Docker\Docker Desktop.exe'
   if (-not (Test-Path $desktop)) { throw 'Docker is not running and Docker Desktop was not found.' }
   Write-Step 'Starting Docker Desktop...'
   Start-Process $desktop
   for ($i = 0; $i -lt 60; $i++) {
     Start-Sleep -Seconds 3
-    docker info *> $null
-    if ($LASTEXITCODE -eq 0) { return }
+    if (Test-DockerRunning) { return }
   }
   throw 'Docker did not start within 3 minutes.'
 }
@@ -84,7 +97,7 @@ function Show-Urls {
   Write-Host 'Local microservice stack is up:' -ForegroundColor Green
   Write-Host '  API (gateway)      http://127.0.0.1:8088/api        health: /api/health'
   Write-Host '  Interview service  http://127.0.0.1:8089'
-  Write-Host "  RabbitMQ UI        http://127.0.0.1:15673           user: app  password: RABBITMQ_PASSWORD in deploy/.env.local-test"
+  Write-Host '  RabbitMQ queues    off-by-default UI; list queues with: docker compose ... exec rabbitmq rabbitmqctl list_queues (enable the UI: see deploy/README.md)'
   Write-Host '  Postgres           127.0.0.1:5434  user: postgres   DBs: core_db, billing_db, notification_db'
   Write-Host ''
   Write-Host 'Next: .\deploy\scripts\local.ps1 frontend   then open http://localhost:3000 (localhost, not 127.0.0.1)'

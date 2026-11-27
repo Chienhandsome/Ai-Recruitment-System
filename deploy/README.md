@@ -1,6 +1,11 @@
 # Deploy lên AWS (1 máy EC2)
 
-Toàn bộ backend chạy trên **một EC2 `t4g.medium`** bằng Docker Compose. Frontend và interview-web giữ trên Vercel. Supabase chỉ còn dùng cho **Auth + Storage**. Dữ liệu nằm trong Postgres trên EC2, mỗi service một database.
+Toàn bộ backend chạy trên **một EC2 `t4g.small`** (2 vCPU, 2 GB RAM + 2 GB swap) ở region **Sydney (`ap-southeast-2`)** bằng Docker Compose. Frontend và interview-web giữ trên Vercel. Supabase chỉ còn dùng cho **Auth + Storage**. Dữ liệu nằm trong Postgres trên EC2, mỗi service một database.
+
+**Vì sao Sydney, vì sao 1 máy small:**
+- Tài khoản AWS gói Free bị gán vùng Sydney. Dùng vùng khác (ví dụ Singapore, gần Supabase hơn) phải nâng cấp gói, nên không nâng cấp.
+- Độ trễ đo từ máy phát triển: Sydney ~236 ms, tương đương Oregon (~220 ms, nơi Render đang chạy). EC2 gọi Supabase (Singapore) chậm thêm khoảng 90–100 ms mỗi lệnh Auth/Storage, chấp nhận được cho buổi bảo vệ.
+- Mục tiêu chỉ là chạy ổn định đến hết 31/12 cho buổi bảo vệ, không cần chịu nhiều người dùng. Tất cả container dùng khoảng 0,86–0,90 GB RAM lúc rảnh (đo bằng `docker stats`), nên 2 GB RAM + swap là đủ.
 
 ```
 Vercel (Next.js) ──HTTPS──► Caddy :443 (api.<ip>.sslip.io)
@@ -13,23 +18,26 @@ core ◄──RabbitMQ (outbox / events)──► notification, billing, ai-serv
 
 ## Chi phí (trừ vào credit)
 
-| Thành phần | ~USD/tháng |
-|---|---|
-| EC2 t4g.medium on-demand | ~24–27 |
-| EBS gp3 30 GB | ~2,4 |
-| IPv4 public | ~3,6 |
-| S3 backup | < 0,1 |
+Credit hiện có: 160 USD. Ước tính cho 34 ngày (từ cuối tháng 11 đến hết 31/12). Giá t4g.small ở các nguồn tổng hợp không thống nhất (0,021 hoặc 0,050 USD/giờ), nên ghi cả hai mức; bạn đối chiếu lại bằng AWS Pricing Calculator.
+
+| Thành phần | Giá thấp | Giá cao |
+|---|---|---|
+| EC2 t4g.small (34 ngày) | ~17 | ~41 |
+| IPv4 public | ~4 | ~4 |
+| EBS gp3 30 GB | ~3,4 | ~3,4 |
+| S3 backup | < 0,1 | < 0,1 |
+| **Tổng** | **~25** | **~48** |
 
 Không dùng (đắt): NAT Gateway, ALB, RDS, EKS, Elastic IP không gắn máy.
 
 ## 0. Trước khi tạo máy
 
-1. **Billing → Budgets**: tạo budget 25 USD/tháng, cảnh báo email ở 20/50/80%.
-2. Chọn region gần (Singapore `ap-southeast-1`).
+1. **Billing → Budgets**: tạo budget theo tổng chi phí, cảnh báo email ở 30 / 60 / 100 USD.
+2. Region: **Asia Pacific (Sydney) `ap-southeast-2`** (tài khoản chỉ dùng được vùng này). Tạo mọi tài nguyên (EC2, S3 backup) ở vùng này.
 
 ## 1. Tạo EC2
 
-- AMI: **Ubuntu Server 24.04 LTS (arm64)**, type **t4g.medium**, ổ **gp3 30 GB**.
+- AMI: **Ubuntu Server 24.04 LTS (arm64)**, type **t4g.small**, ổ **gp3 30 GB**.
 - Key pair: tạo mới, tải file `.pem`.
 - Security Group:
   - 22/tcp: chỉ **My IP**
@@ -65,13 +73,21 @@ SUPABASE_DB_URL='postgresql://postgres.<ref>:<pw>@aws-0-<region>.pooler.supabase
   bash scripts/import-from-supabase.sh
 ```
 
-Script làm các việc sau:
+**Build trước, từng image một.** Máy chỉ có 2 GB RAM nên không build song song. Lần đầu tiên chạy:
 
-1. Build image và chạy migration của từng service.
-2. Copy dữ liệu từ Supabase: chỉ **đọc** Supabase, và chỉ copy những bảng mà DB đích có.
-3. Bật toàn bộ stack.
+```bash
+bash scripts/deploy.sh
+```
 
-Hệ thống mới chưa có dữ liệu cũ thì bỏ qua bước này, chạy `bash scripts/deploy.sh`.
+Script này build từng service (mất khoảng 10–15 phút lần đầu) rồi khởi động stack với DB trống. Không build lúc đang có người dùng.
+
+Sau đó chạy lệnh import ở trên. Script import làm các việc sau:
+
+1. Chờ migration của từng service chạy xong.
+2. Copy dữ liệu từ Supabase: chỉ **đọc** Supabase, và chỉ copy những bảng và cột mà DB đích có.
+3. Bật lại toàn bộ stack.
+
+Hệ thống mới chưa có dữ liệu cũ thì bỏ qua bước import.
 
 Kiểm tra:
 
@@ -97,7 +113,9 @@ Webhook PayOS đổi sang `https://api.<ip>.sslip.io/api/billing/webhook/payos`.
 | Xem log | `docker compose -f docker-compose.prod.yml logs -f core-service` |
 | Backup thủ công | `bash ~/app/deploy/scripts/backup.sh` |
 | Backup hằng ngày | `crontab -e` → `30 19 * * * /home/ubuntu/app/deploy/scripts/backup.sh >> /home/ubuntu/backup.log 2>&1` |
-| RabbitMQ UI | `ssh -L 15672:127.0.0.1:15672 ubuntu@<IP>` rồi mở http://localhost:15672 |
+| Xem RAM | `free -m` (xem cột swap), `docker stats --no-stream` |
+| Xem hàng đợi RabbitMQ | `docker compose -f docker-compose.prod.yml exec rabbitmq rabbitmqctl list_queues name messages consumers` |
+| RabbitMQ UI (mặc định tắt để tiết kiệm ~35 MB) | Bật: `docker compose -f docker-compose.prod.yml exec rabbitmq rabbitmq-plugins enable rabbitmq_management`, rồi `ssh -L 15672:127.0.0.1:15672 ubuntu@<IP>` và mở http://localhost:15672 (user `app`, mật khẩu `RABBITMQ_PASSWORD`). Tắt lại: `... rabbitmq-plugins disable rabbitmq_management` |
 | Tạm tắt cho đỡ tốn | Stop instance trong console. Lưu ý IP public đổi sau khi start lại, phải sửa `.env` và Vercel |
 
 ## 7. Chạy stack microservice trên máy dev (Windows)
@@ -127,7 +145,21 @@ Nếu PowerShell chặn script, chạy kèm `powershell -ExecutionPolicy Bypass 
 - Không dùng `docker compose ... down -v`, vì lệnh này xoá dữ liệu local.
 - Không merge vào `main` khi production còn chạy trên Render. Ngày 24/11 đã xảy ra sự cố vì merge vào `main`; xem commit revert `7d77b8e`.
 
-## 8. Sau khi bảo vệ (hết 31/12)
+## 8. Nếu thiếu RAM
+
+Dấu hiệu: `free -m` cho thấy swap dùng trên ~500 MB kéo dài, hoặc có container bị restart. Kiểm tra container nào bị giết vì hết RAM:
+
+```bash
+docker inspect -f '{{.Name}} oom={{.State.OOMKilled}} restarts={{.RestartCount}}' $(docker ps -aq)
+```
+
+Xử lý theo thứ tự:
+1. Tạm dừng thứ không cần khi demo, ví dụ `docker compose -f docker-compose.prod.yml stop interview-service` nếu không demo phỏng vấn AI.
+2. Thêm máy `t4g.small` thứ hai trong **cùng AZ** (traffic qua IP private miễn phí) và chuyển `ai-service` sang đó. ai-service chỉ cần RabbitMQ và Supabase, còn core gọi nó qua `AI_SERVICE_URL`. Phải mở cổng RabbitMQ (5672) trên IP private của máy 1 và cổng 8000 của máy 2 trong Security Group. Thêm khoảng 24–48 USD đến hết tháng 12. Cấu hình này chưa viết sẵn, làm khi cần.
+
+Lưu ý: t4g là loại CPU burstable. Đủ cho demo; nếu tải CPU cao kéo dài thì máy chậm đi hoặc bị tính thêm một khoản nhỏ.
+
+## 9. Sau khi bảo vệ (hết 31/12)
 
 Làm lần lượt:
 

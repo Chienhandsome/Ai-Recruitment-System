@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/client';
 const navigation = [
   { href: '/candidate/dashboard', label: 'Tổng quan' },
   { href: '/candidate', label: 'Việc làm' },
+  { href: '/candidate/saved-jobs', label: 'Việc đã lưu' },
   { href: '/candidate/applications', label: 'Đơn ứng tuyển' },
   { href: '/candidate/contracts', label: 'Hợp đồng' },
   { href: '/candidate/invitations', label: 'Lời mời ứng tuyển' },

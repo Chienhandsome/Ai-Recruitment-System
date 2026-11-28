@@ -12,6 +12,7 @@ import { RetryApplicationEvaluationsUseCase } from './retry-application-evaluati
 import { ApplicationAccessService } from './application-access.service';
 import { BillingModule } from '../billing/billing.module';
 import { EvaluationModule } from '../evaluation/evaluation.module';
+import { SupabaseModule } from '../../infrastructure/supabase/supabase.module';
 import { AiServiceWakeupService } from '../../infrastructure/ai/ai-service-wakeup.service';
 
 @Module({
@@ -22,6 +23,7 @@ import { AiServiceWakeupService } from '../../infrastructure/ai/ai-service-wakeu
     NotificationsModule,
     BillingModule,
     EvaluationModule,
+    SupabaseModule,
   ],
   controllers: [ApplicationsController],
   providers: [

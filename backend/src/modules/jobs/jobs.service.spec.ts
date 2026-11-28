@@ -313,10 +313,13 @@ describe('JobsService candidate browsing', () => {
 });
 
 describe('JobsService moderation', () => {
-  function harness(status: string, approval: Date | null = null, locked = false) {
+  function harness(status: string, approval: Date | null = null, locked = false, companyName: string | null = 'Công ty Thật') {
     const update = jest.fn().mockImplementation(async ({ data }) => data);
     const assertCanPublishJob = jest.fn().mockResolvedValue({});
-    const service = new JobsService({ jobPosting: { update } } as never, {} as never, { assertCanPublishJob } as never);
+    const recruiterProfile = {
+      findUnique: jest.fn().mockResolvedValue({ company: companyName ? { name: companyName } : null }),
+    };
+    const service = new JobsService({ jobPosting: { update }, recruiterProfile } as never, {} as never, { assertCanPublishJob } as never);
     jest.spyOn(service, 'findOne').mockResolvedValue({
       id: 'job-1', status, moderationApprovedAt: approval, moderationLockedAt: locked ? new Date() : null,
       recruiter: { userId: 'owner' }, hiredCount: 0, targetHires: 2,
@@ -336,6 +339,22 @@ describe('JobsService moderation', () => {
         moderationSubmittedById: 'owner',
       });
     expect(update.mock.calls[0][0].data).not.toHaveProperty('moderationReason');
+  });
+
+  it('refuses to submit a job for review when the recruiter has no company yet', async () => {
+    const { service, update } = harness('DRAFT', null, false, null);
+    await expect(service.update('owner', 'job-1', { status: 'PENDING_REVIEW' })).rejects.toThrow(
+      /liên kết tài khoản với doanh nghiệp/,
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a salary range where min is above max', async () => {
+    const { service, update } = harness('DRAFT');
+    await expect(service.update('owner', 'job-1', { minSalary: 30, maxSalary: 10 })).rejects.toThrow(
+      /Lương tối thiểu/,
+    );
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('invalidates the approval when HR edits a published job', async () => {

@@ -1,4 +1,5 @@
 import { ContractRetentionService } from '../contracts/contract-retention.service';
+import { SupabaseStorageService } from '../../infrastructure/supabase/supabase-storage.service';
 import { APPLICATION_STAGE_LABELS } from './application-stage-labels';
 import {
   BadRequestException,
@@ -151,7 +152,62 @@ export class ApplicationsService {
     private readonly payloadBuilder: EvaluationPayloadBuilderService,
     private readonly notificationsService?: NotificationsService,
     private readonly contractRetention: ContractRetentionService = new ContractRetentionService(),
+    private readonly storage?: SupabaseStorageService,
   ) {}
+
+  /** Signed, short-lived link to the CV file the candidate submitted with this application. */
+  async getApplicationResumeFile(
+    userId: string,
+    applicationId: string,
+    mode: 'download' | 'preview' = 'download',
+  ) {
+    if (!this.storage) {
+      throw new BadRequestException('Dịch vụ lưu trữ tệp chưa sẵn sàng.');
+    }
+    const scope = await this.accessService.recruiterApplicationWhere(userId);
+    const application = await this.prisma.application.findFirst({
+      where: { AND: [scope, { id: applicationId }] },
+      select: {
+        resume: {
+          select: {
+            objectPath: true,
+            storageBucket: true,
+            originalFileName: true,
+            mimeType: true,
+          },
+        },
+      },
+    });
+    if (!application) {
+      throw new NotFoundException(
+        'Đơn ứng tuyển không tồn tại hoặc bạn không có quyền truy cập.',
+      );
+    }
+    const resume = application.resume;
+    if (!resume?.objectPath) {
+      throw new NotFoundException('Đơn này không có tệp CV gốc.');
+    }
+    if (mode === 'preview' && resume.mimeType !== 'application/pdf') {
+      throw new BadRequestException('CV này chỉ hỗ trợ tải bản gốc.');
+    }
+    const expiresIn = 60;
+    const { signedUrl } = await this.storage.createSignedDownloadUrl(
+      resume.objectPath,
+      expiresIn,
+      {
+        bucket: resume.storageBucket,
+        ...(mode === 'download'
+          ? { download: resume.originalFileName.replace(/[\r\n/\\]/g, '_') }
+          : {}),
+      },
+    );
+    return {
+      url: signedUrl,
+      expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
+      fileName: resume.originalFileName,
+      mimeType: resume.mimeType,
+    };
+  }
 
   async applyForJob(
     userId: string,

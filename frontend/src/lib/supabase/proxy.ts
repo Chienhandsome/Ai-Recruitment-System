@@ -6,6 +6,7 @@ const protectedPrefixes = [
   "/candidate/applications",
   "/candidate/invitations",
   "/candidate/profile",
+  "/candidate/saved-jobs",
   "/candidate/billing",
   "/candidate/verification",
   "/recruiter",

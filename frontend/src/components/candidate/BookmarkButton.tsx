@@ -1,11 +1,34 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bookmark, BookmarkCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { setAuthIntent } from '@/lib/auth-intent';
 import { toast } from 'sonner';
+import { createClient } from '@/lib/supabase/client';
+import { getSavedJobIds, setJobSaved } from '@/lib/candidate-api';
+
+// Một lần tải danh sách id đã lưu cho cả trang (nhiều nút Lưu dùng chung).
+let savedIdsPromise: Promise<Set<string>> | null = null;
+const savedIdsCache = new Set<string>();
+
+async function loadSavedIds(): Promise<Set<string>> {
+  if (!savedIdsPromise) {
+    savedIdsPromise = (async () => {
+      const {
+        data: { session },
+      } = await createClient().auth.getSession();
+      if (!session?.access_token) return savedIdsCache;
+      (await getSavedJobIds(session.access_token)).forEach((id) => savedIdsCache.add(id));
+      return savedIdsCache;
+    })().catch(() => {
+      savedIdsPromise = null;
+      return savedIdsCache;
+    });
+  }
+  return savedIdsPromise;
+}
 
 interface BookmarkButtonProps {
   jobId: string;
@@ -24,10 +47,22 @@ export function BookmarkButton({
   variant = 'icon',
   className = '',
 }: BookmarkButtonProps) {
-  const [isSaved, setIsSaved] = useState(false);
+  const [isSaved, setIsSaved] = useState(savedIdsCache.has(jobId));
+  const [pending, setPending] = useState(false);
   const router = useRouter();
 
-  const handleToggleSave = (e: React.MouseEvent) => {
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    void loadSavedIds().then((ids) => {
+      if (active) setIsSaved(ids.has(jobId));
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, jobId]);
+
+  const handleToggleSave = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
@@ -45,12 +80,28 @@ export function BookmarkButton({
       return;
     }
 
+    if (pending) return;
     const nextState = !isSaved;
+    setPending(true);
     setIsSaved(nextState);
-    if (nextState) {
-      toast.success(`Đã lưu "${jobTitle}" vào danh sách việc làm quan tâm!`);
-    } else {
-      toast.info(`Đã bỏ lưu việc làm "${jobTitle}".`);
+    try {
+      const {
+        data: { session },
+      } = await createClient().auth.getSession();
+      if (!session?.access_token) throw new Error('Phiên đăng nhập đã hết hạn.');
+      await setJobSaved(session.access_token, jobId, nextState);
+      if (nextState) savedIdsCache.add(jobId);
+      else savedIdsCache.delete(jobId);
+      if (nextState) {
+        toast.success(`Đã lưu "${jobTitle}" vào danh sách việc làm quan tâm!`);
+      } else {
+        toast.info(`Đã bỏ lưu việc làm "${jobTitle}".`);
+      }
+    } catch (error) {
+      setIsSaved(!nextState);
+      toast.error(error instanceof Error ? error.message : 'Không thể cập nhật việc làm đã lưu.');
+    } finally {
+      setPending(false);
     }
   };
 

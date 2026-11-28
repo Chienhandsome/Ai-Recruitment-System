@@ -476,6 +476,68 @@ export class JobsService {
     };
   }
 
+  private async getCandidateIdOrThrow(userId: string) {
+    const candidate = await this.prisma.candidateProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    if (!candidate) {
+      throw new NotFoundException('Không tìm thấy hồ sơ ứng viên.');
+    }
+    return candidate.id;
+  }
+
+  async listSavedJobs(userId: string) {
+    const candidateId = await this.getCandidateIdOrThrow(userId);
+    const rows = await this.prisma.savedJob.findMany({
+      where: { candidateId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: { job: { include: candidateJobListInclude } },
+    });
+    return {
+      data: rows
+        .filter((row) => row.job.status === JobStatus.PUBLISHED)
+        .map((row) => ({
+          ...this.toCandidateJobSummary(row.job),
+          savedAt: row.createdAt,
+        })),
+      ids: rows.map((row) => row.jobId),
+    };
+  }
+
+  async listSavedJobIds(userId: string) {
+    const candidateId = await this.getCandidateIdOrThrow(userId);
+    const rows = await this.prisma.savedJob.findMany({
+      where: { candidateId },
+      select: { jobId: true },
+    });
+    return { ids: rows.map((row) => row.jobId) };
+  }
+
+  async saveJob(userId: string, jobId: string) {
+    const candidateId = await this.getCandidateIdOrThrow(userId);
+    const job = await this.prisma.jobPosting.findFirst({
+      where: { id: jobId, status: JobStatus.PUBLISHED },
+      select: { id: true },
+    });
+    if (!job) {
+      throw new NotFoundException('Tin tuyển dụng không tồn tại hoặc không còn mở.');
+    }
+    await this.prisma.savedJob.upsert({
+      where: { candidateId_jobId: { candidateId, jobId } },
+      create: { candidateId, jobId },
+      update: {},
+    });
+    return { saved: true };
+  }
+
+  async unsaveJob(userId: string, jobId: string) {
+    const candidateId = await this.getCandidateIdOrThrow(userId);
+    await this.prisma.savedJob.deleteMany({ where: { candidateId, jobId } });
+    return { saved: false };
+  }
+
   async findRecommendedCandidateJobs(
     userId: string,
     query: QueryCandidateJobDto,
@@ -1106,6 +1168,16 @@ export class JobsService {
         updateData.closedAt = null;
         updateData.closeReason = null;
       } else if (dto.status === JobStatus.PENDING_REVIEW) {
+        // Draft is free, but a public posting must name a real company.
+        const owner = await this.prisma.recruiterProfile.findUnique({
+          where: { id: job.recruiterId },
+          select: { company: { select: { name: true } } },
+        });
+        if (!owner?.company?.name?.trim()) {
+          throw new BadRequestException(
+            'Hãy liên kết tài khoản với doanh nghiệp (Hồ sơ cá nhân → Công ty) trước khi gửi duyệt tin.',
+          );
+        }
         const skills = dto.skills ?? job.jobSkills;
         if (Number(dto.skillWeight ?? job.skillWeight) > 0 && !skills?.length) {
           throw new BadRequestException('Hãy thêm kỹ năng yêu cầu hoặc đặt trọng số kỹ năng về 0% trước khi gửi duyệt.');

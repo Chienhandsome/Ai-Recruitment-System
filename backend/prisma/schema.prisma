@@ -446,33 +446,32 @@ model User {
   updatedAt   DateTime      @updatedAt @map("updated_at")
   deletedAt   DateTime?     @map("deleted_at")
 
-  userRoles        UserRole[]
-  recruiterProfile RecruiterProfile?
-  candidateProfile CandidateProfile?
-  cvUnlocks        CvUnlock[]
-  jdFitAnalyses    CandidateJdFitAnalysis[]
-  disputes         Dispute[]
-  contractSigningOtps ContractSigningOtp[]
-  sentTalentInvitations TalentInvitation[] @relation("TalentInvitationSender")
-  warrantyClaims   WarrantyClaim[]
-  verifiedCompanies Company[]       @relation("CompanyVerifiedBy")
+  userRoles              UserRole[]
+  recruiterProfile       RecruiterProfile?
+  candidateProfile       CandidateProfile?
+  cvUnlocks              CvUnlock[]
+  jdFitAnalyses          CandidateJdFitAnalysis[]
+  disputes               Dispute[]
+  contractSigningOtps    ContractSigningOtp[]
+  sentTalentInvitations  TalentInvitation[]       @relation("TalentInvitationSender")
+  warrantyClaims         WarrantyClaim[]
+  verifiedCompanies      Company[]                @relation("CompanyVerifiedBy")
+  submittedJobsForReview JobPosting[]             @relation("JobModerationSubmitter")
 
   @@index([email])
   @@index([status])
   @@index([createdAt])
   @@index([deletedAt])
-  submittedJobsForReview JobPosting[] @relation("JobModerationSubmitter")
-
   @@map("users")
 }
 
 model Role {
-  id          String   @id @default(uuid())
-  code        String   @unique
+  id          String    @id @default(uuid())
+  code        String    @unique
   name        String
   description String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
   deletedAt   DateTime? @map("deleted_at")
 
   userRoles UserRole[]
@@ -551,15 +550,15 @@ model JobPosting {
   educationWeight  Decimal @default(15.0) @map("education_weight") @db.Decimal(5, 2)
   otherWeight      Decimal @default(15.0) @map("other_weight") @db.Decimal(5, 2)
 
-  expiryDate  DateTime? @map("expiry_date")
-  publishedAt DateTime? @map("published_at")
-  closedAt    DateTime? @map("closed_at")
+  expiryDate       DateTime?       @map("expiry_date")
+  publishedAt      DateTime?       @map("published_at")
+  closedAt         DateTime?       @map("closed_at")
   targetHires      Int             @default(1) @map("target_hires")
   autoCloseOnQuota Boolean         @default(true) @map("auto_close_on_quota")
   closeReason      JobCloseReason? @map("close_reason")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-  deletedAt   DateTime? @map("deleted_at")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+  deletedAt        DateTime?       @map("deleted_at")
 
   categoryId          String?      @map("category_id")
   category            JobCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -568,11 +567,12 @@ model JobPosting {
   proofOfWorkType     ProofType?   @map("proof_of_work_type")
 
   talentInvitations TalentInvitation[]
-  jobSkills       JobSkill[]
-  jobCertificates JobCertificate[]
-  jobLanguages    JobLanguage[]
-  applications    Application[]
-  jdFitAnalyses   CandidateJdFitAnalysis[]
+  jobSkills         JobSkill[]
+  savedByCandidates SavedJob[]
+  jobCertificates   JobCertificate[]
+  jobLanguages      JobLanguage[]
+  applications      Application[]
+  jdFitAnalyses     CandidateJdFitAnalysis[]
 
   @@index([status])
   @@index([status, expiryDate, publishedAt])
@@ -677,50 +677,51 @@ model JobLanguage {
 }
 
 model CandidateProfile {
-  id                  String                 @id @default(uuid())
-  userId              String?                @unique @map("user_id") @db.Uuid
-  user                User?                  @relation(fields: [userId], references: [id])
-  status              CandidateProfileStatus @default(EMPTY)
-  fullName            String                 @map("full_name")
-  email               String
-  phone               String?
-  address             String?
-  desiredTitle        String?                @map("desired_title")
-  professionalSummary String?                @map("professional_summary")
-  linkedinUrl         String?                @map("linkedin_url")
-  githubUrl           String?                @map("github_url")
-  portfolioUrl        String?                @map("portfolio_url")
+  id                      String                 @id @default(uuid())
+  userId                  String?                @unique @map("user_id") @db.Uuid
+  user                    User?                  @relation(fields: [userId], references: [id])
+  status                  CandidateProfileStatus @default(EMPTY)
+  fullName                String                 @map("full_name")
+  email                   String
+  phone                   String?
+  address                 String?
+  desiredTitle            String?                @map("desired_title")
+  professionalSummary     String?                @map("professional_summary")
+  linkedinUrl             String?                @map("linkedin_url")
+  githubUrl               String?                @map("github_url")
+  portfolioUrl            String?                @map("portfolio_url")
   /// When true, profile may appear in the Premium talent pool (contact still gated by unlock).
-  isProfilePublic     Boolean                @default(false) @map("is_profile_public")
-  jobSeekingEnabled   Boolean                @default(false) @map("job_seeking_enabled")
-  jobSeekingConfirmedAt DateTime?            @map("job_seeking_confirmed_at")
-  jobSeekingUntil     DateTime?              @map("job_seeking_until")
-  jobSeekingEntitlementId String?            @map("job_seeking_entitlement_id")
-  primaryResumeId     String?                @unique @map("primary_resume_id")
-  primaryResume       Resume?                @relation("PrimaryResume", fields: [primaryResumeId], references: [id], onDelete: SetNull)
-  createdAt           DateTime               @default(now()) @map("created_at")
-  updatedAt           DateTime               @updatedAt @map("updated_at")
+  isProfilePublic         Boolean                @default(false) @map("is_profile_public")
+  jobSeekingEnabled       Boolean                @default(false) @map("job_seeking_enabled")
+  jobSeekingConfirmedAt   DateTime?              @map("job_seeking_confirmed_at")
+  jobSeekingUntil         DateTime?              @map("job_seeking_until")
+  jobSeekingEntitlementId String?                @map("job_seeking_entitlement_id")
+  primaryResumeId         String?                @unique @map("primary_resume_id")
+  primaryResume           Resume?                @relation("PrimaryResume", fields: [primaryResumeId], references: [id], onDelete: SetNull)
+  createdAt               DateTime               @default(now()) @map("created_at")
+  updatedAt               DateTime               @updatedAt @map("updated_at")
 
   // Candidate Reliability & Sanction enforcement
-  reliabilityScore    Int                    @default(100) @map("reliability_score")
-  strikeCount         Int                    @default(0) @map("strike_count")
-  suspendedUntil      DateTime?              @map("suspended_until")
-  isTalentPoolBanned  Boolean                @default(false) @map("is_talent_pool_banned")
+  reliabilityScore   Int       @default(100) @map("reliability_score")
+  strikeCount        Int       @default(0) @map("strike_count")
+  suspendedUntil     DateTime? @map("suspended_until")
+  isTalentPoolBanned Boolean   @default(false) @map("is_talent_pool_banned")
 
   expectedMinSalary Decimal?      @map("expected_min_salary") @db.Decimal(12, 2)
   expectedMaxSalary Decimal?      @map("expected_max_salary") @db.Decimal(12, 2)
   preferredModel    WorkingModel? @map("preferred_model")
 
   talentInvitations TalentInvitation[]
-  resumes         Resume[]
-  applications    Application[]
-  candidateSkills CandidateSkill[]
-  workExperiences WorkExperience[]
-  educations      Education[]
-  projects        Project[]
-  certificates    Certificate[]
-  proofs          CandidateProof[]
-  cvUnlocks       CvUnlock[]
+  resumes           Resume[]
+  applications      Application[]
+  candidateSkills   CandidateSkill[]
+  workExperiences   WorkExperience[]
+  educations        Education[]
+  projects          Project[]
+  certificates      Certificate[]
+  proofs            CandidateProof[]
+  cvUnlocks         CvUnlock[]
+  savedJobs         SavedJob[]
 
   @@index([email])
   @@index([phone])
@@ -750,14 +751,14 @@ model Resume {
   candidateSkills            CandidateSkill[]
   applications               Application[]
   jdFitAnalyses              CandidateJdFitAnalysis[]
-  primaryForCandidateProfile CandidateProfile? @relation("PrimaryResume")
-  workExperiences            WorkExperience[]  @relation("WorkExperienceResume")
-  educations                 Education[]       @relation("EducationResume")
-  projects                   Project[]         @relation("ProjectResume")
-  certificates               Certificate[]     @relation("CertificateResume")
+  primaryForCandidateProfile CandidateProfile?        @relation("PrimaryResume")
+  workExperiences            WorkExperience[]         @relation("WorkExperienceResume")
+  educations                 Education[]              @relation("EducationResume")
+  projects                   Project[]                @relation("ProjectResume")
+  certificates               Certificate[]            @relation("CertificateResume")
 
-  @@index([candidateId])
   @@unique([candidateId, fileSha256])
+  @@index([candidateId])
   @@index([parsingStatus])
   @@map("resumes")
 }
@@ -929,7 +930,7 @@ model Application {
   updatedAt             DateTime                    @updatedAt @map("updated_at")
   deletedAt             DateTime?                   @map("deleted_at")
 
-  talentInvitations TalentInvitation[]
+  talentInvitations   TalentInvitation[]
   aiMatchingResults   AiMatchingResult[]
   interviews          Interview[]
   aiInterviewSessions AiInterviewSession[]
@@ -1160,38 +1161,38 @@ model AuditLog {
 }
 
 model Offer {
-  id                  String       @id @default(uuid())
-  applicationId       String       @unique @map("application_id")
-  application         Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  id            String      @id @default(uuid())
+  applicationId String      @unique @map("application_id")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
-  status              OfferStatus  @default(PENDING)
+  status OfferStatus @default(PENDING)
 
-  salary              Decimal      @db.Decimal(12, 2)
-  salaryPeriod        String       @default("MONTHLY") @map("salary_period")
-  currency            String       @default("VND")
-  benefits            String?      @db.Text
+  salary       Decimal @db.Decimal(12, 2)
+  salaryPeriod String  @default("MONTHLY") @map("salary_period")
+  currency     String  @default("VND")
+  benefits     String? @db.Text
 
-  startDate           DateTime     @map("start_date")
-  expiresAt           DateTime     @map("expires_at")
+  startDate DateTime @map("start_date")
+  expiresAt DateTime @map("expires_at")
 
-  workType            String?      @map("work_type")
-  workLocation        String?      @map("work_location")
+  workType     String? @map("work_type")
+  workLocation String? @map("work_location")
 
-  notes               String?      @db.Text
-  offerLetterUrl      String?      @map("offer_letter_url")
+  notes          String? @db.Text
+  offerLetterUrl String? @map("offer_letter_url")
 
-  contactName         String?      @map("contact_name")
-  contactEmail        String?      @map("contact_email")
-  contactPhone        String?      @map("contact_phone")
+  contactName  String? @map("contact_name")
+  contactEmail String? @map("contact_email")
+  contactPhone String? @map("contact_phone")
 
-  candidateResponseAt DateTime?    @map("candidate_response_at")
-  declineReason       String?      @map("decline_reason")
-  declineNote         String?      @map("decline_note") @db.Text
+  candidateResponseAt DateTime? @map("candidate_response_at")
+  declineReason       String?   @map("decline_reason")
+  declineNote         String?   @map("decline_note") @db.Text
 
-  createdAt           DateTime     @default(now()) @map("created_at")
-  updatedAt           DateTime     @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
-  contract            Contract?
+  contract Contract?
 
   @@index([applicationId])
   @@index([status])
@@ -1199,67 +1200,67 @@ model Offer {
 }
 
 model Contract {
-  id                    String                @id @default(uuid())
-  contractNumber        String                @unique @map("contract_number")
-  publicLookupCode      String                @unique @default(dbgenerated("gen_random_uuid()")) @map("public_lookup_code") @db.Uuid
-  applicationId         String                @unique @map("application_id")
-  application           Application           @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  offerId               String?               @unique @map("offer_id")
-  offer                 Offer?                @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  id               String      @id @default(uuid())
+  contractNumber   String      @unique @map("contract_number")
+  publicLookupCode String      @unique @default(dbgenerated("gen_random_uuid()")) @map("public_lookup_code") @db.Uuid
+  applicationId    String      @unique @map("application_id")
+  application      Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  offerId          String?     @unique @map("offer_id")
+  offer            Offer?      @relation(fields: [offerId], references: [id], onDelete: SetNull)
 
-  status                ContractStatus        @default(DRAFT)
-  contractType          ContractType          @default(FIXED_TERM) @map("contract_type")
-  signingMethod         ContractSigningMethod @default(MANUAL) @map("signing_method")
+  status        ContractStatus        @default(DRAFT)
+  contractType  ContractType          @default(FIXED_TERM) @map("contract_type")
+  signingMethod ContractSigningMethod @default(MANUAL) @map("signing_method")
 
-  jobTitle              String                @map("job_title")
-  salary                Decimal               @db.Decimal(12, 2)
-  salaryPeriod          String                @default("MONTHLY") @map("salary_period")
-  currency              String                @default("VND")
-  startDate             DateTime              @map("start_date")
-  endDate               DateTime?             @map("end_date")
+  jobTitle     String    @map("job_title")
+  salary       Decimal   @db.Decimal(12, 2)
+  salaryPeriod String    @default("MONTHLY") @map("salary_period")
+  currency     String    @default("VND")
+  startDate    DateTime  @map("start_date")
+  endDate      DateTime? @map("end_date")
 
-  workType              String?               @map("work_type")
-  workLocation          String?               @map("work_location")
-  workingHours          String?               @map("working_hours")
-  probationPeriodMonths Int?                  @map("probation_period_months")
-  probationSalaryRate   Int?                  @default(85) @map("probation_salary_rate")
+  workType              String? @map("work_type")
+  workLocation          String? @map("work_location")
+  workingHours          String? @map("working_hours")
+  probationPeriodMonths Int?    @map("probation_period_months")
+  probationSalaryRate   Int?    @default(85) @map("probation_salary_rate")
 
-  benefits              String?               @db.Text
-  customTerms           String?               @map("custom_terms") @db.Text
+  benefits    String? @db.Text
+  customTerms String? @map("custom_terms") @db.Text
 
-  contractPdfUrl        String?               @map("contract_pdf_url")
-  signedPdfUrl          String?               @map("signed_pdf_url")
+  contractPdfUrl String? @map("contract_pdf_url")
+  signedPdfUrl   String? @map("signed_pdf_url")
 
-  candidateSignatureUrl String?               @map("candidate_signature_url")
-  candidateSignedAt     DateTime?             @map("candidate_signed_at")
-  employerSignatureUrl  String?               @map("employer_signature_url")
-  employerSignedAt      DateTime?             @map("employer_signed_at")
+  candidateSignatureUrl String?   @map("candidate_signature_url")
+  candidateSignedAt     DateTime? @map("candidate_signed_at")
+  employerSignatureUrl  String?   @map("employer_signature_url")
+  employerSignedAt      DateTime? @map("employer_signed_at")
 
-  pdfSha256Hash         String?               @map("pdf_sha256_hash")
-  candidateSignerIp     String?               @map("candidate_signer_ip")
-  candidateSignerUserAgent String?            @map("candidate_signer_user_agent")
-  candidateOtpVerifiedAt DateTime?            @map("candidate_otp_verified_at")
-  employerSignerIp      String?               @map("employer_signer_ip")
-  employerSignerUserAgent String?             @map("employer_signer_user_agent")
-  employerOtpVerifiedAt DateTime?             @map("employer_otp_verified_at")
-  auditCertificate      Json?                 @map("audit_certificate")
+  pdfSha256Hash            String?   @map("pdf_sha256_hash")
+  candidateSignerIp        String?   @map("candidate_signer_ip")
+  candidateSignerUserAgent String?   @map("candidate_signer_user_agent")
+  candidateOtpVerifiedAt   DateTime? @map("candidate_otp_verified_at")
+  employerSignerIp         String?   @map("employer_signer_ip")
+  employerSignerUserAgent  String?   @map("employer_signer_user_agent")
+  employerOtpVerifiedAt    DateTime? @map("employer_otp_verified_at")
+  auditCertificate         Json?     @map("audit_certificate")
 
-  latestRevisionNote    String?               @map("latest_revision_note") @db.Text
-  version               Int                   @default(1)
+  latestRevisionNote String? @map("latest_revision_note") @db.Text
+  version            Int     @default(1)
 
-  createdAt             DateTime              @default(now()) @map("created_at")
-  updatedAt             DateTime              @updatedAt @map("updated_at")
-  deletedAt             DateTime?             @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
-  adminCandidateName    String?               @map("admin_candidate_name")
-  adminCandidateEmail   String?               @map("admin_candidate_email")
-  adminCompanyName      String?               @map("admin_company_name")
+  adminCandidateName  String? @map("admin_candidate_name")
+  adminCandidateEmail String? @map("admin_candidate_email")
+  adminCompanyName    String? @map("admin_company_name")
 
-  isWarrantyClaimed     Boolean               @default(false) @map("is_warranty_claimed")
-  warrantyClaim         WarrantyClaim?
-  histories             ContractHistory[]
-  revisions             ContractRevision[]
-  signingOtps           ContractSigningOtp[]
+  isWarrantyClaimed Boolean              @default(false) @map("is_warranty_claimed")
+  warrantyClaim     WarrantyClaim?
+  histories         ContractHistory[]
+  revisions         ContractRevision[]
+  signingOtps       ContractSigningOtp[]
 
   smartCaSessions SmartCaSession[]
   smartCaAttempts SmartCaAttempt[]
@@ -1272,32 +1273,32 @@ model Contract {
 }
 
 model ContractHistory {
-  id                 String    @id @default(uuid())
-  contractId         String    @map("contract_id")
-  contract           Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  action             String    @map("action")
-  performedByUserId  String?   @map("performed_by_user_id") @db.Uuid
-  note               String?   @db.Text
-  snapshot           Json?
-  createdAt          DateTime  @default(now()) @map("created_at")
+  id                String   @id @default(uuid())
+  contractId        String   @map("contract_id")
+  contract          Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  action            String   @map("action")
+  performedByUserId String?  @map("performed_by_user_id") @db.Uuid
+  note              String?  @db.Text
+  snapshot          Json?
+  createdAt         DateTime @default(now()) @map("created_at")
 
   @@index([contractId, createdAt])
   @@map("contract_histories")
 }
 
 model ContractSigningOtp {
-  verificationKey String? @map("verification_key")
-  id         String   @id @default(uuid())
-  contractId String   @map("contract_id")
-  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  userId     String   @map("user_id") @db.Uuid
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  email      String
-  otpCode    String   @map("otp_code")
-  attempts   Int      @default(0)
-  isUsed     Boolean  @default(false) @map("is_used")
-  expiresAt  DateTime @map("expires_at")
-  createdAt  DateTime @default(now()) @map("created_at")
+  verificationKey String?  @map("verification_key")
+  id              String   @id @default(uuid())
+  contractId      String   @map("contract_id")
+  contract        Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  userId          String   @map("user_id") @db.Uuid
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email           String
+  otpCode         String   @map("otp_code")
+  attempts        Int      @default(0)
+  isUsed          Boolean  @default(false) @map("is_used")
+  expiresAt       DateTime @map("expires_at")
+  createdAt       DateTime @default(now()) @map("created_at")
 
   @@index([contractId, userId, isUsed])
   @@map("contract_signing_otps")
@@ -1319,39 +1320,39 @@ model SystemPolicy {
 }
 
 model Dispute {
-  id               String          @id @default(uuid())
-  disputeNumber    String          @unique @map("dispute_number")
-  applicationId    String          @map("application_id")
-  application      Application     @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  contractId       String?         @map("contract_id")
-  reportedByUserId String          @map("reported_by_user_id") @db.Uuid
-  reportedByUser   User            @relation(fields: [reportedByUserId], references: [id], onDelete: Restrict)
-  category         DisputeCategory @default(OTHER)
-  title            String
-  description      String          @db.Text
-  evidenceUrls     Json?           @map("evidence_urls")
-  status           DisputeStatus   @default(PENDING)
-  adminResolution    String?         @map("admin_resolution") @db.Text
-  penaltyAction      String?         @map("penalty_action")
-  penaltyNotes       String?         @map("penalty_notes") @db.Text
-  penaltyAmount      Decimal?        @map("penalty_amount") @db.Decimal(12, 2)
-  compensationAmount Decimal?        @map("compensation_amount") @db.Decimal(12, 2)
+  id                            String          @id @default(uuid())
+  disputeNumber                 String          @unique @map("dispute_number")
+  applicationId                 String          @map("application_id")
+  application                   Application     @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  contractId                    String?         @map("contract_id")
+  reportedByUserId              String          @map("reported_by_user_id") @db.Uuid
+  reportedByUser                User            @relation(fields: [reportedByUserId], references: [id], onDelete: Restrict)
+  category                      DisputeCategory @default(OTHER)
+  title                         String
+  description                   String          @db.Text
+  evidenceUrls                  Json?           @map("evidence_urls")
+  status                        DisputeStatus   @default(PENDING)
+  adminResolution               String?         @map("admin_resolution") @db.Text
+  penaltyAction                 String?         @map("penalty_action")
+  penaltyNotes                  String?         @map("penalty_notes") @db.Text
+  penaltyAmount                 Decimal?        @map("penalty_amount") @db.Decimal(12, 2)
+  compensationAmount            Decimal?        @map("compensation_amount") @db.Decimal(12, 2)
   candidatePenaltyAction        String?         @map("candidate_penalty_action")
   candidatePenaltyNotes         String?         @map("candidate_penalty_notes") @db.Text
   candidateReliabilityDeduction Int?            @map("candidate_reliability_deduction")
   candidateSuspensionDays       Int?            @map("candidate_suspension_days")
-  timeline           Json?           @default("[]") @map("timeline")
-  resolvedByUserId   String?         @map("resolved_by_user_id") @db.Uuid
-  resolvedAt         DateTime?       @map("resolved_at")
-  candidateAcknowledgedAt    DateTime?       @map("candidate_acknowledged_at")
-  candidateAcknowledgeNote  String?         @map("candidate_acknowledge_note") @db.Text
-  recruiterAcknowledgedAt    DateTime?       @map("recruiter_acknowledged_at")
-  recruiterAcknowledgeNote  String?         @map("recruiter_acknowledge_note") @db.Text
-  closedAt                  DateTime?       @map("closed_at")
-  closedByUserId            String?         @map("closed_by_user_id") @db.Uuid
-  createdAt        DateTime        @default(now()) @map("created_at")
-  updatedAt        DateTime        @updatedAt @map("updated_at")
-  deletedAt        DateTime?       @map("deleted_at")
+  timeline                      Json?           @default("[]") @map("timeline")
+  resolvedByUserId              String?         @map("resolved_by_user_id") @db.Uuid
+  resolvedAt                    DateTime?       @map("resolved_at")
+  candidateAcknowledgedAt       DateTime?       @map("candidate_acknowledged_at")
+  candidateAcknowledgeNote      String?         @map("candidate_acknowledge_note") @db.Text
+  recruiterAcknowledgedAt       DateTime?       @map("recruiter_acknowledged_at")
+  recruiterAcknowledgeNote      String?         @map("recruiter_acknowledge_note") @db.Text
+  closedAt                      DateTime?       @map("closed_at")
+  closedByUserId                String?         @map("closed_by_user_id") @db.Uuid
+  createdAt                     DateTime        @default(now()) @map("created_at")
+  updatedAt                     DateTime        @updatedAt @map("updated_at")
+  deletedAt                     DateTime?       @map("deleted_at")
 
   @@index([applicationId])
   @@index([status])
@@ -1365,20 +1366,20 @@ model Dispute {
 // ==========================================
 
 model CandidateJdFitAnalysis {
-  id               String             @id @default(uuid())
-  userId           String             @map("user_id") @db.Uuid
-  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  entitlementId    String?            @map("entitlement_id")
-  jobId            String             @map("job_id")
-  job              JobPosting         @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  resumeId         String             @map("resume_id")
-  resume           Resume             @relation(fields: [resumeId], references: [id], onDelete: Cascade)
-  requestId        String             @unique @map("request_id")
-  overallScore     Decimal            @map("overall_score") @db.Decimal(5, 2)
-  matchLevel       MatchLevel?        @map("match_level")
-  analysis         Json
-  suggestions      Json
-  createdAt        DateTime           @default(now()) @map("created_at")
+  id            String      @id @default(uuid())
+  userId        String      @map("user_id") @db.Uuid
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entitlementId String?     @map("entitlement_id")
+  jobId         String      @map("job_id")
+  job           JobPosting  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resumeId      String      @map("resume_id")
+  resume        Resume      @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  requestId     String      @unique @map("request_id")
+  overallScore  Decimal     @map("overall_score") @db.Decimal(5, 2)
+  matchLevel    MatchLevel? @map("match_level")
+  analysis      Json
+  suggestions   Json
+  createdAt     DateTime    @default(now()) @map("created_at")
 
   @@index([userId, createdAt])
   @@index([jobId, userId])
@@ -1386,13 +1387,13 @@ model CandidateJdFitAnalysis {
 }
 
 model CvUnlock {
-  id                 String             @id @default(uuid())
-  entitlementId      String             @map("entitlement_id")
-  unlockedByUserId   String             @map("unlocked_by_user_id") @db.Uuid
-  unlockedBy         User               @relation(fields: [unlockedByUserId], references: [id], onDelete: Cascade)
-  candidateProfileId String             @map("candidate_profile_id")
-  candidateProfile   CandidateProfile   @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
-  unlockedAt         DateTime           @default(now()) @map("unlocked_at")
+  id                 String           @id @default(uuid())
+  entitlementId      String           @map("entitlement_id")
+  unlockedByUserId   String           @map("unlocked_by_user_id") @db.Uuid
+  unlockedBy         User             @relation(fields: [unlockedByUserId], references: [id], onDelete: Cascade)
+  candidateProfileId String           @map("candidate_profile_id")
+  candidateProfile   CandidateProfile @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
+  unlockedAt         DateTime         @default(now()) @map("unlocked_at")
 
   @@unique([unlockedByUserId, candidateProfileId])
   @@index([entitlementId])
@@ -1401,31 +1402,31 @@ model CvUnlock {
 }
 
 model WarrantyClaim {
-  id                  String                   @id @default(uuid())
-  claimNumber         String                   @unique @map("claim_number")
-  contractId          String                   @unique @map("contract_id")
-  contract            Contract                 @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  recruiterUserId     String                   @map("recruiter_user_id") @db.Uuid
-  recruiterUser       User                     @relation(fields: [recruiterUserId], references: [id], onDelete: Cascade)
-  companyId           String?                  @map("company_id")
-  company             Company?                 @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  reason              WarrantyReason
-  compensationType    WarrantyCompensationType @default(CREDIT_REFUND) @map("compensation_type")
-  note                String?                  @db.Text
-  evidenceUrl         String?                  @map("evidence_url")
-  status              WarrantyClaimStatus      @default(PENDING)
-  creditRefunded      Int                      @default(0) @map("credit_refunded")
-  daysExtended        Int                      @default(0) @map("days_extended")
-  candidateResponse   String?                  @map("candidate_response") @db.Text
-  candidateRespondedAt DateTime?               @map("candidate_responded_at")
-  adminNote           String?                  @map("admin_note") @db.Text
-  resolvedByUserId    String?                  @map("resolved_by_user_id") @db.Uuid
-  resolvedAt          DateTime?                @map("resolved_at")
-  createdAt           DateTime                 @default(now()) @map("created_at")
-  updatedAt           DateTime                 @updatedAt @map("updated_at")
+  id                   String                   @id @default(uuid())
+  claimNumber          String                   @unique @map("claim_number")
+  contractId           String                   @unique @map("contract_id")
+  contract             Contract                 @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  recruiterUserId      String                   @map("recruiter_user_id") @db.Uuid
+  recruiterUser        User                     @relation(fields: [recruiterUserId], references: [id], onDelete: Cascade)
+  companyId            String?                  @map("company_id")
+  company              Company?                 @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  reason               WarrantyReason
+  compensationType     WarrantyCompensationType @default(CREDIT_REFUND) @map("compensation_type")
+  note                 String?                  @db.Text
+  evidenceUrl          String?                  @map("evidence_url")
+  status               WarrantyClaimStatus      @default(PENDING)
+  creditRefunded       Int                      @default(0) @map("credit_refunded")
+  daysExtended         Int                      @default(0) @map("days_extended")
+  candidateResponse    String?                  @map("candidate_response") @db.Text
+  candidateRespondedAt DateTime?                @map("candidate_responded_at")
+  adminNote            String?                  @map("admin_note") @db.Text
+  resolvedByUserId     String?                  @map("resolved_by_user_id") @db.Uuid
+  resolvedAt           DateTime?                @map("resolved_at")
+  createdAt            DateTime                 @default(now()) @map("created_at")
+  updatedAt            DateTime                 @updatedAt @map("updated_at")
 
-  adminRecruiterName  String?                  @map("admin_recruiter_name")
-  adminRecruiterEmail String?                  @map("admin_recruiter_email")
+  adminRecruiterName  String? @map("admin_recruiter_name")
+  adminRecruiterEmail String? @map("admin_recruiter_email")
 
   @@index([createdAt, id])
   @@index([contractId])
@@ -1456,6 +1457,7 @@ model TalentInvitation {
   @@index([status, expiresAt])
   @@map("talent_invitations")
 }
+
 enum VerificationKind {
   CANDIDATE
   COMPANY
@@ -1470,21 +1472,21 @@ enum VerificationStatus {
 }
 
 model ContractVerification {
-  id             String             @id @default(uuid())
-  kind           VerificationKind
-  status         VerificationStatus @default(PENDING)
-  scopeKey       String             @map("scope_key")
-  activeKey      String?            @unique @map("active_key")
-  submittedById  String             @map("submitted_by_id") @db.Uuid
-  legalName      String             @map("legal_name")
-  registration   String?
-  authority      String?
-  expiresAt      DateTime?          @map("expires_at")
-  objectPath     String             @map("object_path")
-  reviewedById   String?            @map("reviewed_by_id") @db.Uuid
-  reviewedAt     DateTime?          @map("reviewed_at")
-  reason         String?
-  createdAt      DateTime           @default(now()) @map("created_at")
+  id            String             @id @default(uuid())
+  kind          VerificationKind
+  status        VerificationStatus @default(PENDING)
+  scopeKey      String             @map("scope_key")
+  activeKey     String?            @unique @map("active_key")
+  submittedById String             @map("submitted_by_id") @db.Uuid
+  legalName     String             @map("legal_name")
+  registration  String?
+  authority     String?
+  expiresAt     DateTime?          @map("expires_at")
+  objectPath    String             @map("object_path")
+  reviewedById  String?            @map("reviewed_by_id") @db.Uuid
+  reviewedAt    DateTime?          @map("reviewed_at")
+  reason        String?
+  createdAt     DateTime           @default(now()) @map("created_at")
 
   @@index([scopeKey, status, createdAt])
   @@index([status, createdAt])
@@ -1502,22 +1504,22 @@ enum SmartCaStatus {
 }
 
 model SmartCaPdf {
-  id          String   @id @default(uuid())
-  ownerId     String   @db.Uuid @map("owner_id")
-  objectPath  String   @map("object_path")
-  sha256      String
-  createdAt   DateTime @default(now()) @map("created_at")
+  id         String   @id @default(uuid())
+  ownerId    String   @map("owner_id") @db.Uuid
+  objectPath String   @map("object_path")
+  sha256     String
+  createdAt  DateTime @default(now()) @map("created_at")
 
   @@map("smartca_pdfs")
 }
 
 model SmartCaSession {
-  id          String   @id @default(uuid())
-  contractId  String   @map("contract_id")
-  contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  userId      String   @db.Uuid @map("user_id")
-  stateDigest String   @unique @map("state_digest")
-  expiresAt   DateTime @map("expires_at")
+  id          String    @id @default(uuid())
+  contractId  String    @map("contract_id")
+  contract    Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  userId      String    @map("user_id") @db.Uuid
+  stateDigest String    @unique @map("state_digest")
+  expiresAt   DateTime  @map("expires_at")
   consumedAt  DateTime? @map("consumed_at")
   tokenBox    String?   @map("token_box")
   tokenUntil  DateTime? @map("token_until")
@@ -1527,10 +1529,10 @@ model SmartCaSession {
 }
 
 model SmartCaBinding {
-  userId      String   @db.Uuid @map("user_id")
-  fingerprint String   @db.VarChar(64)
-  approvedBy  String   @db.Uuid @map("approved_by")
-  approvedAt  DateTime @default(now()) @map("approved_at")
+  userId      String    @map("user_id") @db.Uuid
+  fingerprint String    @db.VarChar(64)
+  approvedBy  String    @map("approved_by") @db.Uuid
+  approvedAt  DateTime  @default(now()) @map("approved_at")
   revokedAt   DateTime? @map("revoked_at")
 
   @@id([userId, fingerprint])
@@ -1538,23 +1540,23 @@ model SmartCaBinding {
 }
 
 model SmartCaAttempt {
-  id             String        @id @default(uuid())
-  contractId     String        @map("contract_id")
-  contract       Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  userId         String        @db.Uuid @map("user_id")
-  side           String
-  termsKey       String        @map("terms_key")
-  activeKey      String?       @unique @map("active_key")
-  credentialId   String        @map("credential_id")
-  fingerprint    String        @db.VarChar(64)
-  evidence       Json
-  inputSha256    String        @map("input_sha256")
-  outputPath     String?       @map("output_path")
-  outputSha256   String?       @map("output_sha256")
-  tranId         String?       @unique @map("tran_id")
-  status         SmartCaStatus @default(SUBMITTING)
-  createdAt      DateTime      @default(now()) @map("created_at")
-  completedAt    DateTime?     @map("completed_at")
+  id           String        @id @default(uuid())
+  contractId   String        @map("contract_id")
+  contract     Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  userId       String        @map("user_id") @db.Uuid
+  side         String
+  termsKey     String        @map("terms_key")
+  activeKey    String?       @unique @map("active_key")
+  credentialId String        @map("credential_id")
+  fingerprint  String        @db.VarChar(64)
+  evidence     Json
+  inputSha256  String        @map("input_sha256")
+  outputPath   String?       @map("output_path")
+  outputSha256 String?       @map("output_sha256")
+  tranId       String?       @unique @map("tran_id")
+  status       SmartCaStatus @default(SUBMITTING)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  completedAt  DateTime?     @map("completed_at")
 
   @@index([contractId, createdAt])
   @@map("smartca_attempts")
@@ -1585,7 +1587,7 @@ model RecruitmentContractInbox {
 model OfferAcceptedOutbox {
   id            String    @id @default(uuid())
   offerId       String    @map("offer_id")
-  applicationId String   @map("application_id")
+  applicationId String    @map("application_id")
   offerVersion  DateTime  @map("offer_version")
   createdAt     DateTime  @default(now()) @map("created_at")
   publishedAt   DateTime? @map("published_at")
@@ -1606,15 +1608,15 @@ model ContractAcceptedOffer {
 }
 
 model ContractRevision {
-  id           String   @id @default(uuid())
-  contractId   String   @map("contract_id")
-  contract     Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  version      Int
-  document     Json
-  termsHash    String   @map("terms_hash")
-  sourcePdfHash String? @map("source_pdf_hash")
-  sentAt       DateTime @default(now()) @map("sent_at")
-  approvedAt   DateTime? @map("approved_at")
+  id            String    @id @default(uuid())
+  contractId    String    @map("contract_id")
+  contract      Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  version       Int
+  document      Json
+  termsHash     String    @map("terms_hash")
+  sourcePdfHash String?   @map("source_pdf_hash")
+  sentAt        DateTime  @default(now()) @map("sent_at")
+  approvedAt    DateTime? @map("approved_at")
 
   @@unique([contractId, version])
   @@map("contract_revisions")
@@ -1634,4 +1636,17 @@ model OutboxEvent {
 
   @@index([publishedAt, createdAt])
   @@map("outbox_events")
+}
+
+model SavedJob {
+  id          String           @id @default(uuid())
+  candidateId String           @map("candidate_id")
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobId       String           @map("job_id")
+  job         JobPosting       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  @@unique([candidateId, jobId])
+  @@index([candidateId, createdAt])
+  @@map("saved_jobs")
 }

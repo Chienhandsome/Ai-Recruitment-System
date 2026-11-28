@@ -53,6 +53,9 @@ export function PublicHeader() {
             <Link href="/#categories" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">
               Ngành nghề
             </Link>
+            <Link href="/pricing" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">
+              Bảng giá
+            </Link>
             <Link href="/register/recruiter" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">
               Dành cho Nhà tuyển dụng
             </Link>
@@ -115,6 +118,13 @@ export function PublicHeader() {
               className="block rounded-lg px-3 py-2 text-base font-medium text-muted-foreground hover:bg-muted hover:text-primary"
             >
               Ngành nghề
+            </Link>
+            <Link
+              href="/pricing"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="block rounded-lg px-3 py-2 text-base font-medium text-muted-foreground hover:bg-muted hover:text-primary"
+            >
+              Bảng giá
             </Link>
             <Link
               href="/register/recruiter"

@@ -764,3 +764,36 @@ export async function getCandidateDashboard(token: string): Promise<CandidateDas
   }
   return response.json();
 }
+
+// ── Saved jobs ───────────────────────────────────────────────────────────────
+
+export async function getSavedJobs(
+  token: string,
+): Promise<{ data: CandidateJobSummary[]; ids: string[] }> {
+  const response = await fetch(`${API_URL}/candidate/jobs/saved`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Không thể tải danh sách việc làm đã lưu.');
+  return response.json();
+}
+
+export async function getSavedJobIds(token: string): Promise<string[]> {
+  const response = await fetch(`${API_URL}/candidate/jobs/saved/ids`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!response.ok) return [];
+  const body = (await response.json()) as { ids?: string[] };
+  return body.ids ?? [];
+}
+
+export async function setJobSaved(token: string, jobId: string, saved: boolean): Promise<void> {
+  const response = await fetch(`${API_URL}/candidate/jobs/${jobId}/save`, {
+    method: saved ? 'PUT' : 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new Error(saved ? 'Không thể lưu việc làm.' : 'Không thể bỏ lưu việc làm.');
+  }
+}

@@ -413,7 +413,7 @@ function FilterForm({
   idSuffix: string;
 }) {
   return (
-    <form action="/candidate" className="space-y-4">
+    <form key={JSON.stringify(query)} action="/candidate" className="space-y-4">
       <div className="space-y-2">
         <label htmlFor={`search-${idSuffix}`} className="text-sm font-semibold text-slate-800">
           Từ khóa

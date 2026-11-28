@@ -742,3 +742,21 @@ export async function getRecruiterAnalytics(
 
   return res.json();
 }
+
+/** Signed, short-lived link to the original CV file submitted with an application. */
+export async function getApplicationResumeFileLink(
+  token: string,
+  applicationId: string,
+): Promise<{ url: string; fileName: string; mimeType: string; expiresAt: string }> {
+  const res = await fetch(`${API_URL}/applications/${applicationId}/resume-file`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    throw new RecruiterApiError(
+      await readRecruiterApiError(res, 'Không thể lấy tệp CV gốc'),
+      res.status,
+    );
+  }
+  return res.json();
+}

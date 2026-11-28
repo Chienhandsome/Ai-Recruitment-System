@@ -27,6 +27,35 @@ const statusLabels: Record<Status, string> = {
 const kindLabels: Record<Kind, string> = {
   CANDIDATE: 'Xác minh danh tính', COMPANY: 'Xác minh doanh nghiệp', SIGNER: 'Xác minh quyền ký',
 };
+const kindGuides: Record<Kind, { intro: string; documents: string[] }> = {
+  CANDIDATE: {
+    intro: 'Bạn cần xác minh danh tính một lần để có thể ký hợp đồng lao động điện tử.',
+    documents: [
+      'Ảnh chụp hoặc bản scan CCCD/CMND/hộ chiếu còn hiệu lực (rõ cả hai mặt nếu có).',
+      'Tên pháp lý nhập bên dưới phải trùng khớp với tên trên giấy tờ.',
+    ],
+  },
+  COMPANY: {
+    intro: 'Xác minh doanh nghiệp để công ty của bạn được phép phát hành hợp đồng lao động trên hệ thống.',
+    documents: [
+      'Giấy chứng nhận đăng ký doanh nghiệp hoặc giấy phép kinh doanh (bản scan rõ nét).',
+      'Mã số thuế/mã doanh nghiệp nhập bên dưới phải trùng khớp với giấy tờ.',
+    ],
+  },
+  SIGNER: {
+    intro: 'Xác minh người được phép ký hợp đồng thay mặt doanh nghiệp.',
+    documents: [
+      'Người đại diện theo pháp luật: giấy tờ thể hiện chức danh đại diện (ví dụ giấy chứng nhận đăng ký doanh nghiệp).',
+      'Người được ủy quyền: giấy ủy quyền còn hiệu lực, có chữ ký và con dấu; ghi rõ ngày hết hạn nếu có.',
+    ],
+  },
+};
+const statusBadge: Record<Status, string> = {
+  PENDING: 'bg-amber-100 text-amber-800',
+  APPROVED: 'bg-emerald-100 text-emerald-800',
+  REJECTED: 'bg-rose-100 text-rose-800',
+  REVOKED: 'bg-slate-200 text-slate-700',
+};
 const inputClass = 'block w-full rounded-md border border-slate-300 bg-white p-2';
 const buttonClass = 'rounded-md bg-slate-900 px-4 py-2 text-white disabled:opacity-50';
 
@@ -51,6 +80,7 @@ function VerificationForm({ kind }: { kind: Kind }) {
   const [state, setState] = useState<OwnStatus>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [fileName, setFileName] = useState('');
   const refresh = useCallback(async () => {
     try {
       setState(await request<OwnStatus>(`mine/${kind}`));
@@ -69,6 +99,7 @@ function VerificationForm({ kind }: { kind: Kind }) {
     try {
       await request(`mine/${kind}`, { method: 'POST', body });
       form.reset();
+      setFileName('');
       await refresh();
     } catch (error) {
       setError(errorText(error));
@@ -79,10 +110,35 @@ function VerificationForm({ kind }: { kind: Kind }) {
 
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-      <h2 className="text-lg font-semibold">{kindLabels[kind]}</h2>
-      {state && <p role="status">{state.latest ? statusLabels[state.latest.status] : 'Chưa nộp'}{state.verified && ' · Xác minh đang có hiệu lực'}</p>}
-      {state?.latest?.reason && <p>{state.latest.reason}</p>}
-      {error && <p role="alert" className="text-red-700">{error}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{kindLabels[kind]}</h2>
+        {state && (
+          <span role="status" className={`rounded-full px-3 py-1 text-xs font-bold ${state.latest ? statusBadge[state.latest.status] : 'bg-slate-100 text-slate-600'}`}>
+            {state.latest ? statusLabels[state.latest.status] : 'Chưa nộp'}
+            {state.verified && ' · Đang có hiệu lực'}
+          </span>
+        )}
+      </div>
+      <p className="text-sm text-slate-600">{kindGuides[kind].intro}</p>
+      <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+        <p className="font-semibold">Giấy tờ cần chuẩn bị</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5">
+          {kindGuides[kind].documents.map((item) => <li key={item}>{item}</li>)}
+        </ul>
+        <p className="mt-2 text-xs text-slate-500">Quy trình: nộp hồ sơ → quản trị viên đối chiếu (thường trong 1–2 ngày làm việc) → nhận kết quả tại đây.</p>
+      </div>
+      {state?.latest?.status === 'PENDING' && <p className="text-sm text-amber-700">Hồ sơ của bạn đang chờ duyệt. Bạn có thể nộp lại sau khi có kết quả.</p>}
+      {state?.latest?.reason && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">Lý do từ chối/thu hồi: {state.latest.reason}</p>}
+      {error && (
+        <p role="alert" className="text-red-700">
+          {error}
+          {/liên kết tài khoản với doanh nghiệp/i.test(error) && (
+            <span className="mt-1 block text-sm text-slate-700">
+              Hãy vào Hồ sơ cá nhân → mục Công ty để liên kết doanh nghiệp, sau đó quay lại trang này.
+            </span>
+          )}
+        </p>
+      )}
       {state && state.latest?.status !== 'PENDING' && (
         <form className="space-y-3" onSubmit={submit}>
           <label className="block">Tên pháp lý<input className={inputClass} name="legalName" required maxLength={200} /></label>
@@ -91,7 +147,13 @@ function VerificationForm({ kind }: { kind: Kind }) {
             <label className="block">Căn cứ ký<select className={inputClass} name="authority"><option value="REPRESENTATIVE">Người đại diện</option><option value="DELEGATE">Được ủy quyền</option></select></label>
             <label className="block">Ngày hết hạn (nếu có)<input className={inputClass} name="expiresAt" type="date" /></label>
           </>}
-          <label className="block">Tài liệu PDF, PNG hoặc JPEG, tối đa 10 MB<input className={inputClass} name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg" /></label>
+          <label className="block">Tài liệu PDF, PNG hoặc JPEG, tối đa 10 MB
+            <input className="sr-only" id={`file-${kind}`} name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg" onChange={(event) => setFileName(event.target.files?.[0]?.name ?? '')} />
+            <span className="mt-1 flex items-center gap-3">
+              <span className="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50" onClick={() => document.getElementById(`file-${kind}`)?.click()}>Chọn tệp</span>
+              <span className="truncate text-sm text-slate-500">{fileName || 'Chưa chọn tệp nào'}</span>
+            </span>
+          </label>
           <button className={buttonClass} disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi hồ sơ'}</button>
         </form>
       )}
@@ -101,7 +163,9 @@ function VerificationForm({ kind }: { kind: Kind }) {
 
 export function VerificationWorkspace({ recruiter = false }: { recruiter?: boolean }) {
   return <main className="mx-auto max-w-3xl space-y-5 p-6">
+    <a href={recruiter ? '/recruiter/dashboard' : '/candidate/dashboard'} className="text-sm text-blue-700 hover:underline">← Quay lại {recruiter ? 'Dashboard nhà tuyển dụng' : 'Tổng quan'}</a>
     <h1 className="text-2xl font-semibold">Xác minh để ký hợp đồng</h1>
+    <p className="text-sm text-slate-600">Xác minh giúp hợp đồng lao động được ký an toàn và có giá trị pháp lý. Chỉ cần thực hiện một lần cho mỗi loại hồ sơ.</p>
     {recruiter ? <><VerificationForm kind="COMPANY" /><VerificationForm kind="SIGNER" /></> : <VerificationForm kind="CANDIDATE" />}
   </main>;
 }

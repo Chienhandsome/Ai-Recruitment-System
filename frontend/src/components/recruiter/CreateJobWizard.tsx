@@ -458,6 +458,17 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
                 <label className="block text-xs font-bold text-[#1F2937] mb-1">Yêu cầu công việc</label>
                 <textarea name="requirements" value={formData.requirements} onChange={handleChange} rows={5} className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937] resize-none" placeholder="- Kinh nghiệm X năm...&#10;- Bằng cấp..."></textarea>
               </div>
+              <div className="flex-1">
+                <label className="block text-xs font-bold text-[#1F2937] mb-1">Quyền lợi &amp; Phúc lợi</label>
+                <textarea
+                  name="benefits"
+                  value={formData.benefits}
+                  onChange={handleChange}
+                  rows={4}
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937] resize-none"
+                  placeholder={"- Lương tháng 13, thưởng hiệu suất...\n- Bảo hiểm sức khỏe, 14 ngày phép/năm..."}
+                ></textarea>
+              </div>
               {/* Proof of work section */}
               <div className="p-4 bg-[#EFF6FF]/50 border border-blue-100 rounded-xl space-y-3">
                 <label className="flex items-center justify-between cursor-pointer">

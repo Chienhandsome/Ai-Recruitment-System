@@ -1,6 +1,8 @@
 import {
   Controller,
+  Delete,
   Get,
+  Put,
   Param,
   ParseUUIDPipe,
   Query,
@@ -52,6 +54,40 @@ export class CandidateJobsController {
     @Query() query: QueryCandidateJobDto,
   ) {
     return this.jobsService.findRecommendedCandidateJobs(user.id, query);
+  }
+
+  @Get('saved')
+  @Roles('CANDIDATE')
+  @ApiOperation({ summary: 'List jobs saved by the candidate' })
+  listSaved(@CurrentUser() user: AuthenticatedUser) {
+    return this.jobsService.listSavedJobs(user.id);
+  }
+
+  @Get('saved/ids')
+  @Roles('CANDIDATE')
+  @ApiOperation({ summary: 'IDs of jobs saved by the candidate' })
+  listSavedIds(@CurrentUser() user: AuthenticatedUser) {
+    return this.jobsService.listSavedJobIds(user.id);
+  }
+
+  @Put(':id/save')
+  @Roles('CANDIDATE')
+  @ApiOperation({ summary: 'Save a job (idempotent)' })
+  save(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.jobsService.saveJob(user.id, id);
+  }
+
+  @Delete(':id/save')
+  @Roles('CANDIDATE')
+  @ApiOperation({ summary: 'Remove a saved job (idempotent)' })
+  unsave(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.jobsService.unsaveJob(user.id, id);
   }
 
   @Get(':id')

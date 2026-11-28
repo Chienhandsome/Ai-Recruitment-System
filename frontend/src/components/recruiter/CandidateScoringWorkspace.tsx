@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import {
   type JobPostingData,
   type RecruiterApplicationDetail,
+  getApplicationResumeFileLink,
 } from "@/lib/recruiter-api";
 import { ApplicationStageActions } from "./applications/ApplicationStageActions";
 import { SkillEvidencePanel } from "./applications/SkillEvidencePanel";
@@ -99,6 +100,7 @@ export function CandidateScoringWorkspace({
   const [levelFilter, setLevelFilter] = useState<"ALL" | "HIGH" | "MEDIUM" | "LOW">("ALL");
   const [activePillar, setActivePillar] = useState<PillarDimension | null>("skills");
   const [showWorkspaceOfferModal, setShowWorkspaceOfferModal] = useState(false);
+  const [downloadingCv, setDownloadingCv] = useState(false);
   const [showRevokeModal, setShowRevokeModal] = useState(false);
   const [revokeReason, setRevokeReason] = useState("");
   const [isRevoking, setIsRevoking] = useState(false);
@@ -747,6 +749,27 @@ export function CandidateScoringWorkspace({
                         )}
                       </p>
                       <p className="mt-1 text-xs text-slate-600">Trạng thái tuyển dụng · {stageLabel}</p>
+                      {detail?.id && (
+                        <button
+                          type="button"
+                          disabled={downloadingCv}
+                          onClick={async () => {
+                            setDownloadingCv(true);
+                            try {
+                              const file = await getApplicationResumeFileLink(token, detail.id);
+                              window.open(file.url, "_blank", "noopener,noreferrer");
+                            } catch (err) {
+                              toast.error(err instanceof Error ? err.message : "Không thể tải CV gốc");
+                            } finally {
+                              setDownloadingCv(false);
+                            }
+                          }}
+                          className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-[#2563EB] hover:bg-blue-100 disabled:opacity-60"
+                        >
+                          <Download className="size-3" />
+                          {downloadingCv ? "Đang chuẩn bị..." : "Tải CV gốc"}
+                        </button>
+                      )}
                     </div>
                   </div>
 

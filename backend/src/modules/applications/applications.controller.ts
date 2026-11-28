@@ -104,6 +104,21 @@ export class ApplicationsController {
     return this.applicationsService.findAllForRecruiter(user.id, query);
   }
 
+  @Get(':id/resume-file')
+  @Roles('RECRUITER')
+  @ApiOperation({ summary: 'Signed link to the CV file submitted with an application' })
+  getResumeFile(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('mode') mode?: string,
+  ) {
+    return this.applicationsService.getApplicationResumeFile(
+      user.id,
+      id,
+      mode === 'preview' ? 'preview' : 'download',
+    );
+  }
+
   @Get(':id')
   @Roles('RECRUITER')
   @ApiOperation({

@@ -22,18 +22,17 @@ export function PublicFooter() {
           <div>
             <h3 className="font-semibold text-foreground mb-4">Dành cho ứng viên</h3>
             <ul className="space-y-2">
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Tìm việc làm</Link></li>
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Tạo CV bằng AI</Link></li>
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Cẩm nang nghề nghiệp</Link></li>
+              <li><Link href="/candidate" className="text-sm text-muted-foreground hover:text-primary">Tìm việc làm</Link></li>
+              <li><Link href="/candidate/profile" className="text-sm text-muted-foreground hover:text-primary">Hồ sơ & CV của tôi</Link></li>
             </ul>
           </div>
 
           <div>
             <h3 className="font-semibold text-foreground mb-4">Dành cho Nhà tuyển dụng</h3>
             <ul className="space-y-2">
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Đăng tin tuyển dụng</Link></li>
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Tìm kiếm hồ sơ</Link></li>
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Bảng giá dịch vụ</Link></li>
+              <li><Link href="/register/recruiter" className="text-sm text-muted-foreground hover:text-primary">Đăng tin tuyển dụng</Link></li>
+              <li><Link href="/recruiter/talent-pool" className="text-sm text-muted-foreground hover:text-primary">Tìm kiếm hồ sơ</Link></li>
+              <li><Link href="/pricing" className="text-sm text-muted-foreground hover:text-primary">Bảng giá dịch vụ</Link></li>
             </ul>
           </div>
 
@@ -52,8 +51,8 @@ export function PublicFooter() {
             &copy; {new Date().getFullYear()} SmartRecruit AI. All rights reserved.
           </p>
           <div className="flex gap-4 mt-4 md:mt-0">
-            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Điều khoản sử dụng</Link>
-            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Chính sách bảo mật</Link>
+            <Link href="/terms" className="text-sm text-muted-foreground hover:text-primary">Điều khoản sử dụng</Link>
+            <Link href="/privacy" className="text-sm text-muted-foreground hover:text-primary">Chính sách bảo mật</Link>
           </div>
         </div>
       </div>

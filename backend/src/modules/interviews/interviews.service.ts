@@ -71,6 +71,18 @@ export class InterviewsService {
       );
     }
 
+    const closedStages: ApplicationStage[] = [
+      ApplicationStage.OFFERED,
+      ApplicationStage.HIRED,
+      ApplicationStage.REJECTED,
+      ApplicationStage.WITHDRAWN,
+    ];
+    if (closedStages.includes(application.currentStage)) {
+      throw new BadRequestException(
+        'Đơn đã sang giai đoạn Offer hoặc đã kết thúc, không thể lên lịch phỏng vấn thêm.',
+      );
+    }
+
     const scheduledDate = new Date(dto.scheduledAt);
     if (isNaN(scheduledDate.getTime())) {
       throw new BadRequestException('Thời gian phỏng vấn không hợp lệ.');

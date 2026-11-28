@@ -113,7 +113,32 @@ export class JobsService {
       : (await load()).value;
   }
 
+  private assertJobContent(input: {
+    title?: string | null;
+    description?: string | null;
+    minSalary?: number | null;
+    maxSalary?: number | null;
+  }) {
+    if (input.title !== undefined && !input.title?.trim()) {
+      throw new BadRequestException('Tiêu đề tin tuyển dụng là bắt buộc.');
+    }
+    if (input.description !== undefined && !input.description?.trim()) {
+      throw new BadRequestException('Mô tả công việc là bắt buộc.');
+    }
+    const min = input.minSalary;
+    const max = input.maxSalary;
+    if (min != null && min < 0) {
+      throw new BadRequestException('Lương tối thiểu không được âm.');
+    }
+    if (min != null && max != null && min > max) {
+      throw new BadRequestException(
+        'Lương tối thiểu không được lớn hơn lương tối đa.',
+      );
+    }
+  }
+
   async create(userId: string, dto: CreateJobDto) {
+    this.assertJobContent(dto);
     const recruiter = await this.getRecruiterProfile(userId);
     await this.entitlements.assertCanCreateJob(userId);
 
@@ -990,6 +1015,22 @@ export class JobsService {
 
   async update(userId: string, id: string, dto: UpdateJobDto) {
     const job = await this.findOne(userId, id);
+    this.assertJobContent({
+      title: dto.title,
+      description: dto.description,
+      minSalary:
+        dto.minSalary !== undefined
+          ? dto.minSalary
+          : job.minSalary == null
+            ? null
+            : Number(job.minSalary),
+      maxSalary:
+        dto.maxSalary !== undefined
+          ? dto.maxSalary
+          : job.maxSalary == null
+            ? null
+            : Number(job.maxSalary),
+    });
 
     const updateData: Prisma.JobPostingUncheckedUpdateInput = {
       title: dto.title,

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X, ChevronRight, ChevronLeft, Bot, CheckCircle2, Settings2, Plus, Trash2, Tag, Sparkles, AlertTriangle } from "lucide-react";
 import { 
-  createRecruiterJob, updateRecruiterJob, JobPostingData, 
+  createRecruiterJob, updateRecruiterJob, getRecruiterJobDetail, JobPostingData, 
   getJobCategories, getSkillsByCategory, createCustomSkill, 
   JobCategoryData, SkillItemData 
 } from "@/lib/recruiter-api";
@@ -83,8 +83,12 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
     }
   }, [formData.categoryId]);
 
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
   useEffect(() => {
-    if (initialJobData) {
+    if (!initialJobData) return;
+    let cancelled = false;
+    const applyJob = (initialJobData: JobPostingData) => {
       setFormData({
         title: initialJobData.title || "",
         departmentId: initialJobData.departmentId || "",
@@ -109,7 +113,7 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
           requirementType: l.requirementType || "PREFERRED"
         })) || [],
         selectedSkills: initialJobData.jobSkills?.map(s => ({
-          skillId: s.skillId,
+          skillId: s.skillId || s.skill?.id || "",
           skillName: s.skill?.name || "Kỹ năng",
           requirementType: s.requirementType || "MANDATORY"
         })) || [],
@@ -128,8 +132,24 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
         educationWeight: initialJobData.educationWeight ?? 15,
         otherWeight: initialJobData.otherWeight ?? 15,
       });
-    }
-  }, [initialJobData]);
+    };
+    // Danh sách tin chỉ trả bản rút gọn (thiếu skillId, chứng chỉ, ngôn ngữ);
+    // nạp bản đầy đủ để lưu lại không làm mất kỹ năng đã có.
+    setLoadingDetail(true);
+    getRecruiterJobDetail(token, initialJobData.id)
+      .then((full) => {
+        if (!cancelled) applyJob({ ...initialJobData, ...full });
+      })
+      .catch(() => {
+        if (!cancelled) applyJob(initialJobData);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDetail(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialJobData, token]);
 
   if (!isOpen) return null;
 
@@ -198,7 +218,21 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
     (requiredYears < suggestedMinYears ||
       (suggestedMaxYears !== null && requiredYears > suggestedMaxYears));
 
+  const validationError = (() => {
+    if (!formData.title.trim()) return "Vui lòng nhập tiêu đề tin tuyển dụng.";
+    if (!formData.description.trim()) return "Vui lòng nhập mô tả công việc.";
+    const min = formData.minSalary !== "" ? Number(formData.minSalary) : null;
+    const max = formData.maxSalary !== "" ? Number(formData.maxSalary) : null;
+    if ((min !== null && min < 0) || (max !== null && max < 0)) return "Mức lương không được âm.";
+    if (min !== null && max !== null && min > max) return "Lương tối thiểu không được lớn hơn lương tối đa.";
+    return "";
+  })();
+
   const handleSubmit = async () => {
+    if (validationError) {
+      alert(validationError);
+      return;
+    }
     setLoading(true);
     try {
       const payload = {
@@ -778,7 +812,7 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
             {step < 3 ? (
               <button 
                 onClick={handleNext}
-                disabled={step === 1 && !formData.title}
+                disabled={step === 1 && (!formData.title.trim() || (formData.minSalary !== "" && formData.maxSalary !== "" && Number(formData.minSalary) > Number(formData.maxSalary)))}
                 className="px-6 py-2 bg-[#2563EB] text-white text-xs font-bold rounded-xl hover:bg-[#1D4ED8] transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Tiếp tục
@@ -786,7 +820,8 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
             ) : (
               <button 
                 onClick={handleSubmit}
-                disabled={loading}
+                disabled={loading || loadingDetail || Boolean(validationError)}
+                title={validationError || undefined}
                 className="inline-flex items-center gap-2 px-6 py-2 bg-[#2563EB] text-white text-xs font-bold rounded-xl hover:bg-[#1D4ED8] transition-colors shadow-md disabled:opacity-50"
               >
                 {loading && <div className="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin" />}

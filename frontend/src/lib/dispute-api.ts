@@ -325,7 +325,7 @@ export async function uploadDisputeEvidence(
 }
 
 const CONTRACT_PDF_PROTECTED_PATH_RE =
-  /^\/api\/contracts\/(?:template-pdf\/[^/]+\/[^/]+|template-pdf\/[^/]+|[^/]+\/(?:template-pdf|scan-page\/\d+))(?:\/|$)/;
+  /^\/api\/contracts\/(?:template-pdf\/[^/]+\/[^/]+|template-pdf\/[^/]+|[^/]+\/(?:template-pdf|download-pdf|scan-page\/\d+))(?:\/|$)/;
 const NON_HTTP_SCHEME_RE = /^(?:data|blob|smartca):/i;
 const HTTP_SCHEME_RE = /^https?:\/\//i;
 

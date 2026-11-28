@@ -2074,15 +2074,21 @@ export function CandidateScoringWorkspace({
                       ).length)}
                     )
                   </h5>
-                  {detail?.currentStage && ['SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED'].includes(detail.currentStage) && (
-                    <button
-                      type="button"
-                      onClick={onScheduleInterview}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:underline"
-                    >
-                      <Plus className="w-3 h-3" /> Lên lịch mới
-                    </button>
-                  )}
+                  {detail?.currentStage && (() => {
+                    const scheduleBlocked = ['OFFERED', 'HIRED', 'REJECTED', 'WITHDRAWN'].includes(detail.currentStage);
+                    return (
+                      <button
+                        type="button"
+                        onClick={onScheduleInterview}
+                        disabled={scheduleBlocked}
+                        title={scheduleBlocked ? 'Đơn đã sang giai đoạn Offer hoặc đã kết thúc, không thể lên lịch thêm.' : undefined}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+                      >
+                        <Plus className="w-3 h-3" /> Lên lịch mới
+                        {scheduleBlocked && <span className="font-medium"> (đơn đã sang giai đoạn Offer)</span>}
+                      </button>
+                    );
+                  })()}
                 </div>
 
                 {((detail?.interviewProcess?.rounds?.length || 0) > 0 || (detail?.interviews?.length || 0) > 0) ? (

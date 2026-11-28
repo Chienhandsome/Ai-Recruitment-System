@@ -1,6 +1,6 @@
 # Deploy lên AWS (1 máy EC2)
 
-Toàn bộ backend chạy trên **một EC2 `t4g.small`** (2 vCPU, 2 GB RAM + 2 GB swap) ở region **Sydney (`ap-southeast-2`)** bằng Docker Compose. Frontend giữ trên Vercel, interview-web (trang tĩnh) giữ trên Render (`https://ai-recruitment-system-1har.onrender.com`). Supabase chỉ còn dùng cho **Auth + Storage**. Dữ liệu nằm trong Postgres trên EC2, mỗi service một database.
+Toàn bộ backend chạy trên **một EC2 `t4g.small`** (2 vCPU, 2 GB RAM + 2 GB swap) ở region **Sydney (`ap-southeast-2`)** bằng Docker Compose. Frontend giữ trên Vercel, interview-web (trang tĩnh) chạy trên một project Vercel riêng (root directory `interview-web`; bản Render cũ `https://ai-recruitment-system-1har.onrender.com` chỉ còn phục vụ production cũ). Supabase chỉ còn dùng cho **Auth + Storage**. Dữ liệu nằm trong Postgres trên EC2, mỗi service một database.
 
 **Vì sao Sydney, vì sao 1 máy small:**
 - Tài khoản AWS gói Free bị gán vùng Sydney. Dùng vùng khác (ví dụ Singapore, gần Supabase hơn) phải nâng cấp gói, nên không nâng cấp.
@@ -107,10 +107,10 @@ docker compose -f docker-compose.prod.yml ps
 Làm theo thứ tự, chọn lúc không ai thao tác trên hệ thống cũ:
 
 1. **Dữ liệu.** Nếu cần giữ dữ liệu thật, dừng ghi trên Render rồi chạy lại `import-from-supabase.sh` (nó xoá và nạp lại các DB trên EC2). Nếu sẽ tạo dữ liệu mới để demo thì bỏ qua bước này và dùng `reset-demo-data.sh` (mục 6.1).
-2. **Cấu hình trên EC2** (đã làm xong cho stack hiện tại): interview-service dùng SQLite riêng (xem mục 3), `INTERVIEW_WEB_ORIGIN` và `INTERVIEW_CORS_ORIGINS` đã có URL interview-web `https://ai-recruitment-system-1har.onrender.com`, thanh toán sandbox (`ALLOW_MOCK_PAYMENT=true`, khoá PayOS để trống).
+2. **Cấu hình trên EC2** (đã làm xong cho stack hiện tại): interview-service dùng SQLite riêng (xem mục 3), `INTERVIEW_WEB_ORIGIN` và `INTERVIEW_CORS_ORIGINS` phải trỏ tới URL interview-web trên Vercel (`https://<project-interview>.vercel.app`; đổi xong chạy `docker compose up -d interview-service backend` để nạp lại), thanh toán sandbox (`ALLOW_MOCK_PAYMENT=true`, khoá PayOS để trống).
 3. **Đổi địa chỉ API ở hai nơi rồi redeploy:**
    - **Vercel** (frontend): `NEXT_PUBLIC_API_URL=https://api.<ip>.sslip.io/api`.
-   - **Render** (interview-web, trang tĩnh): `INTERVIEW_WEB_API_URL=https://interview.<ip>.sslip.io`. Biến này được nướng vào bản build nên phải build lại.
+   - **Vercel, project interview-web** (Root Directory `interview-web`, Framework Preset `Other`; `vercel.json` đã đặt `npm run build` và output `dist`): `INTERVIEW_WEB_API_URL=https://interview.<ip>.sslip.io`. Biến này được nướng vào bản build nên đổi xong phải redeploy.
 4. **PayOS:** chỉ khi dùng thanh toán thật (điền khoá PayOS), đổi webhook sang `https://api.<ip>.sslip.io/api/billing/webhook/payos`. Demo bằng sandbox thì bỏ qua.
 5. Thử đăng nhập và các luồng chính trên giao diện thật. Render có thể để chạy làm bản dự phòng đến hết buổi bảo vệ.
 

@@ -204,6 +204,13 @@ export function InterviewProcessManager({
   }
 
   async function handleCreateProcess() {
+    if (
+      !window.confirm(
+        'Tạo kế hoạch phỏng vấn nhiều vòng cho đơn này?\nHệ thống sẽ tạo bản nháp với vòng mẫu "Sơ tuyển với AI" (6 câu hỏi, hạn 3 ngày) để bạn chỉnh sửa trước khi gửi.',
+      )
+    ) {
+      return;
+    }
     setSaving(true);
     setError('');
     try {

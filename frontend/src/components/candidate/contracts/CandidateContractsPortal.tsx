@@ -534,7 +534,7 @@ export function CandidateContractsPortal({
                       {contract.salary && (
                         <span className="inline-flex items-center gap-1 text-slate-700 font-semibold">
                           <DollarSign className="size-3.5 text-emerald-600" />
-                          {contract.salary.toLocaleString('vi-VN')} {contract.currency || 'VND'}
+                          {Number(contract.salary).toLocaleString('vi-VN')} {contract.currency || 'VND'}
                           {contract.salaryPeriod === 'MONTHLY' ? '/tháng' : ''}
                         </span>
                       )}

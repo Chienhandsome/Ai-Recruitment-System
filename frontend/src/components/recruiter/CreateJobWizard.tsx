@@ -509,7 +509,7 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
                 <div>
                   <span className="text-xs font-bold text-slate-600 mb-1.5 block">Gợi ý kỹ năng ngành {categories.find(c => c.id === formData.categoryId)?.name || ''}:</span>
                   <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-1 bg-white rounded-lg border border-blue-200">
-                    {availableSkills.map(skill => {
+                    {availableSkills.filter(skill => !customSkillName.trim() || skill.name.toLowerCase().includes(customSkillName.trim().toLowerCase())).map(skill => {
                       const isSelected = formData.selectedSkills.some(s => s.skillId === skill.id);
                       return (
                         <button

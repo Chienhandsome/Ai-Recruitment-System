@@ -90,6 +90,9 @@ export default async function CandidateJobDetailPage({
             <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#1F2937] sm:text-3xl">
               {job.title}
             </h1>
+            {job.jobCode && (
+              <p className="mt-1 text-xs font-semibold tracking-wide text-slate-500">Mã tin: {job.jobCode}</p>
+            )}
 
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
               <span className="flex items-center gap-2">

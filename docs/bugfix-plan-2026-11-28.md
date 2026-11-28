@@ -106,3 +106,20 @@ File: `backend/src/modules/candidate-insights/candidate-insights.service.ts`, `e
 ## Không sửa
 
 (4) điểm AI ẩn phía ứng viên, tab "Dành cho bạn" 0 vị trí, phân quyền gói Free/Pro, "Việc làm mới nhất" trống, luồng chờ admin duyệt tin.
+
+---
+
+## Trạng thái thực hiện (cập nhật 28/11/2026, commit local, chưa push)
+
+**Đã sửa trong code:** (1)(2)(3)(5)(6 phần nhãn + đánh dấu đã đọc)(7)(8)(11)(13)(14)(15)(16)(17 qua nhật ký)(18)(19)(20)(21 nhãn)(22)(23)(24b hoàn quota)(25 theo quyết định)
+V1, V2, V3, V4, V5 (backend đã có `benefits`, form thiếu ô nhập), V6, V8 (không phải lỗi). Một số mục Phần 4: ghi chú chấm phỏng vấn không còn tự điền ghi chú cũ.
+
+**Việc cần làm tay / kiểm tra thêm:**
+- Đợt 0: tạo project Vercel cho `interview-web`, đổi `INTERVIEW_WEB_ORIGIN` / `INTERVIEW_CORS_ORIGINS` trên EC2, hoàn tay 1 lượt mock interview bị trừ nhầm.
+- **Migration mới `20261128230000_add_saved_jobs`**: chạy `prisma migrate deploy` trên EC2 trước khi dùng tính năng lưu việc làm. Có `prisma generate` lại sau khi pull.
+- (6) độ trễ thông báo 2–3 phút: chưa tìm ra nguyên nhân trong code (consumer prefetch 10, chuông poll 30s). Cần xem log RabbitMQ/notification-service trên EC2 khi tái hiện.
+- (9)(10)(12): test lại bằng đơn mới ở giai đoạn "Đã qua vòng hồ sơ" với lịch PENDING.
+- (17): giữ nguyên stage OFFERED (không thêm enum stage mới để tránh migration lớn); trạng thái hợp đồng hiện qua nhật ký và Cổng Hợp đồng.
+- V7: mã nguồn dashboard ứng viên hiện đã là nền sáng; nếu bản deploy vẫn đen thì do bản build cũ.
+- V4 mới chặn ở bước "Gửi duyệt"; chưa tìm ra nơi sinh chữ "Công ty ABC" (có trong `seed.ts`, nên kiểm tra dữ liệu DB test).
+- Chưa làm: nhãn ACTIVE ở billing, parse học vấn thiếu tháng, đếm người dùng/kỹ năng ở admin, số marketing trang chủ, "Gợi ý cải thiện CV", level fit SENIOR/JUNIOR (cần xem `ai-service`), thẻ lịch phỏng vấn thiếu tên ứng viên.

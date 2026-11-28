@@ -388,7 +388,7 @@ export function CreateOrEditOfferModal({
               Lời nhắn chào mừng & Điều khoản đặc biệt
             </label>
             <textarea
-              rows={3}
+              rows={6}
               placeholder="Gửi gắm lời chào mừng, kỳ vọng hoặc hướng dẫn chuẩn bị hồ sơ..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

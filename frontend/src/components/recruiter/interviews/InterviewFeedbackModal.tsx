@@ -41,7 +41,10 @@ export function InterviewFeedbackModal({
       ? (Number(interview.score) >= 70 ? 'PASSED' : 'FAILED')
       : 'PASSED',
   );
-  const [interviewerNotes, setInterviewerNotes] = useState(interview.interviewerNotes || '');
+  // Ghi chú lúc lên lịch không phải nhận xét: chỉ nạp lại khi buổi này đã được chấm.
+  const [interviewerNotes, setInterviewerNotes] = useState(
+    interview.score !== undefined && interview.score !== null ? interview.interviewerNotes || '' : '',
+  );
   const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;

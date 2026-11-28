@@ -154,7 +154,7 @@ export class OffersService {
           recipientUserId: application.candidate.userId,
           applicationId: application.id,
           title: `Thư mời nhận việc: ${application.job.title}`,
-          message: `Chúc mừng bạn! Nhà tuyển dụng đã gửi thư mời nhận việc (Offer). Hạn chót phản hồi: ${expiresAt.toLocaleDateString('vi-VN')}.`,
+          message: `Chúc mừng bạn! Nhà tuyển dụng đã gửi thư mời nhận việc (Offer). Hạn chót phản hồi: ${expiresAt.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.`,
           payload: {
             offerId: offer.id,
             jobTitle: application.job.title,
@@ -164,6 +164,19 @@ export class OffersService {
       } catch (err) {
         this.logger.warn(`Failed to send notification to candidate: ${err}`);
       }
+    }
+
+    // 4. Confirm to the recruiter who sent the offer (shows up in their bell)
+    try {
+      await this.notificationsService.createNotification({
+        recipientUserId: recruiterUserId,
+        applicationId: application.id,
+        title: `Đã gửi Offer: ${application.job.title}`,
+        message: `Thư mời nhận việc đã được gửi tới ứng viên. Hạn phản hồi: ${expiresAt.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.`,
+        payload: { offerId: offer.id, jobTitle: application.job.title },
+      });
+    } catch (err) {
+      this.logger.warn(`Failed to send notification to recruiter: ${err}`);
     }
 
     return offer;

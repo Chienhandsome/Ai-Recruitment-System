@@ -156,8 +156,8 @@ export function CreateOrEditContractModal({
     signingMethod,
     jobTitle: existingContract?.jobTitle || jobTitle,
     salary: Number(salary) || 0,
-    salaryPeriod: 'MONTHLY',
-    currency: 'VND',
+    salaryPeriod: existingContract?.salaryPeriod || offerData?.salaryPeriod || 'MONTHLY',
+    currency: existingContract?.currency || offerData?.currency || 'VND',
     startDate: startDate || new Date().toISOString(),
     endDate: contractType === 'INDEFINITE' ? null : endDate || null,
     workLocation,
@@ -183,14 +183,14 @@ export function CreateOrEditContractModal({
         id: 'preview-job-id',
         title: jobTitle,
         recruiter: {
-          user: { fullName: 'Đại diện tuyển dụng' },
-          company: { name: 'Công ty tuyển dụng', address: workLocation },
+          user: { fullName: offerData?.contactName || '[Đại diện tuyển dụng — sẽ lấy từ hồ sơ công ty khi gửi]' },
+          company: { name: '[Tên công ty — sẽ lấy từ hồ sơ công ty khi gửi]', address: workLocation },
         },
       },
       candidate: {
         id: 'candidate-id',
         fullName: candidateName,
-        email: 'candidate@email.com',
+        email: offerData?.candidateEmail || '[Email ứng viên — lấy từ hồ sơ ứng tuyển]',
       },
     },
   };

@@ -184,6 +184,18 @@ export function CandidateContractsPortal({
     setTimeout(() => setCopiedHash(null), 2500);
   };
 
+  // Gợi ý hành động theo đúng hình thức ký của các hợp đồng đang chờ bạn
+  const pendingHint = useMemo(() => {
+    const pending = contracts.filter((c) => computeContractStatus(c).category === 'PENDING_CANDIDATE');
+    if (pending.length === 0) return 'Không có hợp đồng cần xử lý';
+    const parts: string[] = [];
+    if (pending.some((c) => c.status === 'PENDING_REVIEW')) parts.push('xem xét điều khoản');
+    if (pending.some((c) => c.status === 'APPROVED' && c.signingMethod === 'ELECTRONIC')) parts.push('ký OTP');
+    if (pending.some((c) => c.status === 'APPROVED' && c.signingMethod === 'SMARTCA')) parts.push('ký SmartCA');
+    if (pending.some((c) => c.status === 'APPROVED' && c.signingMethod === 'MANUAL')) parts.push('ký tay ngoài ứng dụng');
+    return `Cần ${parts.join(' / ')}`;
+  }, [contracts]);
+
   // KPI Metrics
   const metrics = useMemo(() => {
     let active = 0;
@@ -304,11 +316,11 @@ export function CandidateContractsPortal({
           </div>
         </div>
 
-        {/* Metric 2: Chờ bạn ký số */}
+        {/* Metric 2: Chờ bạn xử lý (xem xét hoặc ký, tùy hình thức ký của từng hợp đồng) */}
         <div className="rounded-2xl border border-blue-200/90 bg-blue-50/50 p-4 shadow-2xs transition-all hover:shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-800">
-              Chờ bạn ký số
+              Chờ bạn xử lý
             </span>
             <span className="flex size-7 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
               <PenTool className="size-4" />
@@ -318,7 +330,9 @@ export function CandidateContractsPortal({
             <span className="text-2xl font-extrabold text-blue-950">
               {metrics.pendingCandidate}
             </span>
-            <p className="mt-0.5 text-xs text-blue-700">Cần thực hiện ký OTP / SmartCA</p>
+            <p className="mt-0.5 text-xs text-blue-700">
+              {pendingHint}
+            </p>
           </div>
         </div>
 

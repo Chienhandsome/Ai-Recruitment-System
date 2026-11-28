@@ -2309,6 +2309,8 @@ export function CandidateScoringWorkspace({
           applicationId={detail.id}
           candidateName={candUser?.fullName || "Ứng viên"}
           jobTitle={job.title}
+          defaultWorkType={(job as { workingModel?: string }).workingModel}
+          defaultWorkLocation={(job as { location?: string }).location}
           existingOffer={detail.offer}
           onSuccess={async () => {
             onRefresh();

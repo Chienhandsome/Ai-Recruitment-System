@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Gift,
@@ -127,6 +128,21 @@ export function CandidateOfferCard({
     loadContract();
     loadDisputes();
   }, [loadContract, loadDisputes]);
+
+  // HR may send the contract while this page is open: re-check when the tab regains focus
+  // and every 30s until a contract shows up.
+  React.useEffect(() => {
+    if (offer.status !== 'ACCEPTED' || contract) return;
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void loadContract();
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [offer.status, contract, loadContract]);
 
   const renderWarrantyClaimBanner = () => {
     if (!warrantyStatus?.existingClaim) return null;
@@ -465,6 +481,9 @@ export function CandidateOfferCard({
                     <FileText className="size-4 text-emerald-700" />
                     Nhà tuyển dụng đang soạn thảo bản Hợp đồng lao động chính thức cho bạn...
                   </span>
+                  <Link href="/candidate/contracts" className="font-bold text-emerald-800 underline">
+                    Cổng Hợp đồng
+                  </Link>
                 </div>
               )}
             </div>

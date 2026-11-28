@@ -1265,6 +1265,17 @@ export class ContractsService {
         },
       });
 
+      // Surface the contract step in the application timeline (stage stays OFFERED).
+      await tx.applicationStatusHistory.create({
+        data: {
+          applicationId: contract.applicationId,
+          previousStage: contract.application.currentStage,
+          newStage: contract.application.currentStage,
+          changedByUserId: recruiterUserId,
+          note: `Nhà tuyển dụng đã gửi Hợp đồng lao động ${contract.contractNumber} cho ứng viên xem xét.`,
+        },
+      });
+
       return res;
     });
 

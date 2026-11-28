@@ -967,6 +967,33 @@ export class RecruitersService {
       };
     };
 
+    // Việc cần xử lý bổ sung: Offer đã được chấp nhận nhưng chưa có hợp đồng,
+    // và buổi phỏng vấn đã qua giờ nhưng chưa được đánh dấu/chấm.
+    const [acceptedOfferNoContractCount, overdueInterviewCandidates] =
+      await Promise.all([
+        this.prisma.application.count({
+          where: {
+            job: jobWhere,
+            offer: { is: { status: 'ACCEPTED' } },
+            contract: { is: null },
+            currentStage: 'OFFERED',
+          },
+        }),
+        this.prisma.interview.findMany({
+          where: {
+            application: { job: jobWhere },
+            status: { in: ['SCHEDULED', 'RESCHEDULED'] },
+            scheduledAt: { lt: now },
+          },
+          select: { scheduledAt: true, durationMinutes: true },
+          take: 200,
+        }),
+      ]);
+    const overdueInterviewsCount = overdueInterviewCandidates.filter(
+      (item) =>
+        item.scheduledAt.getTime() + item.durationMinutes * 60_000 < now.getTime(),
+    ).length;
+
     const pendingCandidateActions = pendingCandidatesRaw.map((app) => {
       const candUser = app.candidate?.user;
       const latestAi = app.aiMatchingResults?.[0];
@@ -1018,7 +1045,11 @@ export class RecruitersService {
       kpis: {
         openJobs: openJobsCount,
         totalApplications: totalApplicationsCount,
-        pendingActions: pendingApplicationsCount + rescheduleInterviewsCount,
+        pendingActions:
+          pendingApplicationsCount +
+          rescheduleInterviewsCount +
+          acceptedOfferNoContractCount +
+          overdueInterviewsCount,
         upcomingInterviews: upcomingInterviewsCount,
       },
       todayInterviews: todayInterviewsRaw

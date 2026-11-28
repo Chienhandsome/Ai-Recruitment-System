@@ -37,6 +37,9 @@ interface CreateOrEditOfferModalProps {
     email?: string;
     phone?: string;
   };
+  /** Mô hình làm việc / địa điểm lấy từ tin đăng, dùng làm mặc định khi tạo Offer mới */
+  defaultWorkType?: string;
+  defaultWorkLocation?: string;
 }
 
 export function CreateOrEditOfferModal({
@@ -49,6 +52,8 @@ export function CreateOrEditOfferModal({
   existingOffer,
   onSuccess,
   defaultRecruiterInfo,
+  defaultWorkType,
+  defaultWorkLocation,
 }: CreateOrEditOfferModalProps) {
   const getDefaultStartDate = () => {
     const d = new Date();
@@ -97,8 +102,8 @@ export function CreateOrEditOfferModal({
         setSalaryPeriod('MONTHLY');
         setStartDate(getDefaultStartDate());
         setExpiresAt(getDefaultExpiryDate());
-        setWorkType('HYBRID');
-        setWorkLocation('');
+        setWorkType(defaultWorkType || 'ON_SITE');
+        setWorkLocation(defaultWorkLocation || '');
         setBenefits('Bảo hiểm PVI theo chính sách công ty, thưởng tháng 13, 14 ngày phép năm, review lương định kỳ.');
         setNotes(`Chào mừng bạn gia nhập đội ngũ phát triển vị trí ${jobTitle}! Rất mong được hợp tác cùng bạn.`);
         setContactName(defaultRecruiterInfo?.fullName || '');
@@ -106,7 +111,7 @@ export function CreateOrEditOfferModal({
         setContactPhone(defaultRecruiterInfo?.phone || '');
       }
     }
-  }, [isOpen, existingOffer, defaultRecruiterInfo, jobTitle]);
+  }, [isOpen, existingOffer, defaultRecruiterInfo, jobTitle, defaultWorkType, defaultWorkLocation]);
 
   if (!isOpen) return null;
 
@@ -126,8 +131,14 @@ export function CreateOrEditOfferModal({
       return;
     }
 
-    const startDateTime = new Date(`${startDate}T09:00:00.000Z`).toISOString();
-    const expiresDateTime = new Date(`${expiresAt}T23:59:59.000Z`).toISOString();
+    if (!contactEmail.trim() && !contactPhone.trim()) {
+      toast.error('Vui lòng nhập email hoặc số điện thoại liên hệ HR để ứng viên có thể phản hồi.');
+      return;
+    }
+
+    // Ngày do người dùng chọn là ngày theo giờ Việt Nam (UTC+7)
+    const startDateTime = new Date(`${startDate}T09:00:00.000+07:00`).toISOString();
+    const expiresDateTime = new Date(`${expiresAt}T23:59:59.000+07:00`).toISOString();
 
     setSubmitting(true);
     try {

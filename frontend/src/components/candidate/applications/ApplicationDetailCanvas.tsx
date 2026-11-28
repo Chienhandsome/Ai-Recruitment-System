@@ -264,7 +264,7 @@ export function ApplicationDetailCanvas({
                       <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs transition-colors hover:bg-slate-50">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold text-[#1F2937]">
-                            Chuyển sang:{' '}
+                            {prevStage && prevStage === targetStage ? 'Cập nhật tại trạng thái:' : 'Chuyển sang:'}{' '}
                             <span className="text-[#2563EB]">
                               {applicationStageLabels[targetStage as keyof typeof applicationStageLabels] ?? targetStage}
                             </span>
@@ -273,7 +273,7 @@ export function ApplicationDetailCanvas({
                             {new Date(hist.createdAt).toLocaleString('vi-VN')}
                           </span>
                         </div>
-                        {prevStage && (
+                        {prevStage && prevStage !== targetStage && (
                           <p className="mt-1 text-[11px] text-slate-500">
                             Trạng thái trước: {applicationStageLabels[prevStage as keyof typeof applicationStageLabels] ?? prevStage}
                           </p>

@@ -35,7 +35,9 @@ Mỗi đợt = 1 nhánh/PR nhỏ, test lại trên bản Vercel + EC2 trước k
 | (2) | Form sửa tin load `job.skills` vào state ban đầu; khi lưu chỉ thay danh sách kỹ năng nếu người dùng đã đụng vào. | form sửa tin recruiter |
 | (25) | Quyết định: cho phép "Lên lịch mới" ở mọi giai đoạn trước `HIRED/REJECTED/WITHDRAWN` hay giữ chặn sau Offer? Đề xuất: giữ chặn sau Offer, nhưng khi bị chặn thì hiện nút mờ + tooltip "Đơn đã sang giai đoạn Offer". Kiểm tra backend `POST /interviews` có cùng điều kiện. Trang Lịch phỏng vấn: thêm nút "Tạo lịch" mở chọn đơn. | `CandidateScoringWorkspace.tsx:2076`, interviews service backend |
 
-## Đợt 2 — Lỗi Cao còn lại: mock interview quota
+## Đợt 2 — Lỗi Cao còn lại: mock interview quota (ĐÃ LÀM)
+
+Cách đã làm: sau khi trừ quota, lưu `quotaRequestId` vào `config` của phiên. Mỗi lần liệt kê phiên, phiên chưa bắt đầu và đã hết hạn sẽ được hoàn lượt (đánh dấu `quotaRefunded`). Lượt đã trừ nhầm từ trước (không có `quotaRequestId`) vẫn cần hoàn tay bằng SQL.
 
 **(24b)** Chuyển việc trừ quota sang lúc ứng viên **thực sự bắt đầu** phiên (verify OTP/ `begin` thành công ở interview-service), hoặc giữ trừ lúc tạo nhưng hoàn lượt nếu phiên hết hạn mà chưa bắt đầu câu nào. Đề xuất cách 2 (ít đụng interview-service): job định kỳ trong billing/backend quét phiên `CREATED` quá hạn → `refundQuota` (dùng cùng `requestId` để idempotent).
 File: `backend/src/modules/candidate-insights/candidate-insights.service.ts`, `entitlements.service.ts`, interview-service.
@@ -89,6 +91,8 @@ File: `backend/src/modules/candidate-insights/candidate-insights.service.ts`, `e
 4. **(20)** "Việc cần xử lý" = tổng 3 nhóm, mỗi nhóm có link lọc: (a) đơn mới chưa xem/chấm, (b) Offer đã chấp nhận nhưng chưa tạo hợp đồng, (c) buổi phỏng vấn đã qua giờ nhưng chưa đánh dấu/chấm. Không tính dời lịch/tranh chấp.
 
 ## Điều tra riêng
+
+**Kết luận V8 (đã điều tra, không phải lỗ hổng):** Supabase Auth giữ một phiên duy nhất trong cookie của mỗi trình duyệt (`frontend/src/lib/supabase/proxy.ts`). Đăng nhập admin ở `/admin/login` trên cùng Chrome profile đã ghi đè phiên ứng viên, nên các trang sau đó bị đưa về Admin Portal. Khi test nhiều vai, dùng profile/trình duyệt riêng cho mỗi vai. Không cần sửa code.
 
 - **V8 phiên ứng viên bị đẩy sang Admin**: kiểm tra admin login lưu token ở đâu (cookie/localStorage chung key với ứng viên?) và middleware chọn role theo token nào. Tái hiện: đăng nhập admin ở `/admin/login`, rồi tab khác đăng nhập ứng viên. Nếu dùng chung storage key thì tách key hoặc khi đăng nhập vai mới thì xóa phiên cũ. Mức rủi ro bảo mật: cần làm sớm (đợt 1–2).
 

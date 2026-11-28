@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AiInterviewStatus,
   JobStatus,
   MatchLevel,
   PackageAudience,
@@ -344,10 +345,58 @@ export class CandidateInsightsService {
       return { reused: true, session: sessionResult };
     }
 
+    // Remember which usage record paid for this room so an unused room can be refunded.
+    await this.prisma.$executeRaw`
+      UPDATE ai_interview_sessions
+      SET config = config || ${JSON.stringify({ quotaRequestId: dto.requestId })}::jsonb
+      WHERE id = ${sessionResult.id}
+    `.catch(() => undefined);
+
     return { reused: false, session: sessionResult };
   }
 
+  /**
+   * Refund the quota of mock rooms that were paid for but never started
+   * (candidate could not open the room, or never used it before it expired).
+   */
+  private async refundUnusedMockSessions(userId: string) {
+    const stale = await this.prisma.aiInterviewSession.findMany({
+      where: {
+        createdByUserId: userId,
+        roundId: null,
+        startedAt: null,
+        status: { in: [AiInterviewStatus.CREATED, AiInterviewStatus.EXPIRED] },
+        expiresAt: { lt: new Date() },
+      },
+      select: { id: true, config: true },
+      take: 20,
+    });
+    for (const item of stale) {
+      const config = (item.config ?? {}) as Record<string, unknown>;
+      const requestId = config.quotaRequestId;
+      if (typeof requestId !== 'string' || config.quotaRefunded === true) {
+        continue;
+      }
+      try {
+        await this.entitlements.refundQuotaForRequest({
+          userId,
+          requestId,
+          quotaField: 'mockInterviewRemaining',
+        });
+        await this.prisma.aiInterviewSession.update({
+          where: { id: item.id },
+          data: {
+            config: { ...config, quotaRefunded: true } as Prisma.InputJsonValue,
+          },
+        });
+      } catch {
+        // retried on the next listing
+      }
+    }
+  }
+
   async listMockInterviews(userId: string, jobId?: string) {
+    await this.refundUnusedMockSessions(userId);
     const items = await this.aiInterviews.findCandidateMockSessions(
       userId,
       jobId,

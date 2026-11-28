@@ -415,7 +415,7 @@ export default function AdminDisputesPage() {
 
                   <div className="mt-3 flex items-center justify-between text-3xs text-slate-400 border-t border-slate-100 pt-2">
                     <span>Người gửi: {d.reportedByUser?.fullName}</span>
-                    <span>{new Date(d.createdAt).toLocaleDateString('vi-VN')}</span>
+                    <span>{new Date(d.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
                   </div>
                 </button>
               );
@@ -434,7 +434,7 @@ export default function AdminDisputesPage() {
                     {activeDispute.disputeNumber}
                   </span>
                   <span className="text-xs text-slate-400">
-                    Thời gian gửi: {new Date(activeDispute.createdAt).toLocaleString('vi-VN')}
+                    Thời gian gửi: {new Date(activeDispute.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                   </span>
                 </div>
                 <h2 className="mt-2 text-lg font-black text-slate-900">{activeDispute.title}</h2>
@@ -469,7 +469,7 @@ export default function AdminDisputesPage() {
                       <span className="text-slate-500">Ngày bắt đầu: </span>
                       <span>
                         {comparisonOffer?.startDate
-                          ? new Date(comparisonOffer.startDate).toLocaleDateString('vi-VN')
+                          ? new Date(comparisonOffer.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                           : '—'}
                       </span>
                     </div>
@@ -588,7 +588,7 @@ export default function AdminDisputesPage() {
                             <strong>Bên B (Ứng viên):</strong>{' '}
                             {activeContract.candidateSignedAt ? (
                               <span className="text-emerald-700 font-bold">
-                                Đã ký ({new Date(activeContract.candidateSignedAt).toLocaleDateString('vi-VN')})
+                                Đã ký ({new Date(activeContract.candidateSignedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})
                               </span>
                             ) : (
                               <span className="text-slate-400">Chưa ký</span>
@@ -602,7 +602,7 @@ export default function AdminDisputesPage() {
                             <strong>Bên A (Doanh nghiệp):</strong>{' '}
                             {activeContract.employerSignedAt ? (
                               <span className="text-emerald-700 font-bold">
-                                Đã ký ({new Date(activeContract.employerSignedAt).toLocaleDateString('vi-VN')})
+                                Đã ký ({new Date(activeContract.employerSignedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})
                               </span>
                             ) : (
                               <span className="text-slate-400">Chưa ký</span>
@@ -643,7 +643,7 @@ export default function AdminDisputesPage() {
                               <div key={h.id} className="pt-2 first:pt-0 text-3xs space-y-0.5">
                                 <div className="flex items-center justify-between">
                                   <span className="font-mono font-bold text-[#2563EB]">{h.action}</span>
-                                  <span className="text-slate-400">{new Date(h.createdAt).toLocaleString('vi-VN')}</span>
+                                  <span className="text-slate-400">{new Date(h.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
                                 </div>
                                 <p className="text-slate-600">{h.note}</p>
                               </div>
@@ -743,7 +743,7 @@ export default function AdminDisputesPage() {
                         </div>
                         {activeDispute.candidateAcknowledgedAt ? (
                           <p className="text-3xs text-slate-500 mt-0.5 font-mono">
-                            {new Date(activeDispute.candidateAcknowledgedAt).toLocaleString('vi-VN')}
+                            {new Date(activeDispute.candidateAcknowledgedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                           </p>
                         ) : null}
                       </div>
@@ -762,7 +762,7 @@ export default function AdminDisputesPage() {
                         </div>
                         {activeDispute.recruiterAcknowledgedAt ? (
                           <p className="text-3xs text-slate-500 mt-0.5 font-mono">
-                            {new Date(activeDispute.recruiterAcknowledgedAt).toLocaleString('vi-VN')}
+                            {new Date(activeDispute.recruiterAcknowledgedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                           </p>
                         ) : null}
                       </div>
@@ -820,7 +820,7 @@ export default function AdminDisputesPage() {
                             )}
                           </span>
                           <span className="text-slate-400 font-normal">
-                            {new Date(item.createdAt).toLocaleString('vi-VN')}
+                            {new Date(item.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                           </span>
                         </div>
                         <p className="line-clamp-2 text-2xs text-slate-700">{item.message}</p>
@@ -1100,7 +1100,7 @@ export default function AdminDisputesPage() {
                         {claim.note || 'Không có ghi chú'}
                       </td>
                       <td className="py-3 px-4 text-slate-500">
-                        {new Date(claim.createdAt).toLocaleDateString('vi-VN')}
+                        {new Date(claim.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                       </td>
                       <td className="py-3 px-4 text-center">
                         <span

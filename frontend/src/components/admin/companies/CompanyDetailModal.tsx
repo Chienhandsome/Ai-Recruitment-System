@@ -246,7 +246,7 @@ export function CompanyDetailModal({
                   </span>
                   {company.verifiedAt && (
                     <span>
-                      Thời điểm duyệt: <strong>{new Date(company.verifiedAt).toLocaleString("vi-VN")}</strong>
+                      Thời điểm duyệt: <strong>{new Date(company.verifiedAt).toLocaleString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}</strong>
                     </span>
                   )}
                 </div>

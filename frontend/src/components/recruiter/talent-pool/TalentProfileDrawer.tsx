@@ -32,7 +32,7 @@ function month(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? ''
-    : date.toLocaleDateString('vi-VN', { month: '2-digit', year: 'numeric' });
+    : date.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', month: '2-digit', year: 'numeric' });
 }
 
 export function TalentProfileDrawer({

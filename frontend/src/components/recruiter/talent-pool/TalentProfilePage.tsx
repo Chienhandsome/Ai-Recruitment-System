@@ -40,7 +40,7 @@ function date(value: string | null | undefined) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
     ? ''
-    : parsed.toLocaleDateString('vi-VN', { month: '2-digit', year: 'numeric' });
+    : parsed.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', month: '2-digit', year: 'numeric' });
 }
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

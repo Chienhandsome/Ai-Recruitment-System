@@ -961,7 +961,7 @@ export function CandidateScoringWorkspace({
                           </div>
                           {detail.offer && (
                             <p className="text-2xs text-slate-500 mt-0.5">
-                              Hạn phản hồi: {new Date(detail.offer.expiresAt).toLocaleDateString('vi-VN')} • Ngày onboard: {new Date(detail.offer.startDate).toLocaleDateString('vi-VN')}
+                              Hạn phản hồi: {new Date(detail.offer.expiresAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} • Ngày onboard: {new Date(detail.offer.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                             </p>
                           )}
                         </div>
@@ -1326,7 +1326,7 @@ export function CandidateScoringWorkspace({
                         <div>
                           <span className="text-2xs font-semibold text-slate-500 block">Ngày bắt đầu:</span>
                           <span className="font-semibold text-slate-700">
-                            {new Date(workspaceContract.startDate).toLocaleDateString('vi-VN')}
+                            {new Date(workspaceContract.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                           </span>
                         </div>
                         <div>

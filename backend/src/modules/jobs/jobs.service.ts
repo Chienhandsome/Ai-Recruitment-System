@@ -1327,7 +1327,7 @@ export class JobsService {
           await this.notificationsService.createNotification({
             recipientUserId: job.recruiter.userId,
             title: `Tin tuyển dụng đã hết hạn: ${job.title}`,
-            message: `Tin tuyển dụng '${job.title}' (${job.jobCode}) đã quá hạn ngày nộp hồ sơ (${job.expiryDate?.toLocaleDateString('vi-VN')}) và đã được tự động đóng. Bạn có thể gia hạn bất kỳ lúc nào để tiếp tục nhận hồ sơ.`,
+            message: `Tin tuyển dụng '${job.title}' (${job.jobCode}) đã quá hạn ngày nộp hồ sơ (${job.expiryDate?.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}) và đã được tự động đóng. Bạn có thể gia hạn bất kỳ lúc nào để tiếp tục nhận hồ sơ.`,
             payload: { jobId: job.id, type: 'JOB_EXPIRED' },
           });
         } catch (err) {

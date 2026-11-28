@@ -187,7 +187,7 @@ export function CandidateOfferCard({
             <p className="mt-0.5 text-2xs">
               {hasResponded ? (
                 <span className="text-emerald-700 font-bold">
-                  ✓ Bạn đã gửi ý kiến đối chất ({claim.candidateRespondedAt ? new Date(claim.candidateRespondedAt).toLocaleDateString('vi-VN') : 'gần đây'}). Ban Quản trị đang đối soát công tâm.
+                  ✓ Bạn đã gửi ý kiến đối chất ({claim.candidateRespondedAt ? new Date(claim.candidateRespondedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'gần đây'}). Ban Quản trị đang đối soát công tâm.
                 </span>
               ) : (
                 <span className="font-extrabold text-rose-700">
@@ -277,13 +277,13 @@ export function CandidateOfferCard({
   };
 
   const isExpired = new Date() > new Date(offer.expiresAt);
-  const startDateStr = new Date(offer.startDate).toLocaleDateString('vi-VN', {
+  const startDateStr = new Date(offer.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   });
-  const expiryDateStr = new Date(offer.expiresAt).toLocaleDateString('vi-VN', {
+  const expiryDateStr = new Date(offer.expiresAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
     year: 'numeric',
     month: 'long',
     day: 'numeric',

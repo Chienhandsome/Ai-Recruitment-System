@@ -66,11 +66,17 @@ export function NotificationBell() {
   };
 
   const isOpenRef = useRef(isOpen);
+  const wasOpenRef = useRef(false);
   useEffect(() => {
     isOpenRef.current = isOpen;
     if (isOpen) {
       fetchNotifications();
+    } else if (wasOpenRef.current) {
+      // Đã xem bảng thông báo xong -> đánh dấu đã đọc để huy hiệu chuông biến mất.
+      void handleMarkAllRead();
     }
+    wasOpenRef.current = isOpen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   useEffect(() => {
@@ -257,7 +263,7 @@ export function NotificationBell() {
                     </p>
                     <div className="flex items-center gap-1 mt-1 text-[10px] text-slate-400">
                       <Clock className="size-3" />
-                      <span>{new Date(item.createdAt).toLocaleString('vi-VN')}</span>
+                      <span>{new Date(item.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
                     </div>
                   </div>
                 </div>

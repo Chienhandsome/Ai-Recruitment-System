@@ -81,6 +81,7 @@ export class ContractPdfGeneratorService {
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return String(value);
     return d.toLocaleDateString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -91,7 +92,7 @@ export class ContractPdfGeneratorService {
     if (!value) return 'Chưa ký';
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return String(value);
-    return d.toLocaleString('vi-VN');
+    return d.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
   }
 
   async generateA4Pdf(input: ContractPdfInput): Promise<Buffer> {

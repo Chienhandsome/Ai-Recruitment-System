@@ -584,11 +584,11 @@ export function CandidateContractsPortal({
                     <span className="text-slate-400 font-medium">Thời hạn hợp đồng:</span>
                     <p className="mt-0.5 font-bold text-slate-800">
                       {contract.startDate
-                        ? new Date(contract.startDate).toLocaleDateString('vi-VN')
+                        ? new Date(contract.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                         : '—'}
                       {' đến '}
                       {contract.endDate
-                        ? new Date(contract.endDate).toLocaleDateString('vi-VN')
+                        ? new Date(contract.endDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                         : 'Không xác định'}
                     </p>
                   </div>
@@ -679,12 +679,12 @@ export function CandidateContractsPortal({
                   <div className="flex items-center gap-3">
                     {contract.candidateSignedAt && (
                       <span>
-                        Ứng viên ký: {new Date(contract.candidateSignedAt).toLocaleString('vi-VN')}
+                        Ứng viên ký: {new Date(contract.candidateSignedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                       </span>
                     )}
                     {contract.employerSignedAt && (
                       <span>
-                        • NTD ký: {new Date(contract.employerSignedAt).toLocaleString('vi-VN')}
+                        • NTD ký: {new Date(contract.employerSignedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                       </span>
                     )}
                   </div>

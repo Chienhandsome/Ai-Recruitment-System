@@ -60,7 +60,7 @@ export default async function TermsPage() {
             </p>
             <div className="mt-4 flex items-center gap-4 text-2xs font-semibold text-slate-400">
               <span className="flex items-center gap-1">
-                <Calendar className="size-3" /> Cập nhật lần cuối: {policy ? new Date(policy.updatedAt).toLocaleDateString('vi-VN') : '12/10/2026'}
+                <Calendar className="size-3" /> Cập nhật lần cuối: {policy ? new Date(policy.updatedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '12/10/2026'}
               </span>
               <span>•</span>
               <span className="text-blue-600">Áp dụng cho Doanh nghiệp & Ứng viên</span>

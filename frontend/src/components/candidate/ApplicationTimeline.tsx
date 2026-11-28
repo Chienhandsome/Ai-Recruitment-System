@@ -75,7 +75,7 @@ export function ApplicationTimeline({
                   <span className="font-semibold text-slate-900">{stageLabel}</span>
                   {fromLabel && <span className="text-slate-500"> (từ {fromLabel})</span>}
                   <span className="ml-2 text-slate-400">
-                    {new Date(h.createdAt).toLocaleString('vi-VN')}
+                    {new Date(h.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                   </span>
                 </div>
               </div>
@@ -86,7 +86,7 @@ export function ApplicationTimeline({
             <div>
               <span>Gửi hồ sơ ứng tuyển</span>
               <span className="ml-2 text-slate-400">
-                {new Date(appliedAt).toLocaleString('vi-VN')}
+                {new Date(appliedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
               </span>
             </div>
           </div>

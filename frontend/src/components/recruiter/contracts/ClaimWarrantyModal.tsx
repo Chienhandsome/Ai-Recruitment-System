@@ -288,7 +288,7 @@ export function ClaimWarrantyModal({
               <div>
                 <span className="text-slate-400 block text-2xs">Ngày nhận việc:</span>
                 <span className="font-medium text-slate-700">
-                  {startDate ? new Date(startDate).toLocaleDateString('vi-VN') : '---'}
+                  {startDate ? new Date(startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '---'}
                 </span>
               </div>
             </div>
@@ -347,7 +347,7 @@ export function ClaimWarrantyModal({
                   <div>
                     <span className="text-slate-500 block text-2xs">Thời điểm gửi yêu cầu:</span>
                     <span className="text-slate-700">
-                      {new Date(existingClaim.createdAt).toLocaleString('vi-VN')}
+                      {new Date(existingClaim.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                     </span>
                   </div>
                   {existingClaim.status === 'APPROVED' && (
@@ -378,7 +378,7 @@ export function ClaimWarrantyModal({
                   <div className="text-xs pt-2 border-t border-slate-200/60">
                     <span className="text-2xs font-semibold text-blue-700 flex items-center gap-1">
                       <MessageSquare className="size-3" />
-                      Phản hồi / Đối chất từ Ứng viên ({existingClaim.candidateRespondedAt ? new Date(existingClaim.candidateRespondedAt).toLocaleDateString('vi-VN') : ''}):
+                      Phản hồi / Đối chất từ Ứng viên ({existingClaim.candidateRespondedAt ? new Date(existingClaim.candidateRespondedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : ''}):
                     </span>
                     <p className="mt-0.5 text-slate-800 bg-blue-50/70 p-2.5 rounded-lg border border-blue-100 italic">
                       "{existingClaim.candidateResponse}"

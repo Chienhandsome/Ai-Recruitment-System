@@ -125,7 +125,7 @@ export class InterviewsService {
       );
       if (scheduledDate < itemEnd && interviewEnd > itemStart) {
         throw new ConflictException(
-          `Ứng viên đã có lịch phỏng vấn khác ("${item.title}") bị trùng khung giờ (${itemStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} - ${itemEnd.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}).`,
+          `Ứng viên đã có lịch phỏng vấn khác ("${item.title}") bị trùng khung giờ (${itemStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })} - ${itemEnd.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}).`,
         );
       }
     }
@@ -262,7 +262,7 @@ export class InterviewsService {
             previousStage: application.currentStage,
             newStage: ApplicationStage.INTERVIEW_SCHEDULED,
             changedByUserId: userId,
-            note: `Lên lịch phỏng vấn: ${dto.title} (${scheduledDate.toLocaleString('vi-VN')})`,
+            note: `Lên lịch phỏng vấn: ${dto.title} (${scheduledDate.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})`,
           },
         });
       }
@@ -293,7 +293,7 @@ export class InterviewsService {
         applicationId: application.id,
         type: NotificationType.INTERVIEW_SCHEDULED,
         title: `Thư mời phỏng vấn: ${application.job?.title || 'Công việc'}`,
-        message: `Bạn có buổi phỏng vấn "${dto.title}" vào lúc ${new Date(dto.scheduledAt).toLocaleString('vi-VN')}.`,
+        message: `Bạn có buổi phỏng vấn "${dto.title}" vào lúc ${new Date(dto.scheduledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.`,
         payload: {
           applicationId: application.id,
           interviewId: result.id,
@@ -624,7 +624,7 @@ export class InterviewsService {
         );
         if (scheduledDate < itemEnd && interviewEnd > itemStart) {
           throw new ConflictException(
-            `Ứng viên đã có lịch phỏng vấn khác ("${item.title}") bị trùng khung giờ (${itemStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} - ${itemEnd.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}).`,
+            `Ứng viên đã có lịch phỏng vấn khác ("${item.title}") bị trùng khung giờ (${itemStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })} - ${itemEnd.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}).`,
           );
         }
       }
@@ -684,8 +684,8 @@ export class InterviewsService {
       }
 
       const dateStr = scheduledDate
-        ? scheduledDate.toLocaleString('vi-VN')
-        : existing.scheduledAt.toLocaleString('vi-VN');
+        ? scheduledDate.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+        : existing.scheduledAt.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
       let historyNote = `Nhà tuyển dụng đã cập nhật lịch phỏng vấn: "${result.title}" (${dateStr}).`;
       if (targetStatus === InterviewStatus.CANCELLED) {

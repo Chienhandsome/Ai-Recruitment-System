@@ -437,7 +437,7 @@ export class AiInterviewsService {
                 ? application.currentStage
                 : ApplicationStage.INTERVIEW_SCHEDULED,
             changedByUserId: userId,
-            note: `Đã tạo phỏng vấn online với AI, hết hạn ${new Date(remote.expires_at).toLocaleString('vi-VN')}.`,
+            note: `Đã tạo phỏng vấn online với AI, hết hạn ${new Date(remote.expires_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.`,
           },
         });
       }
@@ -450,7 +450,7 @@ export class AiInterviewsService {
         applicationId: application.id,
         type: NotificationType.INTERVIEW_SCHEDULED,
         title: `Mời phỏng vấn online với AI: ${application.job.title}`,
-        message: `Bạn có một cuộc phỏng vấn online với AI. Link chỉ được sử dụng một lần và hết hạn lúc ${new Date(remote.expires_at).toLocaleString('vi-VN')}.`,
+        message: `Bạn có một cuộc phỏng vấn online với AI. Link chỉ được sử dụng một lần và hết hạn lúc ${new Date(remote.expires_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.`,
         payload: {
           applicationId: application.id,
           aiInterviewSessionId: session.id,

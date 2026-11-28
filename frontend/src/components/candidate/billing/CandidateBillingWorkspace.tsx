@@ -294,7 +294,7 @@ function HistoryRow({ item }: { item: PaymentHistoryItem }) {
             {item.orderCode}
             {item.provider ? ` · ${item.provider}` : ""}
             {" · "}
-            {new Date(item.at).toLocaleString("vi-VN")}
+            {new Date(item.at).toLocaleString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
           </p>
         </div>
         <div className="shrink-0 text-right">
@@ -517,7 +517,7 @@ function CandidateBillingWorkspaceContent({
           {entitlement.jobSeekingAccess && <a href="/candidate/profile" className="mt-2 inline-block text-sm font-medium text-blue-600 underline">Quản lý trạng thái tìm việc trong hồ sơ</a>}
           <p className="mt-1 text-sm text-slate-600">
             {entitlement.endsAt
-              ? `Hết hạn ${new Date(entitlement.endsAt).toLocaleDateString("vi-VN")}`
+              ? `Hết hạn ${new Date(entitlement.endsAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}`
               : "Free — không thời hạn"}
             {entitlement.jdFitAnalysis
               ? ` · JD-fit còn ${entitlement.jdFitRemaining ?? 0}`

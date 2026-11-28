@@ -51,19 +51,19 @@ export function DisputeResolutionMinutesModal({
     : appCandidate?.fullName || 'Ứng viên';
 
   const resolutionDate = dispute.resolvedAt
-    ? new Date(dispute.resolvedAt).toLocaleString('vi-VN')
+    ? new Date(dispute.resolvedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
     : 'Chưa ban hành';
 
   const candidateAckDate = dispute.candidateAcknowledgedAt
-    ? new Date(dispute.candidateAcknowledgedAt).toLocaleString('vi-VN')
+    ? new Date(dispute.candidateAcknowledgedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
     : null;
 
   const recruiterAckDate = dispute.recruiterAcknowledgedAt
-    ? new Date(dispute.recruiterAcknowledgedAt).toLocaleString('vi-VN')
+    ? new Date(dispute.recruiterAcknowledgedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
     : null;
 
   const closedDate = dispute.closedAt
-    ? new Date(dispute.closedAt).toLocaleString('vi-VN')
+    ? new Date(dispute.closedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
     : null;
 
   return (
@@ -175,7 +175,7 @@ export function DisputeResolutionMinutesModal({
                   Vai trò: {isCandidateReporter ? 'Ứng viên nộp đơn' : 'Nhà tuyển dụng báo cáo'}
                 </p>
                 <p className="text-2xs text-slate-500">
-                  Ngày gửi: {new Date(dispute.createdAt).toLocaleString('vi-VN')}
+                  Ngày gửi: {new Date(dispute.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                 </p>
               </div>
 

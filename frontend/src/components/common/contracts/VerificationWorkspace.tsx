@@ -161,7 +161,7 @@ export function VerificationAdminWorkspace() {
       <h2 className="font-semibold">{record.legalName} · {kindLabels[record.kind]}</h2>
       <p className="break-all text-sm text-slate-600">{record.scopeKey} · Người nộp {record.submittedById}</p>
       {record.registration && <p>Mã doanh nghiệp {record.registration}</p>}
-      {record.authority && <p>{record.authority === 'DELEGATE' ? 'Được ủy quyền' : 'Người đại diện'}{record.expiresAt && ` · Hết hạn ${new Date(record.expiresAt).toLocaleDateString('vi-VN')}`}</p>}
+      {record.authority && <p>{record.authority === 'DELEGATE' ? 'Được ủy quyền' : 'Người đại diện'}{record.expiresAt && ` · Hết hạn ${new Date(record.expiresAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`}</p>}
       {record.reason && <p>{record.reason}</p>}
       <button type="button" className="text-blue-700 underline" onClick={() => void documentLink(record.id)}>Tải tài liệu để đối chiếu</button>
       {(record.status === 'PENDING' || record.status === 'APPROVED') && <form className="space-y-2" onSubmit={(event) => void review(event, record)}>

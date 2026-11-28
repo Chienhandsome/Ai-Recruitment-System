@@ -195,13 +195,13 @@ export function AiInterviewReviewWorkspace(props: Props) {
                   </div>
                   <div id="review-transcript" hidden={!transcriptExpanded} className="border-t border-slate-100 px-5 py-4">
                     <p className="whitespace-pre-wrap text-sm leading-7 text-slate-700 md:text-base">{current.transcript || 'Chưa có bản chép lời cho câu trả lời này.'}</p>
-                    {current.answered_at && <p className="mt-4 text-xs text-slate-400">Trả lời lúc {new Date(current.answered_at).toLocaleString('vi-VN')}</p>}
+                    {current.answered_at && <p className="mt-4 text-xs text-slate-400">Trả lời lúc {new Date(current.answered_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}
                   </div>
                 </section>
                 {!!session.securityEvents?.length && (
                   <section className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                     <h3 className="flex items-center gap-2 font-medium"><ShieldAlert className="size-4" />Sự kiện trong buổi phỏng vấn</h3>
-                    <ul className="mt-2 space-y-1">{session.securityEvents.map((event, index) => <li key={index}>{event.type} · {new Date(event.happened_at).toLocaleString('vi-VN')}</li>)}</ul>
+                    <ul className="mt-2 space-y-1">{session.securityEvents.map((event, index) => <li key={index}>{event.type} · {new Date(event.happened_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</li>)}</ul>
                   </section>
                 )}
               </section>

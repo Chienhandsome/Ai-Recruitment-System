@@ -33,7 +33,7 @@ function salary(job: TalentInvitation['job']) {
   return `${job.minSalary != null ? format(job.minSalary) : 'Đến'}${job.minSalary != null && job.maxSalary != null ? ' – ' : ' '}${job.maxSalary != null ? format(job.maxSalary) : ' trở lên'} ${job.currency}`;
 }
 const when = (value: string) =>
-  new Date(value).toLocaleString('vi-VN', {
+  new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

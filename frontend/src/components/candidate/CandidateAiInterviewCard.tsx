@@ -104,7 +104,7 @@ export function CandidateAiInterviewCard({
             <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
             <span>Hạn chót hoàn thành:</span>
             <span className="font-semibold text-slate-900">
-              {expiresAt.toLocaleString('vi-VN', {
+              {expiresAt.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
                 hour: '2-digit',
                 minute: '2-digit',
                 day: '2-digit',

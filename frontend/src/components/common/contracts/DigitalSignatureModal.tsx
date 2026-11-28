@@ -320,7 +320,7 @@ export function DigitalSignatureModal({
               />
               <span className="text-2xs font-medium text-slate-600">
                 {expired ? 'Mã đã hết hạn. Hãy gửi lại mã OTP.' : expiresAt !== undefined
-                  ? `Mã có hiệu lực đến ${new Date(expiresAt).toLocaleTimeString('vi-VN')}.`
+                  ? `Mã có hiệu lực đến ${new Date(expiresAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.`
                   : 'Kiểm tra hộp thư để lấy mã.'}
               </span>
             </div>

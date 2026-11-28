@@ -286,7 +286,7 @@ export default function AdminCompaniesPage() {
                 { header: "Địa chỉ", accessor: (c) => c.address || "" },
                 { header: "Số lượng HR", accessor: (c) => c._count.recruiterProfiles },
                 { header: "Trạng thái KYC", accessor: (c) => c.status },
-                { header: "Ngày đăng ký", accessor: (c) => new Date(c.createdAt).toLocaleDateString("vi-VN") },
+                { header: "Ngày đăng ký", accessor: (c) => new Date(c.createdAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' }) },
               ])
             }
             className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition shadow-xs"
@@ -399,7 +399,7 @@ export default function AdminCompaniesPage() {
 
                     {/* Created Date */}
                     <td className="py-4 px-3 text-xs text-slate-500 font-mono">
-                      {new Date(company.createdAt).toLocaleDateString("vi-VN")}
+                      {new Date(company.createdAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
                     </td>
 
                     {/* Actions */}

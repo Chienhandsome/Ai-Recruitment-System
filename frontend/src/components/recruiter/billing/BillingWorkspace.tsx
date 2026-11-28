@@ -319,7 +319,7 @@ function HistoryRow({ item }: { item: PaymentHistoryItem }) {
             {item.orderCode}
             {item.provider ? ` · ${item.provider}` : ""}
             {" · "}
-            {new Date(item.at).toLocaleString("vi-VN")}
+            {new Date(item.at).toLocaleString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
           </p>
         </div>
         <div className="shrink-0 text-right">
@@ -578,7 +578,7 @@ function BillingWorkspaceContent({
                     ? ` · Tối đa ${currentEntitlement.maxApplicantsPerJob} UV/tin`
                     : " · UV/tin không giới hạn"}
                   {currentEntitlement.endsAt
-                    ? ` · Hết hạn ${new Date(currentEntitlement.endsAt).toLocaleDateString("vi-VN")}`
+                    ? ` · Hết hạn ${new Date(currentEntitlement.endsAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}`
                     : " · Không thời hạn"}
                 </p>
                 {currentEntitlement.talentPoolAccess && (

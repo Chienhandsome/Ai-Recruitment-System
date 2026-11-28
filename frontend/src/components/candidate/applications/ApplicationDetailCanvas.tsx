@@ -93,7 +93,7 @@ export function ApplicationDetailCanvas({
               )}
               <span className="inline-flex items-center gap-1.5 text-slate-500">
                 <Calendar className="size-4 shrink-0 text-slate-400" />
-                Ứng tuyển: {new Date(application.appliedAt).toLocaleDateString('vi-VN')}
+                Ứng tuyển: {new Date(application.appliedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
               </span>
             </div>
           </div>
@@ -270,7 +270,7 @@ export function ApplicationDetailCanvas({
                             </span>
                           </span>
                           <span className="text-[11px] text-slate-400">
-                            {new Date(hist.createdAt).toLocaleString('vi-VN')}
+                            {new Date(hist.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                           </span>
                         </div>
                         {prevStage && prevStage !== targetStage && (
@@ -310,7 +310,7 @@ export function ApplicationDetailCanvas({
                           ? `${(resume.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB`
                           : 'Tài liệu PDF'}
                         {' • '}
-                        Đính kèm lúc {new Date(application.appliedAt).toLocaleDateString('vi-VN')}
+                        Đính kèm lúc {new Date(application.appliedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                       </p>
                     </div>
                   </div>

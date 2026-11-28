@@ -224,13 +224,13 @@ export function AdminWarrantyReviewModal({
                   <div>
                     <span className="text-slate-500 block">Ngày bắt đầu làm:</span>
                     <strong className="text-slate-900">
-                      {contract?.startDate ? new Date(contract.startDate).toLocaleDateString('vi-VN') : '---'}
+                      {contract?.startDate ? new Date(contract.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '---'}
                     </strong>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Thời điểm nộp đơn BH:</span>
                     <strong className="text-slate-900">
-                      {new Date(claim.createdAt).toLocaleDateString('vi-VN')} ({daysFromStart} ngày sau nhận việc)
+                      {new Date(claim.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} ({daysFromStart} ngày sau nhận việc)
                     </strong>
                   </div>
                 </div>
@@ -303,7 +303,7 @@ export function AdminWarrantyReviewModal({
                     {claim.candidateResponse ? (
                       <span className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-2xs">
                         <CheckCircle2 className="size-3" />
-                        Đã gửi văn bản giải trình ({claim.candidateRespondedAt ? new Date(claim.candidateRespondedAt).toLocaleDateString('vi-VN') : ''})
+                        Đã gửi văn bản giải trình ({claim.candidateRespondedAt ? new Date(claim.candidateRespondedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : ''})
                       </span>
                     ) : is48hActive ? (
                       <span className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-2xs animate-pulse">

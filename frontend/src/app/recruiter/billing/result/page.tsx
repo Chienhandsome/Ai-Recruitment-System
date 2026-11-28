@@ -81,7 +81,7 @@ function ResultContent() {
           <p className="mt-3 text-sm text-slate-700">
             Gói hiện tại: <strong>{entitlement.packageName}</strong>
             {entitlement.endsAt
-              ? ` (đến ${new Date(entitlement.endsAt).toLocaleDateString("vi-VN")})`
+              ? ` (đến ${new Date(entitlement.endsAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })})`
               : ""}
           </p>
         )}

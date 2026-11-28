@@ -307,7 +307,7 @@ export default function AdminDashboardPage() {
                       {job.status}
                     </span>
                     <span className="text-[11px] text-slate-400 font-mono hidden sm:inline">
-                      {new Date(job.createdAt).toLocaleDateString("vi-VN")}
+                      {new Date(job.createdAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
                     </span>
                   </div>
                 </div>
@@ -336,7 +336,7 @@ export default function AdminDashboardPage() {
                   <div>
                     <p className="font-bold text-[#1F2937] text-xs">{item.rawSkillName}</p>
                     <p className="text-[10px] text-slate-400">
-                      {new Date(item.createdAt).toLocaleDateString("vi-VN")}
+                      {new Date(item.createdAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
                     </p>
                   </div>
                   <span className="text-xs font-extrabold bg-rose-100 text-rose-700 px-2 py-1 rounded-lg">

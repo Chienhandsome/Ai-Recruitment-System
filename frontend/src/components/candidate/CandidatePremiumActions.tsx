@@ -774,7 +774,7 @@ export function CandidatePremiumActions({
           )}
           {result.createdAt && (
             <p className="mt-1 text-[10px] text-slate-400">
-              Đã lưu · {new Date(result.createdAt).toLocaleString("vi-VN")}
+              Đã lưu · {new Date(result.createdAt).toLocaleString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
             </p>
           )}
           {!compact && (

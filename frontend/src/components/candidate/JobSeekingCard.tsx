@@ -148,7 +148,7 @@ export function JobSeekingCard({ onEditProfile }: { onEditProfile: () => void })
           </p>
           {status.visible && status.visibleUntil && (
             <p className="text-sm font-medium text-emerald-700">
-              Hiển thị đến {new Date(status.visibleUntil).toLocaleString('vi-VN')}. Bạn có thể tắt
+              Hiển thị đến {new Date(status.visibleUntil).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}. Bạn có thể tắt
               bất kỳ lúc nào.
             </p>
           )}

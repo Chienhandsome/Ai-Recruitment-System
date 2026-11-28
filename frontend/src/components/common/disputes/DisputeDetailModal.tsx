@@ -346,7 +346,7 @@ export function DisputeDetailModal({
                 {dispute?.reportedByUser?.fullName || 'Người dùng'}
               </strong>{' '}
               ({dispute?.reportedByUser?.email}) vào lúc{' '}
-              {dispute ? new Date(dispute.createdAt).toLocaleString('vi-VN') : ''}
+              {dispute ? new Date(dispute.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : ''}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -438,7 +438,7 @@ export function DisputeDetailModal({
                     </div>
                     {dispute.resolvedAt && (
                       <span className="text-2xs font-semibold text-slate-500 bg-white/80 px-2.5 py-1 rounded-lg border border-slate-200">
-                        {new Date(dispute.resolvedAt).toLocaleString('vi-VN')}
+                        {new Date(dispute.resolvedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                       </span>
                     )}
                   </div>
@@ -531,7 +531,7 @@ export function DisputeDetailModal({
                           </span>
                         </div>
                         <span className="text-2xs text-slate-400">
-                          {new Date(dispute.createdAt).toLocaleString('vi-VN')}
+                          {new Date(dispute.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                         </span>
                       </div>
                       <p className="text-xs text-slate-700 whitespace-pre-wrap">
@@ -612,7 +612,7 @@ export function DisputeDetailModal({
                             )}
                           </div>
                           <span className="text-2xs text-slate-400">
-                            {new Date(entry.createdAt).toLocaleString('vi-VN')}
+                            {new Date(entry.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                           </span>
                         </div>
 
@@ -682,7 +682,7 @@ export function DisputeDetailModal({
                         <span>Đã ban hành phán quyết</span>
                       </div>
                       <p className="text-3xs text-slate-500 font-mono">
-                        {dispute.resolvedAt ? new Date(dispute.resolvedAt).toLocaleString('vi-VN') : '—'}
+                        {dispute.resolvedAt ? new Date(dispute.resolvedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—'}
                       </p>
                       {currentUserRole === 'ADMIN' && dispute.status !== 'CLOSED' && (
                         <button
@@ -713,7 +713,7 @@ export function DisputeDetailModal({
                             <span>Đã xác nhận đồng thuận</span>
                           </div>
                           <p className="text-3xs text-emerald-700 font-mono">
-                            {new Date(dispute.candidateAcknowledgedAt).toLocaleString('vi-VN')}
+                            {new Date(dispute.candidateAcknowledgedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                           </p>
                           {dispute.candidateAcknowledgeNote && (
                             <p className="text-3xs text-slate-600 italic bg-white/70 p-1 rounded border border-emerald-100 line-clamp-2">
@@ -759,7 +759,7 @@ export function DisputeDetailModal({
                             <span>Đã xác nhận chấp hành</span>
                           </div>
                           <p className="text-3xs text-emerald-700 font-mono">
-                            {new Date(dispute.recruiterAcknowledgedAt).toLocaleString('vi-VN')}
+                            {new Date(dispute.recruiterAcknowledgedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                           </p>
                           {dispute.recruiterAcknowledgeNote && (
                             <p className="text-3xs text-slate-600 italic bg-white/70 p-1 rounded border border-emerald-100 line-clamp-2">

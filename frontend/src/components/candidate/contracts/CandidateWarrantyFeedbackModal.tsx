@@ -279,7 +279,7 @@ export function CandidateWarrantyFeedbackModal({
                   <div className="text-2xs text-slate-500 pt-1">
                     Gửi lúc:{' '}
                     {existingClaim?.candidateRespondedAt
-                      ? new Date(existingClaim.candidateRespondedAt).toLocaleString('vi-VN')
+                      ? new Date(existingClaim.candidateRespondedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                       : 'N/A'}
                   </div>
                   <div className="flex justify-end pt-2">

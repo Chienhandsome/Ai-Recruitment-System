@@ -205,7 +205,7 @@ export function CandidateInterviewCard({
             <Clock className="size-4 text-[#2563EB] shrink-0" />
             <div>
               <span className="font-bold text-slate-800">
-                {new Date(interview.scheduledAt).toLocaleString('vi-VN', {
+                {new Date(interview.scheduledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
                   weekday: 'short',
                   day: '2-digit',
                   month: '2-digit',
@@ -271,7 +271,7 @@ export function CandidateInterviewCard({
               <div className="text-[11px] text-orange-800">
                 <span className="font-semibold">Khung giờ đề xuất:</span>{' '}
                 {interview.proposedSlots
-                  .map((s) => new Date(s).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }))
+                  .map((s) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }))
                   .join(' | ')}
               </div>
             )}

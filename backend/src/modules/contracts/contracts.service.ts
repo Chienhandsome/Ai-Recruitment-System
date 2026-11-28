@@ -2571,8 +2571,8 @@ export class ContractsService {
       if (offer.startDate && new Date(offer.startDate).toISOString().slice(0, 10) !== new Date(contract.startDate).toISOString().slice(0, 10)) {
         discrepancies.push({
           field: 'Ngày bắt đầu làm việc (Start Date)',
-          offerValue: new Date(offer.startDate).toLocaleDateString('vi-VN'),
-          contractValue: new Date(contract.startDate).toLocaleDateString('vi-VN'),
+          offerValue: new Date(offer.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
+          contractValue: new Date(contract.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
           severity: 'WARNING',
         });
       }
@@ -2680,7 +2680,7 @@ export class ContractsService {
     const minClaimDate = new Date(startDate.getTime() - 24 * 60 * 60 * 1000);
     if (now < minClaimDate) {
       throw new BadRequestException(
-        `Chưa đến ngày nhận việc (${startDate.toLocaleDateString('vi-VN')}). Không thể yêu cầu bảo hành sự cố trước ngày tiếp nhận công việc.`,
+        `Chưa đến ngày nhận việc (${startDate.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}). Không thể yêu cầu bảo hành sự cố trước ngày tiếp nhận công việc.`,
       );
     }
 

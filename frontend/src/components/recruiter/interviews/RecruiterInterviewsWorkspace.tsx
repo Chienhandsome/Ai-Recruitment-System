@@ -874,7 +874,7 @@ export function RecruiterInterviewsWorkspace({ token, interviewId, onShowAll }: 
                 Ứng viên: <span className="font-medium text-slate-900">{interviewToCancel.application?.candidate?.fullName || 'Ứng viên'}</span>
               </div>
               <div className="text-slate-600">
-                Thời gian: <span className="font-medium text-slate-900">{new Date(interviewToCancel.scheduledAt).toLocaleString('vi-VN')}</span>
+                Thời gian: <span className="font-medium text-slate-900">{new Date(interviewToCancel.scheduledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
               </div>
             </div>
 

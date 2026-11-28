@@ -79,7 +79,7 @@ export function ApplicationAuditModal({
                 {getStageBadge(application.currentStage)}
               </div>
               <p className="text-xs text-slate-500 font-mono mt-0.5">
-                Mã ứng tuyển: {application.id.slice(0, 8)} · Nộp ngày {new Date(application.appliedAt).toLocaleString("vi-VN")}
+                Mã ứng tuyển: {application.id.slice(0, 8)} · Nộp ngày {new Date(application.appliedAt).toLocaleString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
               </p>
             </div>
           </div>
@@ -242,7 +242,7 @@ export function ApplicationAuditModal({
                           Chuyển sang: <strong className="text-[#2563EB]">{history.toStage}</strong>
                         </span>
                         <span className="text-[11px] text-slate-400 font-mono">
-                          {new Date(history.createdAt).toLocaleString("vi-VN")}
+                          {new Date(history.createdAt).toLocaleString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
                         </span>
                       </div>
                       {history.note && (

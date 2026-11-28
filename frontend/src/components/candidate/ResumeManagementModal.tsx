@@ -206,7 +206,7 @@ export function ResumeManagementModal({
                             {r.fileSizeBytes ? `${Math.round(r.fileSizeBytes / 1024)} KB` : 'Tệp đính kèm'}
                           </span>
                           <span>•</span>
-                          <span>{new Date(r.createdAt).toLocaleDateString('vi-VN')}</span>
+                          <span>{new Date(r.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
                           <span>•</span>
                           <span
                             className={`font-semibold ${

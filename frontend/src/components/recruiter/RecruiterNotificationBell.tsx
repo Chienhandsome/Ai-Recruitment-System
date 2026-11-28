@@ -92,10 +92,16 @@ export function RecruiterNotificationBell({
   }, [token]);
 
   // Load fresh notifications when user clicks to open dropdown
+  const wasOpenRef = React.useRef(false);
   useEffect(() => {
     if (isOpen) {
       loadData();
+    } else if (wasOpenRef.current) {
+      // Đóng bảng thông báo = đã xem -> đánh dấu đã đọc
+      void handleMarkAllRead();
     }
+    wasOpenRef.current = isOpen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, loadData]);
 
   useEffect(() => {

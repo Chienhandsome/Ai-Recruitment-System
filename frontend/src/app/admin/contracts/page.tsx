@@ -417,7 +417,7 @@ export default function AdminContractsPage() {
                               <span>{c.contractNumber}</span>
                             </div>
                             <span className="text-3xs text-slate-400 block mt-0.5">
-                              {new Date(c.createdAt).toLocaleDateString('vi-VN')}
+                              {new Date(c.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                             </span>
                           </td>
 
@@ -629,7 +629,7 @@ export default function AdminContractsPage() {
                             HĐ: {claim.contract?.contractNumber || 'HĐLĐ'}
                           </div>
                           <div className="text-3xs text-slate-400">
-                            {new Date(claim.createdAt).toLocaleDateString('vi-VN')}
+                            {new Date(claim.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
@@ -974,7 +974,7 @@ export default function AdminContractsPage() {
                               {dossier.forensicSummary.auditCertificate.metadata.uploaderUserId}
                             </div>
                             <div className="text-2xs text-slate-500">
-                              Thời gian: {new Date(dossier.forensicSummary.auditCertificate.metadata.uploadedAt).toLocaleString('vi-VN')}
+                              Thời gian: {new Date(dossier.forensicSummary.auditCertificate.metadata.uploadedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                             </div>
                           </div>
 
@@ -1019,13 +1019,13 @@ export default function AdminContractsPage() {
                             <div>
                               <strong>Thời gian ký:</strong>{' '}
                               {dossier.contract.candidateSignedAt
-                                ? new Date(dossier.contract.candidateSignedAt).toLocaleString('vi-VN')
+                                ? new Date(dossier.contract.candidateSignedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                                 : '—'}
                             </div>
                             <div>
                               <strong>Xác thực OTP 2FA:</strong>{' '}
                               {dossier.contract.candidateOtpVerifiedAt
-                                ? `✅ Thành công (${new Date(dossier.contract.candidateOtpVerifiedAt).toLocaleTimeString('vi-VN')})`
+                                ? `✅ Thành công (${new Date(dossier.contract.candidateOtpVerifiedAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})`
                                 : '—'}
                             </div>
                             <div className="font-mono text-3xs text-slate-500">
@@ -1061,13 +1061,13 @@ export default function AdminContractsPage() {
                             <div>
                               <strong>Thời gian ký:</strong>{' '}
                               {dossier.contract.employerSignedAt
-                                ? new Date(dossier.contract.employerSignedAt).toLocaleString('vi-VN')
+                                ? new Date(dossier.contract.employerSignedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                                 : '—'}
                             </div>
                             <div>
                               <strong>Xác thực OTP 2FA:</strong>{' '}
                               {dossier.contract.employerOtpVerifiedAt
-                                ? `✅ Thành công (${new Date(dossier.contract.employerOtpVerifiedAt).toLocaleTimeString('vi-VN')})`
+                                ? `✅ Thành công (${new Date(dossier.contract.employerOtpVerifiedAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})`
                                 : '—'}
                             </div>
                             <div className="font-mono text-3xs text-slate-500">
@@ -1113,7 +1113,7 @@ export default function AdminContractsPage() {
                                 {h.action}
                               </span>
                               <span className="text-3xs text-slate-400">
-                                {new Date(h.createdAt).toLocaleString('vi-VN')}
+                                {new Date(h.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                               </span>
                             </div>
                             <p className="text-slate-700 text-xs">{h.note || 'Thao tác cập nhật hợp đồng'}</p>

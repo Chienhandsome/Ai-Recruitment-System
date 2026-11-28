@@ -94,7 +94,7 @@ const purposeLabels: Record<InterviewPurpose, string> = {
 };
 
 function formatDate(value?: string | null) {
-  return value ? new Date(value).toLocaleString('vi-VN') : 'Chưa lên lịch';
+  return value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa lên lịch';
 }
 
 export function InterviewProcessManager({

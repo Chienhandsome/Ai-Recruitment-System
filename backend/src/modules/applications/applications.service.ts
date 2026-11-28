@@ -1,4 +1,5 @@
 import { ContractRetentionService } from '../contracts/contract-retention.service';
+import { APPLICATION_STAGE_LABELS } from './application-stage-labels';
 import {
   BadRequestException,
   ConflictException,
@@ -167,7 +168,7 @@ export class ApplicationsService {
     }
 
     if (candidateProfile.suspendedUntil && candidateProfile.suspendedUntil > now) {
-      const formattedDate = new Date(candidateProfile.suspendedUntil).toLocaleDateString('vi-VN');
+      const formattedDate = new Date(candidateProfile.suspendedUntil).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
       throw new ForbiddenException(
         `Tài khoản ứng viên đang trong thời gian chấp hành chế tài tạm dừng ứng tuyển (đến ngày ${formattedDate}) do vi phạm cam kết hợp đồng hoặc phán quyết tranh chấp.`,
       );
@@ -1225,17 +1226,7 @@ export class ApplicationsService {
     });
 
     if (this.notificationsService && application.candidate?.userId) {
-      const stageLabels: Record<ApplicationStage, string> = {
-        RECEIVED: 'Đã nhận hồ sơ',
-        SCREENING: 'Sơ loại hồ sơ',
-        SHORTLISTED: 'Đạt yêu cầu hồ sơ',
-        INTERVIEW_SCHEDULED: 'Lên lịch phỏng vấn',
-        INTERVIEWED: 'Đã phỏng vấn',
-        OFFERED: 'Đề nghị nhận việc (Offer)',
-        HIRED: 'Đã tuyển dụng',
-        REJECTED: 'Chưa phù hợp',
-        WITHDRAWN: 'Đã rút hồ sơ',
-      };
+      const stageLabels = APPLICATION_STAGE_LABELS;
       const targetLabel = stageLabels[dto.targetStage] || dto.targetStage;
       await this.notificationsService.createNotification({
         recipientUserId: application.candidate.userId,

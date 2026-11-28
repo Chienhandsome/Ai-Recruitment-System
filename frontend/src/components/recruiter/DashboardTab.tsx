@@ -429,7 +429,7 @@ export function DashboardTab({
                             )}
 
                             <span className="text-[10px] text-slate-400">
-                              · {new Date(cand.appliedAt).toLocaleDateString("vi-VN")}
+                              · {new Date(cand.appliedAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
                             </span>
                           </div>
 

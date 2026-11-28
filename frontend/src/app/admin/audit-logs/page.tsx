@@ -207,7 +207,7 @@ export default function AdminAuditLogsPage() {
                   <tr key={log.id} className="hover:bg-slate-50 transition-colors">
                     {/* Timestamp */}
                     <td className="py-3.5 px-3 text-xs text-slate-600 font-mono whitespace-nowrap">
-                      {new Date(log.createdAt).toLocaleString("vi-VN")}
+                      {new Date(log.createdAt).toLocaleString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
                     </td>
 
                     {/* Actor */}

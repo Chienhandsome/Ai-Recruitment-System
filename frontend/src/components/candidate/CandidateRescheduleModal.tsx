@@ -153,7 +153,7 @@ export function CandidateRescheduleModal({
         <div className="mt-4 flex items-center gap-2 rounded-xl bg-amber-50 p-3 border border-amber-200/70 text-xs text-amber-800">
           <AlertCircle className="size-4 shrink-0 text-amber-600" />
           <span>
-            Lịch hiện tại: <strong>{new Date(currentScheduledAt).toLocaleString('vi-VN')}</strong>
+            Lịch hiện tại: <strong>{new Date(currentScheduledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</strong>
           </span>
         </div>
 

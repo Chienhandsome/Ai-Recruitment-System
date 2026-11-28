@@ -372,7 +372,7 @@ export default function AdminUsersPage() {
                 { header: "Vai trò", accessor: (u) => u.roles?.join("; ") || "CANDIDATE" },
                 { header: "Công ty", accessor: (u) => u.companyName || "" },
                 { header: "Trạng thái", accessor: (u) => u.status },
-                { header: "Ngày tạo", accessor: (u) => new Date(u.createdAt).toLocaleDateString("vi-VN") },
+                { header: "Ngày tạo", accessor: (u) => new Date(u.createdAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' }) },
               ])
             }
             className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition shadow-xs"
@@ -461,7 +461,7 @@ export default function AdminUsersPage() {
 
                     {/* Date */}
                     <td className="py-4 px-3 text-xs text-[#64748B] font-mono">
-                      {new Date(user.createdAt).toLocaleDateString("vi-VN")}
+                      {new Date(user.createdAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
                     </td>
 
                     {/* Actions */}

@@ -45,7 +45,7 @@ function formatDate(dateStr?: string | null): string {
   try {
     const d = new Date(dateStr)
     if (isNaN(d.getTime())) return dateStr
-    return d.toLocaleDateString("vi-VN", { month: "2-digit", year: "numeric" })
+    return d.toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh', month: "2-digit", year: "numeric" })
   } catch {
     return dateStr
   }

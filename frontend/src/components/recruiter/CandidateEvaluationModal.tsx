@@ -908,7 +908,7 @@ export function CandidateEvaluationModal({
                 )}
                 <div className="flex items-center gap-2">
                   <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>Ứng tuyển: {new Date(activeApp.appliedAt).toLocaleDateString("vi-VN")}</span>
+                  <span>Ứng tuyển: {new Date(activeApp.appliedAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
                 </div>
               </div>
             </div>

@@ -205,7 +205,7 @@ export function ApplicationMasterList({
                 (i) => i.status !== 'CANCELLED' && i.candidateResponse !== 'DECLINED',
               );
               if (activeInterview?.scheduledAt) {
-                const dateStr = new Date(activeInterview.scheduledAt).toLocaleString('vi-VN', {
+                const dateStr = new Date(activeInterview.scheduledAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
                   hour: '2-digit',
                   minute: '2-digit',
                   day: '2-digit',
@@ -307,7 +307,7 @@ export function ApplicationMasterList({
                   ) : (
                     <span className="flex items-center gap-1 text-slate-400">
                       <Calendar className="size-3" />
-                      Nộp {new Date(app.appliedAt).toLocaleDateString('vi-VN')}
+                      Nộp {new Date(app.appliedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
                     </span>
                   )}
 

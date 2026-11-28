@@ -95,7 +95,7 @@ export function RecruiterWorkspace({
                 ? `Match ${application.latestAiResult.matchLevel} — ${score}%`
                 : 'Chưa có phân tích từ AI',
               status,
-              appliedDate: new Date(application.appliedAt).toLocaleDateString('vi-VN'),
+              appliedDate: new Date(application.appliedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
               pros: [],
               cons: [],
               education: 'Chưa tổng hợp',

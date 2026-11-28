@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { APPLICATION_STAGE_LABELS } from './application-stage-labels';
 import {
   ApplicationStage,
   ApplicationProcessingStatus,
@@ -347,11 +348,8 @@ export class ApplicationsConsumer implements OnModuleInit {
 
     if (promoted && app?.candidate?.userId) {
       const stageLabel =
-        targetStage === ApplicationStage.SHORTLISTED
-          ? 'Đạt yêu cầu hồ sơ'
-          : targetStage === ApplicationStage.REJECTED
-            ? 'Chưa phù hợp'
-            : 'Sơ loại hồ sơ';
+        APPLICATION_STAGE_LABELS[targetStage as ApplicationStage] ??
+        'Đang xem xét';
       await this.notificationsService.createNotificationOnce(
         client,
         `evaluation:${applicationId}:${attempts}:screening:candidate`,

@@ -305,7 +305,7 @@ export default function AdminApplicationsPage() {
 
                       {/* Applied Date */}
                       <td className="py-4 px-3 text-xs text-slate-500 font-mono">
-                        {new Date(app.appliedAt).toLocaleDateString("vi-VN")}
+                        {new Date(app.appliedAt).toLocaleDateString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
                       </td>
 
                       {/* Action */}

@@ -231,7 +231,7 @@ export function ApplicationStepperProgress({
 
         {appliedAt && (
           <span className="shrink-0 font-medium text-slate-500 hidden sm:inline">
-            Nộp ngày {new Date(appliedAt).toLocaleDateString('vi-VN')}
+            Nộp ngày {new Date(appliedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
           </span>
         )}
       </div>

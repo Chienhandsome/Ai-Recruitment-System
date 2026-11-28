@@ -192,7 +192,7 @@ export default function AdminPoliciesPage() {
                     <span>•</span>
                     <span>Phiên bản hiện tại: <strong className="text-[#2563EB]">v{currentPolicy.version}.0</strong></span>
                     <span>•</span>
-                    <span>Cập nhật: {new Date(currentPolicy.updatedAt).toLocaleString('vi-VN')}</span>
+                    <span>Cập nhật: {new Date(currentPolicy.updatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
                   </div>
                 </div>
               </div>

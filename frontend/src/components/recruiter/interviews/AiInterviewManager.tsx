@@ -264,7 +264,7 @@ export function AiInterviewManager({
                           {statusLabels[session.status]}
                         </span>
                         <span className="text-[11px] font-semibold text-slate-500">
-                          Hết hạn {new Date(session.expiresAt).toLocaleString("vi-VN")}
+                          Hết hạn {new Date(session.expiresAt).toLocaleString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
                         </span>
                       </div>
 

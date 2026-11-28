@@ -64,14 +64,14 @@ export function ContractDocumentView({
   const isProbation = contract.contractType === 'PROBATION';
   const isStandardLabor = !isInternship && !isProbation;
 
-  const startDateFormatted = new Date(contract.startDate).toLocaleDateString('vi-VN', {
+  const startDateFormatted = new Date(contract.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   });
 
   const endDateFormatted = contract.endDate
-    ? new Date(contract.endDate).toLocaleDateString('vi-VN', {
+    ? new Date(contract.endDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -177,7 +177,7 @@ export function ContractDocumentView({
 
       <p className="mt-6 text-xs italic leading-relaxed text-slate-600 text-justify">
         {getLegalPreamble(contract.contractType)}
-        {' '}Hôm nay, ngày {new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}, chúng tôi gồm các bên dưới đây thống nhất ký kết {isInternship ? 'thỏa thuận thực tập' : 'hợp đồng'}:
+        {' '}Hôm nay, ngày {new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' })}, chúng tôi gồm các bên dưới đây thống nhất ký kết {isInternship ? 'thỏa thuận thực tập' : 'hợp đồng'}:
       </p>
 
       {/* Bên A & Bên B */}
@@ -654,7 +654,7 @@ export function ContractDocumentView({
             </p>
             {contract.employerSignedAt && (
               <p className="text-2xs text-slate-500">
-                Ngày ký: {new Date(contract.employerSignedAt).toLocaleString('vi-VN')}
+                Ngày ký: {new Date(contract.employerSignedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
               </p>
             )}
           </div>
@@ -693,7 +693,7 @@ export function ContractDocumentView({
             </p>
             {contract.candidateSignedAt && (
               <p className="text-2xs text-slate-500">
-                Ngày ký: {new Date(contract.candidateSignedAt).toLocaleString('vi-VN')}
+                Ngày ký: {new Date(contract.candidateSignedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
               </p>
             )}
           </div>
@@ -777,7 +777,7 @@ export function ContractDocumentView({
                     </td>
                     <td className="px-4 py-3 text-2xs text-slate-600">
                       {contract.employerSignedAt
-                        ? new Date(contract.employerSignedAt).toLocaleString('vi-VN')
+                        ? new Date(contract.employerSignedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                         : 'Chưa ký'}
                     </td>
                     <td className="px-4 py-3 text-2xs text-slate-600">
@@ -816,7 +816,7 @@ export function ContractDocumentView({
                     </td>
                     <td className="px-4 py-3 text-2xs text-slate-600">
                       {contract.candidateSignedAt
-                        ? new Date(contract.candidateSignedAt).toLocaleString('vi-VN')
+                        ? new Date(contract.candidateSignedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
                         : 'Chưa ký'}
                     </td>
                     <td className="px-4 py-3 text-2xs text-slate-600">

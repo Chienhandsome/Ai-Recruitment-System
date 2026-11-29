@@ -1,0 +1,59 @@
+name: Deploy to EC2
+
+# Chạy trên self-hosted runner cài sẵn trên chính EC2 (label: ec2): không cần mở cổng SSH.
+# Chỉ chạy khi push vào nhánh bên dưới (KHÔNG chạy cho pull_request, vì runner có quyền trên máy chủ).
+on:
+  push:
+    branches: [feat/microservice-split]
+    paths:
+      - 'backend/**'
+      - 'services/**'
+      - 'ai-service/**'
+      - 'interview-service/**'
+      - 'deploy/**'
+      - '.github/workflows/deploy-ec2.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-ec2
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, ec2]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          clean: true
+
+      - name: Sync code into ~/app (keeps deploy/.env and other host-only files)
+        run: |
+          set -euo pipefail
+          test -f "$HOME/app/deploy/.env"
+          cp -p "$HOME/app/deploy/.env" "$HOME/env.backup.$(date +%Y%m%d%H%M%S)"
+          rsync -a \
+            --exclude='.git' --exclude='node_modules' --exclude='.next' \
+            --exclude='deploy/.env' --exclude='graphify-out' \
+            ./ "$HOME/app/"
+          ls -1t "$HOME"/env.backup.* 2>/dev/null | tail -n +6 | xargs -r rm -f
+
+      - name: Build and restart the stack
+        run: |
+          cd "$HOME/app"
+          bash deploy/scripts/deploy.sh </dev/null
+
+      - name: Wait for core-service to be healthy
+        run: |
+          set -euo pipefail
+          cd "$HOME/app"
+          cid=$(docker compose -f deploy/docker-compose.prod.yml ps -q core-service </dev/null)
+          for i in $(seq 1 40); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' "$cid" 2>/dev/null || echo unknown)
+            echo "core-service: $status"
+            [ "$status" = "healthy" ] && exit 0
+            sleep 6
+          done
+          docker compose -f deploy/docker-compose.prod.yml logs --tail=60 core-service </dev/null
+          echo "core-service did not become healthy" >&2
+          exit 1

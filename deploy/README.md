@@ -195,3 +195,14 @@ Làm lần lượt:
 2. **Terminate** EC2, xoá EBS volume còn lại (nếu có), xoá snapshot.
 3. Release Elastic IP (nếu đã tạo) và xoá bucket S3.
 4. Xem Billing → Bills để chắc chắn không còn dịch vụ nào chạy.
+
+## Tự động deploy khi push (CD)
+
+Workflow `.github/workflows/deploy-ec2.yml` deploy lên EC2 mỗi khi push vào `feat/microservice-split` (chỉ khi đổi `backend/`, `services/`, `ai-service/`, `interview-service/` hoặc `deploy/`; có thể chạy tay ở tab Actions). Frontend trên Vercel tự deploy riêng. Workflow chạy trên một **self-hosted runner cài trên chính EC2** nên không cần mở cổng SSH; `deploy/.env` được giữ nguyên.
+
+Cài runner một lần (trên EC2, user `ubuntu`):
+1. GitHub → repo → Settings → Actions → Runners → New self-hosted runner → Linux / ARM64. Làm theo các lệnh `Download` và `Configure`, thêm label `ec2` (`./config.sh --url <repo> --token <token> --labels ec2`).
+2. Cài thành dịch vụ: `sudo ./svc.sh install ubuntu && sudo ./svc.sh start`.
+3. Đảm bảo `ubuntu` chạy được docker và có rsync: `docker ps` và `rsync --version`.
+
+Lưu ý: không đổi trigger sang `pull_request`, vì runner có quyền trên máy chủ.

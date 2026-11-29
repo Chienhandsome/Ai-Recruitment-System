@@ -335,37 +335,30 @@ function MockInterviewConfirmDialog({
         className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-blue-50/80 px-5 py-4">
-          <div className="flex items-start gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
-              <Video className="size-5" />
-            </div>
-            <div>
-              <p id={titleId} className="text-base font-extrabold text-foreground">
-                Mock interview AI
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Luyện phỏng vấn theo JD (Premium). Không trừ lượt khi bạn hủy.
-              </p>
-            </div>
-          </div>
+        <div className="relative px-6 pt-7 text-center">
           <button
             type="button"
             onClick={onClose}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white hover:text-slate-700"
+            disabled={loading}
+            className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
             aria-label="Đóng"
           >
             <X className="size-5" />
           </button>
+          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-primary ring-8 ring-blue-50/60">
+            <Video className="size-7" />
+          </div>
+          <p id={titleId} className="mt-4 text-lg font-extrabold text-foreground">
+            Luyện phỏng vấn với AI
+          </p>
+          <p className="mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-muted-foreground">
+            AI tạo phòng phỏng vấn dựa trên CV và tin tuyển dụng này. Bạn sẽ được
+            đưa thẳng vào phòng ngay khi xác nhận.
+          </p>
         </div>
 
-        <div className="space-y-3 px-5 py-4 text-sm">
-          <p className="leading-relaxed text-slate-700">
-            Hệ thống sẽ tạo phòng phỏng vấn AI dựa trên CV và tin tuyển dụng hiện
-            tại. Bạn sẽ nhận link tham gia ngay sau khi xác nhận.
-          </p>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+        <div className="space-y-3 px-6 pb-5 pt-5 text-sm">
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
             {entitlementLoading ? (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="size-3.5 animate-spin" />
@@ -373,24 +366,24 @@ function MockInterviewConfirmDialog({
               </p>
             ) : (
               <>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Quota còn lại
-                </p>
-                <p className="mt-1 text-lg font-extrabold text-foreground">
-                  {hasFeature ? (remaining ?? 0) : 0}{" "}
-                  <span className="text-sm font-semibold text-muted-foreground">
-                    lượt mock interview
-                  </span>
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Gói: {entitlement?.packageName ?? "Free"}
-                  {!hasFeature
-                    ? " — cần Premium để dùng tính năng này."
-                    : "."}
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Lượt còn lại
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {entitlement?.packageName ?? "Free"}
+                    {!hasFeature ? " · cần Premium" : ""}
+                  </p>
+                </div>
+                <p className="text-3xl font-extrabold leading-none text-primary">
+                  {hasFeature ? (remaining ?? 0) : 0}
                 </p>
               </>
             )}
           </div>
+          <p className="text-center text-xs text-muted-foreground">
+            Hủy giữa chừng sẽ không bị trừ lượt.
+          </p>
 
           {blockedReason && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
@@ -399,7 +392,7 @@ function MockInterviewConfirmDialog({
           )}
         </div>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-3 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="outline"
@@ -420,7 +413,7 @@ function MockInterviewConfirmDialog({
             ) : (
               <Video className="mr-2 size-4" />
             )}
-            Tham gia phỏng vấn
+            {loading ? "Đang vào phòng…" : "Vào phòng phỏng vấn"}
           </Button>
         </div>
       </div>
@@ -552,6 +545,7 @@ export function CandidatePremiumActions({
   };
 
   const handleConfirmMock = async () => {
+    let redirecting = false;
     if (!hasApplied && !applicationId) {
       const message =
         "Bạn cần ứng tuyển tin này trước khi luyện mock interview AI.";
@@ -561,15 +555,9 @@ export function CandidatePremiumActions({
     }
     setMocking(true);
     setError(null);
-    // Mở tab ngay trong thao tác bấm: window.open sau await bị trình duyệt chặn pop-up.
-    const roomTab = window.open("about:blank", "_blank");
-    if (roomTab) roomTab.opener = null;
     try {
       const token = await getToken();
-      if (!token) {
-        roomTab?.close();
-        return;
-      }
+      if (!token) return;
       const requestId = newRequestId("mock");
       const data = await createCandidateMockInterview(token, {
         jobId,
@@ -577,32 +565,16 @@ export function CandidatePremiumActions({
         applicationId: applicationId ?? undefined,
       });
       setLaunchUrl(data.session.launchUrl);
-      setMockDialogOpen(false);
-      if (entitlement?.mockInterviewRemaining != null && !data.reused) {
-        setEntitlement({
-          ...entitlement,
-          mockInterviewRemaining: Math.max(
-            0,
-            entitlement.mockInterviewRemaining - 1,
-          ),
-        });
-      }
-      toast.success(
-        data.reused
-          ? "Đã mở lại phiên mock (không trừ thêm lượt)."
-          : "Đã tạo phiên mock interview AI.",
-      );
       if (data.session.launchUrl) {
-        if (roomTab && !roomTab.closed) {
-          roomTab.location.href = data.session.launchUrl;
-        } else {
-          window.open(data.session.launchUrl, "_blank", "noopener,noreferrer");
-        }
-      } else {
-        roomTab?.close();
+        // Vào thẳng phòng phỏng vấn trong cùng tab (không bị chặn pop-up).
+        // Giữ dialog ở trạng thái "đang vào phòng" cho tới khi trang chuyển.
+        redirecting = true;
+        window.location.assign(data.session.launchUrl);
+        return;
       }
+      setMockDialogOpen(false);
+      toast.error("Không nhận được link phòng phỏng vấn. Vui lòng thử lại.");
     } catch (err) {
-      roomTab?.close();
       const message =
         err instanceof Error ? err.message : "Không tạo được mock interview.";
       setError(message);
@@ -626,7 +598,8 @@ export function CandidatePremiumActions({
         toast.error(message);
       }
     } finally {
-      setMocking(false);
+      // Khi đã chuyển trang thì giữ nút ở trạng thái loading.
+      if (!redirecting) setMocking(false);
     }
   };
 
@@ -742,15 +715,34 @@ export function CandidatePremiumActions({
 
       {result && (
         <div
-          className={`rounded-xl border border-white/80 bg-white text-sm shadow-sm ${
-            compact ? "p-2.5" : "p-3"
+          className={`rounded-xl border border-slate-200/70 bg-white shadow-sm ${
+            compact ? "p-3" : "p-4"
           }`}
         >
-          <div className="flex items-start justify-between gap-2">
-            <p className={`font-bold text-[#1F2937] ${compact ? "text-sm" : ""}`}>
-              Điểm phù hợp: {result.overallScore ?? "—"}
-              {result.matchLevel ? ` · ${matchLevelLabel(result.matchLevel)}` : ""}
-            </p>
+          <div className="flex items-center gap-3">
+            <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB]">
+              <span className="text-xl font-extrabold leading-none">
+                {typeof result.overallScore === "number"
+                  ? Math.round(result.overallScore)
+                  : "—"}
+              </span>
+              <span className="mt-0.5 text-[10px] font-semibold uppercase">điểm</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-[#1F2937]">
+                Mức phù hợp
+                {result.matchLevel ? `: ${matchLevelLabel(result.matchLevel)}` : ""}
+              </p>
+              {missingCount > 0 ? (
+                <p className="mt-0.5 text-xs text-amber-800">
+                  Thiếu {missingCount} kỹ năng bắt buộc
+                </p>
+              ) : (
+                <p className="mt-0.5 text-xs text-emerald-700">
+                  Đủ kỹ năng bắt buộc
+                </p>
+              )}
+            </div>
             {compact && (
               <Button
                 type="button"
@@ -763,30 +755,40 @@ export function CandidatePremiumActions({
               </Button>
             )}
           </div>
-          {breakdown && (
-            <p className="mt-1 text-[11px] text-slate-500">
-              Kỹ năng {breakdown.skills ?? "—"} · KN{" "}
-              {breakdown.experience ?? "—"} · HV {breakdown.education ?? "—"} ·
-              Khác {breakdown.other ?? "—"}
-            </p>
+
+          {breakdown && !compact && (
+            <div className="mt-3 space-y-1.5">
+              {(
+                [
+                  ["Kỹ năng", breakdown.skills],
+                  ["Kinh nghiệm", breakdown.experience],
+                  ["Học vấn", breakdown.education],
+                  ["Khác", breakdown.other],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label} className="flex items-center gap-2 text-[11px]">
+                  <span className="w-20 shrink-0 text-slate-500">{label}</span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-[#3B82F6]"
+                      style={{ width: `${Math.max(0, Math.min(100, Number(value) || 0))}%` }}
+                    />
+                  </div>
+                  <span className="w-8 shrink-0 text-right font-semibold text-slate-600">
+                    {value ?? "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
+
           {previewText && !compact && (
-            <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
               {previewText}
-            </p>
-          )}
-          {previewText && compact && (
-            <p className="mt-1 line-clamp-1 text-[11px] leading-relaxed text-slate-500">
-              {previewText}
-            </p>
-          )}
-          {missingCount > 0 && (
-            <p className="mt-1 text-[11px] text-amber-800">
-              Thiếu {missingCount} kỹ năng bắt buộc
             </p>
           )}
           {result.createdAt && (
-            <p className="mt-1 text-[10px] text-slate-400">
+            <p className="mt-2 text-[10px] text-slate-400">
               Đã lưu · {new Date(result.createdAt).toLocaleString("vi-VN", { timeZone: 'Asia/Ho_Chi_Minh' })}
             </p>
           )}
@@ -807,8 +809,6 @@ export function CandidatePremiumActions({
       {launchUrl && (
         <a
           href={launchUrl}
-          target="_blank"
-          rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
         >
           Mở lại phòng phỏng vấn AI

@@ -757,7 +757,14 @@ export function CandidateScoringWorkspace({
                             setDownloadingCv(true);
                             try {
                               const file = await getApplicationResumeFileLink(token, detail.id);
-                              window.open(file.url, "_blank", "noopener,noreferrer");
+                              // window.open sau await bị trình duyệt chặn pop-up; dùng thẻ <a> (link đã kèm Content-Disposition: attachment).
+                              const link = document.createElement("a");
+                              link.href = file.url;
+                              link.download = file.fileName || "cv.pdf";
+                              link.rel = "noopener noreferrer";
+                              document.body.appendChild(link);
+                              link.click();
+                              link.remove();
                             } catch (err) {
                               toast.error(err instanceof Error ? err.message : "Không thể tải CV gốc");
                             } finally {

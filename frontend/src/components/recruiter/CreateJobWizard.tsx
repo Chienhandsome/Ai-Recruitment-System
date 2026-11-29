@@ -359,7 +359,11 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              {formData.minSalary !== "" && formData.maxSalary !== "" && Number(formData.minSalary) > Number(formData.maxSalary) && (
+                <p role="alert" className="text-xs font-bold text-red-600">
+                  Lương tối thiểu không được lớn hơn lương tối đa.
+                </p>
+              )}              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-[#1F2937] mb-1">Địa điểm làm việc</label>
                   <input type="text" name="location" value={formData.location} onChange={handleChange} placeholder="VD: Hà Nội, Hồ Chí Minh..." className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937]" />

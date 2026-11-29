@@ -357,6 +357,18 @@ describe('JobsService moderation', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('still lets HR change status of a job saved with min salary above max', async () => {
+    const { service } = harness('PUBLISHED', new Date());
+    jest.spyOn(service, 'findOne').mockResolvedValue({
+      id: 'job-1', status: 'PUBLISHED', moderationApprovedAt: new Date(), moderationLockedAt: null,
+      recruiter: { userId: 'owner' }, hiredCount: 0, targetHires: 2,
+      minSalary: 30, maxSalary: 10,
+      updatedAt: new Date(), closeReason: null,
+    } as never);
+    await expect(service.update('owner', 'job-1', { status: 'CLOSED' }))
+      .resolves.toMatchObject({ status: 'CLOSED' });
+  });
+
   it('invalidates the approval when HR edits a published job', async () => {
     const { service } = harness('PUBLISHED', new Date());
     await expect(service.update('owner', 'job-1', { title: 'Updated job' }))

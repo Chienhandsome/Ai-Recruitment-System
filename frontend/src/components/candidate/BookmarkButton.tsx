@@ -11,14 +11,22 @@ import { getSavedJobIds, setJobSaved } from '@/lib/candidate-api';
 
 // Một lần tải danh sách id đã lưu cho cả trang (nhiều nút Lưu dùng chung).
 let savedIdsPromise: Promise<Set<string>> | null = null;
+let savedIdsOwner: string | null = null;
 const savedIdsCache = new Set<string>();
 
 async function loadSavedIds(): Promise<Set<string>> {
+  const {
+    data: { session },
+  } = await createClient().auth.getSession();
+  const owner = session?.user?.id ?? null;
+  if (owner !== savedIdsOwner) {
+    // Đổi tài khoản trong cùng tab: bỏ danh sách đã lưu của người trước.
+    savedIdsOwner = owner;
+    savedIdsCache.clear();
+    savedIdsPromise = null;
+  }
   if (!savedIdsPromise) {
     savedIdsPromise = (async () => {
-      const {
-        data: { session },
-      } = await createClient().auth.getSession();
       if (!session?.access_token) return savedIdsCache;
       (await getSavedJobIds(session.access_token)).forEach((id) => savedIdsCache.add(id));
       return savedIdsCache;

@@ -94,6 +94,15 @@ function VerificationForm({ kind }: { kind: Kind }) {
     event.preventDefault();
     const form = event.currentTarget;
     const body = new FormData(form);
+    const file = body.get('file');
+    if (!(file instanceof File) || file.size === 0) {
+      setError('Vui lòng chọn tệp tài liệu (PDF, PNG hoặc JPEG) trước khi gửi.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Tệp vượt quá 10 MB. Vui lòng chọn tệp nhỏ hơn.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -148,9 +157,9 @@ function VerificationForm({ kind }: { kind: Kind }) {
             <label className="block">Ngày hết hạn (nếu có)<input className={inputClass} name="expiresAt" type="date" /></label>
           </>}
           <label className="block">Tài liệu PDF, PNG hoặc JPEG, tối đa 10 MB
-            <input className="sr-only" id={`file-${kind}`} name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg" onChange={(event) => setFileName(event.target.files?.[0]?.name ?? '')} />
+            <input className="sr-only" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(event) => setFileName(event.target.files?.[0]?.name ?? '')} />
             <span className="mt-1 flex items-center gap-3">
-              <span className="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50" onClick={() => document.getElementById(`file-${kind}`)?.click()}>Chọn tệp</span>
+              <span className="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">Chọn tệp</span>
               <span className="truncate text-sm text-slate-500">{fileName || 'Chưa chọn tệp nào'}</span>
             </span>
           </label>

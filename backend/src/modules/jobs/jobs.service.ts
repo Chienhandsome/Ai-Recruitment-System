@@ -1077,17 +1077,23 @@ export class JobsService {
 
   async update(userId: string, id: string, dto: UpdateJobDto) {
     const job = await this.findOne(userId, id);
+    const touchesSalary =
+      dto.minSalary !== undefined || dto.maxSalary !== undefined;
     this.assertJobContent({
       title: dto.title,
       description: dto.description,
-      minSalary:
-        dto.minSalary !== undefined
+      // Status-only updates (close/pause/submit) must not be blocked by
+      // salary values saved before validation existed.
+      minSalary: !touchesSalary
+        ? undefined
+        : dto.minSalary !== undefined
           ? dto.minSalary
           : job.minSalary == null
             ? null
             : Number(job.minSalary),
-      maxSalary:
-        dto.maxSalary !== undefined
+      maxSalary: !touchesSalary
+        ? undefined
+        : dto.maxSalary !== undefined
           ? dto.maxSalary
           : job.maxSalary == null
             ? null

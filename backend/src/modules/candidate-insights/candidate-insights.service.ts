@@ -377,6 +377,11 @@ export class CandidateInsightsService {
       if (typeof requestId !== 'string' || config.quotaRefunded === true) {
         continue;
       }
+      // Local status can be stale if a callback was lost: confirm with interview-service.
+      const used = await this.aiInterviews.wasCandidateMockSessionUsed(userId, item.id);
+      if (used !== false) {
+        continue;
+      }
       try {
         await this.entitlements.refundQuotaForRequest({
           userId,

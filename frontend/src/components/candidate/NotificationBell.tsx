@@ -72,8 +72,8 @@ export function NotificationBell() {
     if (isOpen) {
       fetchNotifications();
     } else if (wasOpenRef.current) {
-      // Đã xem bảng thông báo xong -> đánh dấu đã đọc để huy hiệu chuông biến mất.
-      void handleMarkAllRead();
+      // Đã xem bảng thông báo -> chỉ đánh dấu đã đọc những thông báo vừa hiển thị.
+      void markShownAsRead();
     }
     wasOpenRef.current = isOpen;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,6 +114,28 @@ export function NotificationBell() {
     }
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
+
+  const markShownAsRead = async () => {
+    const shownUnread = notifications.filter((n) => n.status === 'UNREAD').map((n) => n.id);
+    if (shownUnread.length === 0) return;
+    try {
+      const supabase = createClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      const results = await Promise.allSettled(
+        shownUnread.map((id) => markNotificationAsRead(session.access_token, id)),
+      );
+      const done = new Set(shownUnread.filter((_, i) => results[i].status === 'fulfilled'));
+      setUnreadCount((c) => Math.max(0, c - done.size));
+      setNotifications((prev) =>
+        prev.map((n) => (done.has(n.id) ? { ...n, status: 'READ' as const, readAt: new Date().toISOString() } : n)),
+      );
+    } catch {
+      // Ignore error
+    }
+  };
 
   const handleMarkAllRead = async () => {
     try {

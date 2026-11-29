@@ -875,6 +875,53 @@ export class AiInterviewsService {
     return { accepted: true, duplicate: false };
   }
 
+  /**
+   * Ask interview-service whether a candidate's mock room was ever started.
+   * Returns null when the answer is unknown (service unreachable), so callers
+   * never refund on stale local data.
+   */
+  async wasCandidateMockSessionUsed(
+    userId: string,
+    sessionId: string,
+  ): Promise<boolean | null> {
+    const session = await this.prisma.aiInterviewSession.findFirst({
+      where: { id: sessionId, createdByUserId: userId, roundId: null },
+      select: { interviewServiceId: true, startedAt: true, status: true },
+    });
+    if (!session) return null;
+    if (
+      session.startedAt ||
+      (session.status !== AiInterviewStatus.CREATED && session.status !== AiInterviewStatus.EXPIRED)
+    ) {
+      return true;
+    }
+    const interviewServiceUrl = (
+      process.env.INTERVIEW_SERVICE_URL ?? 'http://127.0.0.1:8010'
+    ).replace(/\/$/, '');
+    const systemKey =
+      process.env.INTERVIEW_SYSTEM_API_KEY ?? 'dev-interview-system-key';
+    try {
+      const response = await fetch(
+        `${interviewServiceUrl}/v1/internal/interviews/${session.interviewServiceId}/report`,
+        {
+          headers: { 'X-Interview-System-Key': systemKey },
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+      if (!response.ok) return null;
+      const report = (await response.json()) as {
+        status?: string;
+        started_at?: string | null;
+      };
+      return Boolean(report.started_at) || ['IN_PROGRESS', 'COMPLETED', 'TERMINATED'].includes(report.status ?? '');
+    } catch (error) {
+      this.logger.warn(
+        `Could not check mock session ${sessionId} before refund: ${String(error)}`,
+      );
+      return null;
+    }
+  }
+
   private async reconcileSessionWithService(session: {
     id: string;
     interviewServiceId: string;

@@ -97,8 +97,8 @@ export function RecruiterNotificationBell({
     if (isOpen) {
       loadData();
     } else if (wasOpenRef.current) {
-      // Đóng bảng thông báo = đã xem -> đánh dấu đã đọc
-      void handleMarkAllRead();
+      // Đóng bảng thông báo -> chỉ đánh dấu đã đọc những thông báo vừa hiển thị
+      void markShownAsRead();
     }
     wasOpenRef.current = isOpen;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -161,6 +161,20 @@ export function RecruiterNotificationBell({
       }
     };
   }, [loadUnreadCountOnly]);
+
+  const markShownAsRead = async () => {
+    if (!token) return;
+    const shownUnread = notifications.filter((n) => n.status === 'UNREAD').map((n) => n.id);
+    if (shownUnread.length === 0) return;
+    const results = await Promise.allSettled(
+      shownUnread.map((id) => markNotificationAsRead(token, id)),
+    );
+    const done = new Set(shownUnread.filter((_, i) => results[i].status === 'fulfilled'));
+    setUnreadCount((c) => Math.max(0, c - done.size));
+    setNotifications((prev) =>
+      prev.map((n) => (done.has(n.id) ? { ...n, status: 'READ' as const, readAt: new Date().toISOString() } : n)),
+    );
+  };
 
   const handleMarkAllRead = async () => {
     if (!token) return;

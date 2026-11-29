@@ -42,6 +42,12 @@ interface CreateOrEditOfferModalProps {
   defaultWorkLocation?: string;
 }
 
+// Tin đăng dùng mã WorkingModel (ON_SITE/HYBRID/REMOTE/SHIFT); ô chọn của Offer dùng HYBRID/ONSITE/REMOTE.
+function toOfferWorkType(model?: string): string {
+  if (model === 'HYBRID' || model === 'REMOTE') return model;
+  return 'ONSITE';
+}
+
 export function CreateOrEditOfferModal({
   isOpen,
   onClose,
@@ -89,7 +95,7 @@ export function CreateOrEditOfferModal({
         setSalaryPeriod(existingOffer.salaryPeriod || 'MONTHLY');
         setStartDate(existingOffer.startDate ? existingOffer.startDate.split('T')[0] : getDefaultStartDate());
         setExpiresAt(existingOffer.expiresAt ? existingOffer.expiresAt.split('T')[0] : getDefaultExpiryDate());
-        setWorkType(existingOffer.workType || 'HYBRID');
+        setWorkType(existingOffer.workType ? toOfferWorkType(existingOffer.workType) : 'HYBRID');
         setWorkLocation(existingOffer.workLocation || '');
         setBenefits(existingOffer.benefits || '');
         setNotes(existingOffer.notes || '');
@@ -102,7 +108,7 @@ export function CreateOrEditOfferModal({
         setSalaryPeriod('MONTHLY');
         setStartDate(getDefaultStartDate());
         setExpiresAt(getDefaultExpiryDate());
-        setWorkType(defaultWorkType || 'ON_SITE');
+        setWorkType(toOfferWorkType(defaultWorkType));
         setWorkLocation(defaultWorkLocation || '');
         setBenefits('Bảo hiểm PVI theo chính sách công ty, thưởng tháng 13, 14 ngày phép năm, review lương định kỳ.');
         setNotes(`Chào mừng bạn gia nhập đội ngũ phát triển vị trí ${jobTitle}! Rất mong được hợp tác cùng bạn.`);

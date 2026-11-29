@@ -1508,8 +1508,22 @@ async def upload_video(request: Request) -> dict[str, Any]:
     extension = {"video/webm": ".webm", "video/mp4": ".mp4"}.get(content_type)
     if not extension: raise HTTPException(status_code=415, detail="Chỉ hỗ trợ WebM hoặc MP4")
     object_key, size = await media_storage.upload(interview.id, question_number, extension, content_type, request)
-    interview.videos.append(VideoAsset(id=upload_id, question_number=question_number, path=object_key, content_type=content_type, size_bytes=size, created_at=now()))
-    if interview.callback_status == "PENDING":
-        interview.callback_next_attempt_at = now()
-    store.save(interview)
+    # The upload above can take seconds; heartbeats and the monitor save the same
+    # interview meanwhile, so our copy is stale. Re-read and retry on conflicts
+    # instead of failing the whole answer with a 409.
+    asset = VideoAsset(id=upload_id, question_number=question_number, path=object_key, content_type=content_type, size_bytes=size, created_at=now())
+    for attempt in range(5):
+        if attempt:
+            interview = store.get(interview.id)
+        if any(video.id == upload_id for video in interview.videos):
+            break
+        interview.videos.append(asset)
+        if interview.callback_status == "PENDING":
+            interview.callback_next_attempt_at = now()
+        try:
+            store.save(interview)
+            break
+        except HTTPException as exc:
+            if exc.status_code != 409 or attempt == 4:
+                raise
     return {"status": "stored", "size_bytes": size}

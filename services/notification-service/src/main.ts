@@ -8,7 +8,8 @@ const DEFAULT_CORS_ORIGINS = [
   'https://ai-recruitment-system-test-deploy-1.vercel.app',
   'http://localhost:3000',
 ];
-const VERCEL_PREVIEW = /^https:\/\/ai-recruitment-system-test-deploy-[a-z0-9-]+\.vercel\.app$/;
+const VERCEL_PREVIEW =
+  /^https:\/\/ai-recruitment-system(?:-test-deploy-[a-z0-9-]+|(?:-[a-z0-9]+)*-congchien)\.vercel\.app$/;
 
 async function bootstrap() {
   const logger = new Logger('NotificationService');

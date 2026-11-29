@@ -58,8 +58,9 @@ async function bootstrap() {
   const corsOrigins = [
     ...new Set([...defaultCorsOrigins, ...configuredCorsOrigins]),
   ];
+  // Preview của Vercel: ...-test-deploy-<hash>... hoặc ai-recruitment-system-git-<nhánh>-<team>.vercel.app
   const vercelPreviewOriginPattern =
-    /^https:\/\/ai-recruitment-system-test-deploy-[a-z0-9-]+\.vercel\.app$/;
+    /^https:\/\/ai-recruitment-system(?:-test-deploy-[a-z0-9-]+|(?:-[a-z0-9]+)*-congchien)\.vercel\.app$/;
 
   logger.log(`CORS allowed origins: ${corsOrigins.join(', ')}`);
 

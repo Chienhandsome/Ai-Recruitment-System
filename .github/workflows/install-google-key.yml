@@ -1,0 +1,35 @@
+name: Install Google speech key on EC2
+
+# Manual only. Reads the repo secret GOOGLE_CREDENTIALS_JSON (the whole
+# service-account JSON), writes it to ~/app/deploy/secrets/google-credentials.json
+# on the EC2 runner and recreates interview-service. Never triggered by PRs.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-ec2
+
+jobs:
+  install:
+    runs-on: [self-hosted, ec2]
+    timeout-minutes: 10
+    steps:
+      - name: Write key and restart interview-service
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GOOGLE_CREDENTIALS_JSON" ]; then
+            echo "Secret GOOGLE_CREDENTIALS_JSON is empty or missing" >&2
+            exit 1
+          fi
+          mkdir -p "$HOME/app/deploy/secrets"
+          umask 077
+          printf '%s' "$GOOGLE_CREDENTIALS_JSON" > "$HOME/app/deploy/secrets/google-credentials.json"
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d.get('type')=='service_account' and d.get('private_key'); print('key ok for', d.get('client_email'))" "$HOME/app/deploy/secrets/google-credentials.json"
+          chmod 644 "$HOME/app/deploy/secrets/google-credentials.json"
+          cd "$HOME/app/deploy"
+          docker compose -f docker-compose.prod.yml up -d --force-recreate interview-service
+          sleep 8
+          docker compose -f docker-compose.prod.yml exec -T interview-service test -s /run/secrets/google-credentials.json && echo "key visible inside container"
+          curl -fsS http://localhost:8000/health 2>/dev/null || docker compose -f docker-compose.prod.yml logs --tail 20 interview-service

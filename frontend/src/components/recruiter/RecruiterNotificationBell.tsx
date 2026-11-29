@@ -45,6 +45,7 @@ export function RecruiterNotificationBell({
   const [unreadCount, setUnreadCount] = useState(0);
   const [todayInterviews, setTodayInterviews] = useState<InterviewData[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown on outside click
@@ -78,6 +79,8 @@ export function RecruiterNotificationBell({
       setTodayInterviews(todaySessions);
     } catch (err) {
       console.warn('Failed to load recruiter notifications or interviews:', err);
+    } finally {
+      setLoaded(true);
     }
   }, [token]);
 
@@ -400,6 +403,8 @@ export function RecruiterNotificationBell({
                   </div>
                 );
               })
+            ) : !loaded ? (
+              <div className="p-8 text-center text-xs font-medium text-slate-400">Đang tải thông báo…</div>
             ) : todayInterviews.length === 0 ? (
               <div className="p-8 text-center text-slate-400 space-y-1.5">
                 <Bell className="w-8 h-8 mx-auto text-slate-300 stroke-1" />

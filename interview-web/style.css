@@ -565,7 +565,13 @@ input:focus-visible { outline: 3px solid rgb(47 101 233 / 28%); outline-offset: 
 .answer textarea {
   resize: none;
   line-height: 1.5;
+  background: #fff;
+  color: #0f172a;
+  -webkit-text-fill-color: #0f172a;
+  opacity: 1;
 }
+
+.answer textarea::placeholder { color: #64748b; opacity: 1; }
 
 .actions {
   grid-column: 1 / -1;

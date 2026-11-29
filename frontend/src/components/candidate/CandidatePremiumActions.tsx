@@ -561,9 +561,15 @@ export function CandidatePremiumActions({
     }
     setMocking(true);
     setError(null);
+    // Mở tab ngay trong thao tác bấm: window.open sau await bị trình duyệt chặn pop-up.
+    const roomTab = window.open("about:blank", "_blank");
+    if (roomTab) roomTab.opener = null;
     try {
       const token = await getToken();
-      if (!token) return;
+      if (!token) {
+        roomTab?.close();
+        return;
+      }
       const requestId = newRequestId("mock");
       const data = await createCandidateMockInterview(token, {
         jobId,
@@ -587,9 +593,16 @@ export function CandidatePremiumActions({
           : "Đã tạo phiên mock interview AI.",
       );
       if (data.session.launchUrl) {
-        window.open(data.session.launchUrl, "_blank", "noopener,noreferrer");
+        if (roomTab && !roomTab.closed) {
+          roomTab.location.href = data.session.launchUrl;
+        } else {
+          window.open(data.session.launchUrl, "_blank", "noopener,noreferrer");
+        }
+      } else {
+        roomTab?.close();
       }
     } catch (err) {
+      roomTab?.close();
       const message =
         err instanceof Error ? err.message : "Không tạo được mock interview.";
       setError(message);

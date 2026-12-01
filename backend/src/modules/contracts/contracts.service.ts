@@ -912,16 +912,34 @@ export class ContractsService {
       if (!history.action.startsWith('SCAN_')) return history;
       return { ...history, snapshot: null, note: isRecruiter || isAdmin ? history.note : null };
     });
+    const allowedActions = this.allowedActions(contract, { isRecruiter, isCandidate, isEmployerSigner });
+    return { contract: { ...await this.contractDocument(contract), scanReview, histories, allowedActions }, isRecruiter, isCandidate, isAdmin };
+  }
+
+  /** What the viewer may do now. Every endpoint that returns a contract to the UI must include it. */
+  private allowedActions(
+    contract: {
+      status: ContractStatus;
+      signingMethod: ContractSigningMethod;
+      candidateSignedAt: Date | null;
+      employerSignedAt: Date | null;
+      histories?: { action: string }[];
+    },
+    actor: { isRecruiter: boolean; isCandidate: boolean; isEmployerSigner: boolean },
+  ) {
+    const { isRecruiter, isCandidate, isEmployerSigner } = actor;
     const approved = contract.status === ContractStatus.APPROVED;
-    const allowedActions = {
+    const scanPending = contract.histories?.find(({ action }) =>
+      ['SCAN_PENDING_REVIEW', 'SCAN_APPROVED', 'SCAN_REJECTED'].includes(action),
+    )?.action === 'SCAN_PENDING_REVIEW';
+    return {
       edit: isRecruiter && (contract.status === ContractStatus.DRAFT || contract.status === ContractStatus.REVISION_REQUESTED),
       review: isCandidate && contract.status === ContractStatus.PENDING_REVIEW,
       signOtp: approved && contract.signingMethod === ContractSigningMethod.ELECTRONIC
         && (isCandidate ? !contract.candidateSignedAt : isEmployerSigner && !contract.employerSignedAt),
       submitScan: approved && isRecruiter && contract.signingMethod === ContractSigningMethod.MANUAL
-        && scanReview?.status !== 'SCAN_PENDING_REVIEW',
+        && !scanPending,
     };
-    return { contract: { ...await this.contractDocument(contract), scanReview, histories, allowedActions }, isRecruiter, isCandidate, isAdmin };
   }
 
   /**
@@ -986,7 +1004,13 @@ export class ContractsService {
 
   async getContractById(userId: string, contractId: string) {
     const result = await this.findContractWithAccess(userId, contractId);
-    return { ...result, contract: await this.contractDocument(result.contract) };
+    return {
+      ...result,
+      contract: {
+        ...await this.contractDocument(result.contract),
+        allowedActions: this.allowedActions(result.contract, result),
+      },
+    };
   }
 
   async getMyContracts(userId: string) {
@@ -1039,6 +1063,12 @@ export class ContractsService {
           ...c,
           ...doc,
           warrantyClaim: c.warrantyClaim,
+          // Own contracts only, so the viewer is always the candidate here.
+          allowedActions: this.allowedActions(c, {
+            isRecruiter: false,
+            isCandidate: true,
+            isEmployerSigner: false,
+          }),
         };
       }),
     );

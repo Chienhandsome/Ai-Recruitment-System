@@ -300,6 +300,21 @@ describe('ContractsService concurrency & transaction safety', () => {
     await expect(service.getContractByApplication('cand-user-1', 'app-1')).resolves.toEqual({ contract: null });
   });
 
+  it('returns allowedActions from the contract-by-id and my-contracts routes', async () => {
+    const { service, prisma, mutateContract } = buildServiceHarness();
+    mutateContract({ status: ContractStatus.PENDING_REVIEW });
+    const byId = await service.getContractById('cand-user-1', 'contract-1');
+    expect(byId.contract.allowedActions).toEqual({
+      edit: false, review: true, signOtp: false, submitScan: false,
+    });
+
+    const own = (await prisma.contract.findUnique({ where: { id: 'contract-1' } })) as any;
+    prisma.candidateProfile = { findUnique: jest.fn().mockResolvedValue({ id: own.application.candidateId ?? 'cand-1' }) } as any;
+    prisma.contract.findMany = jest.fn().mockResolvedValue([{ ...own, warrantyClaim: null, histories: own.histories ?? [] }]);
+    const [mine] = await service.getMyContracts('cand-user-1');
+    expect(mine.allowedActions).toMatchObject({ review: true, edit: false });
+  });
+
   it('lets HR colleagues open the contract but denies OTP and signing', async () => {
     const { service, access, prisma } = buildServiceHarness();
     access.getContractActorAccess.mockResolvedValue({

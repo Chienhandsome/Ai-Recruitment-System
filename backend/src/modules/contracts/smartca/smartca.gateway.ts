@@ -98,7 +98,8 @@ export class SmartCaGateway {
       token,
       {
         credentialId: id,
-        certificates: 'single',
+        // 'chain' = signer cert first, then the CA certs (logged for SMARTCA_TRUST_ROOTS).
+        certificates: 'chain',
         certInfo: true,
       },
       true,

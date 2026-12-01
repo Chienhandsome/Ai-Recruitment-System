@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -26,6 +27,9 @@ const statusFields = {
 
 @Injectable()
 export class SmartCaService {
+  private readonly logger = new Logger(SmartCaService.name);
+  private readonly loggedCa = new Set<string>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
@@ -629,6 +633,7 @@ export class SmartCaService {
         Date.parse(cert.validFrom) <= now && Date.parse(cert.validTo) > now
       ))
         throw new Error();
+      this.logCaChain(info.cert?.certificates?.slice(1) ?? []);
       return {
         fingerprint: sha256(cert.raw),
         subject: cert.subject,
@@ -638,6 +643,34 @@ export class SmartCaService {
       throw new BadRequestException(
         'Chứng thư SmartCA không hợp lệ hoặc đã hết hạn.',
       );
+    }
+  }
+
+  /**
+   * CA certificates are public. Log each one once per process as PEM so the operator
+   * can build SMARTCA_TRUST_ROOTS from the CA that actually issued the certificates:
+   *   docker compose logs core-service | grep -A40 'SmartCA CA certificate'
+   */
+  private logCaChain(encoded: string[]) {
+    for (const item of encoded) {
+      try {
+        const der = Buffer.from(
+          item.replace(/-----[^-]+-----|\s/g, ''),
+          'base64',
+        );
+        const cert = new X509Certificate(der);
+        const fingerprint = sha256(cert.raw);
+        if (this.loggedCa.has(fingerprint)) continue;
+        this.loggedCa.add(fingerprint);
+        const pem = cert.toString().trim();
+        this.logger.log(
+          `SmartCA CA certificate subject="${cert.subject.replace(/\n/g, ', ')}" ` +
+            `issuer="${cert.issuer.replace(/\n/g, ', ')}" ` +
+            `selfSigned=${cert.subject === cert.issuer} sha256=${fingerprint}\n${pem}`,
+        );
+      } catch {
+        // Logging is best-effort; it must never block signing.
+      }
     }
   }
 

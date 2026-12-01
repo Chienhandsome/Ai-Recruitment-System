@@ -944,19 +944,19 @@ export function CandidateScoringWorkspace({
                 {/* 1.5. OFFER STATUS / EDIT CARD */}
                 {detail && (detail.offer || detail.currentStage === 'OFFERED') && (
                   <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/80 via-white to-indigo-50/40 p-4 space-y-3 shadow-2xs mt-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-blue-100 pb-3">
+                    <div className="flex flex-col gap-3 border-b border-blue-100 pb-3">
                       <div className="flex items-center gap-2.5">
                         <div className="flex size-9 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-xs">
                           <Gift className="size-4" />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-black text-slate-900">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-xs font-black text-slate-900 whitespace-nowrap">
                               Thư Mời Nhận Việc (Offer Letter)
                             </span>
                             {detail.offer ? (
                               <span
-                                className={`rounded-full px-2.5 py-0.5 text-2xs font-extrabold ${detail.offer.status === 'ACCEPTED'
+                                className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-2xs font-extrabold ${detail.offer.status === 'ACCEPTED'
                                     ? (detail.currentStage === 'HIRED'
                                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                                       : 'bg-blue-100 text-blue-800 border border-blue-300')
@@ -1112,20 +1112,20 @@ export function CandidateScoringWorkspace({
                 {/* 1.6. LABOR CONTRACT MANAGEMENT CARD */}
                 {detail && (detail.currentStage === 'HIRED' || detail.offer?.status === 'ACCEPTED' || workspaceContract) && (
                   <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/70 via-white to-blue-50/40 p-4 space-y-3 shadow-2xs mt-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-100 pb-3">
+                    <div className="flex flex-col gap-3 border-b border-indigo-100 pb-3">
                       <div className="flex items-center gap-2.5">
                         <div className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
                           <FileSignature className="size-4" />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-black text-slate-900">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-xs font-black text-slate-900 whitespace-nowrap">
                               Hợp Đồng Lao Động (Labor Contract)
                             </span>
                             {workspaceContract ? (
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span
-                                  className={`rounded-full px-2.5 py-0.5 text-2xs font-extrabold border ${workspaceContract.status === 'SIGNED'
+                                  className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-2xs font-extrabold border ${workspaceContract.status === 'SIGNED'
                                       ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                                       : workspaceContract.status === 'PENDING_REVIEW'
                                         ? 'bg-amber-100 text-amber-800 border-amber-300 animate-pulse'
@@ -1190,7 +1190,6 @@ export function CandidateScoringWorkspace({
                       </div>
 
                       <div className="flex items-center gap-2 flex-wrap">
-                        {workspaceContract?.signingMethod === 'SMARTCA' && <SmartCaPanel key={`${workspaceContract.id}:${workspaceContract.version}:${workspaceContract.status}`} token={token} contractId={workspaceContract.id} onSigned={loadWorkspaceContract} />}
                         {workspaceContract?.allowedActions?.submitScan && (
                           <button
                             type="button"
@@ -1307,6 +1306,10 @@ export function CandidateScoringWorkspace({
                         )}
                       </div>
                     </div>
+
+                    {workspaceContract?.signingMethod === 'SMARTCA' && (
+                      <SmartCaPanel key={`${workspaceContract.id}:${workspaceContract.version}:${workspaceContract.status}`} token={token} contractId={workspaceContract.id} onSigned={loadWorkspaceContract} />
+                    )}
 
                     {/* Active Dispute Banner for Recruiter */}
                     {workspaceDisputes.length > 0 && (

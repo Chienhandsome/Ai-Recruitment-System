@@ -129,8 +129,22 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # VNPT SmartCA. Gateway is on only when ENABLED=true, TOKEN_KEY is 64 hex chars and
+      # CLIENT_ID/SECRET/REDIRECT_URI/PYTHON/TRUST_ROOTS are all non-empty.
+      # PYTHON and TRUST_ROOTS default to what the image and the ./smartca mount provide.
+      SMARTCA_ENABLED: ${SMARTCA_ENABLED:-false}
+      SMARTCA_TOKEN_KEY: ${SMARTCA_TOKEN_KEY:-}
+      SMARTCA_CLIENT_ID: ${SMARTCA_CLIENT_ID:-}
+      SMARTCA_CLIENT_SECRET: ${SMARTCA_CLIENT_SECRET:-}
+      SMARTCA_REDIRECT_URI: ${SMARTCA_REDIRECT_URI:-}
+      SMARTCA_PYTHON: ${SMARTCA_PYTHON:-/opt/smartca-venv/bin/python}
+      SMARTCA_TRUST_ROOTS: ${SMARTCA_TRUST_ROOTS:-/app/smartca/trust-roots.pem}
+      SMARTCA_ENVIRONMENT: ${SMARTCA_ENVIRONMENT:-}
+      SMARTCA_NOTIFY_URL: ${SMARTCA_NOTIFY_URL:-}
     volumes:
       - core_uploads:/app/uploads
+      # Host folder deploy/smartca/ holds trust-roots.pem (VNPT CA chain, PEM). Not in git.
+      - ./smartca:/app/smartca:ro
     mem_limit: 512m
 
   notification-service:

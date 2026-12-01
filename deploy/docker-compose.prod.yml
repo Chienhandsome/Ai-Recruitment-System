@@ -212,7 +212,7 @@ services:
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY}
       SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-resumes}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash-lite}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.1-flash-lite}
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-modal}
       MODAL_EMBEDDING_URL: ${MODAL_EMBEDDING_URL:-}
       MODAL_PROXY_TOKEN_ID: ${MODAL_PROXY_TOKEN_ID:-}
@@ -226,7 +226,7 @@ services:
     environment:
       ENV: production
       GEMINI_API_KEY: ${INTERVIEW_GEMINI_API_KEY:-${GEMINI_API_KEY:-}}
-      INTERVIEW_LLM_MODEL: ${INTERVIEW_LLM_MODEL:-gemini-2.5-flash-lite}
+      INTERVIEW_LLM_MODEL: ${INTERVIEW_LLM_MODEL:-gemini-3.1-flash-lite}
       INTERVIEW_CORS_ORIGINS: ${INTERVIEW_CORS_ORIGINS:?set INTERVIEW_CORS_ORIGINS}
       INTERVIEW_WEB_ORIGIN: ${INTERVIEW_WEB_ORIGIN:?set INTERVIEW_WEB_ORIGIN}
       # interview-service stores interviews in Supabase (online_interviews) only when BOTH

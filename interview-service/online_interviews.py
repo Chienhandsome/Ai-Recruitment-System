@@ -1054,7 +1054,7 @@ Use the candidate's most recent answer to choose a new angle and request concret
 Never mention database IDs, UUIDs, URLs, hashes or internal metadata in the question.
 Ask about work-relevant evidence only. Do not ask about sensitive personal traits and do not make hiring decisions."""
         client = genai.Client(api_key=api_key)
-        model = os.getenv("INTERVIEW_LLM_MODEL", "gemini-2.5-flash-lite")
+        model = os.getenv("INTERVIEW_LLM_MODEL", "gemini-3.1-flash-lite")
         generation_config: dict[str, Any] = {
             "response_mime_type": "application/json",
             "response_schema": LlmQuestion,

@@ -68,7 +68,7 @@ export function ApplicationDetailCanvas({
                 }`}
               >
                 {currentStage === 'OFFERED' && offer?.status === 'ACCEPTED'
-                  ? 'Đã đồng ý đề nghị, chờ ký hợp đồng'
+                  ? 'Đã nhận offer · Bước hợp đồng'
                   : applicationStageLabels[currentStage]}
               </span>
 
@@ -163,6 +163,7 @@ export function ApplicationDetailCanvas({
             token={token}
             now={now}
             recruiterInfo={job.recruiter}
+            closed={isTerminal || currentStage === 'OFFERED'}
           />
         </section>
       )}

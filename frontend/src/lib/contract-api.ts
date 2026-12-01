@@ -533,7 +533,7 @@ export type AdminContractSummary = Pick<ContractData,
 
 export interface AdminContractsResponse {
   items: AdminContractSummary[];
-  metrics: { electronicCount: number; manualCount: number; signedCount: number };
+  metrics: { electronicCount: number; manualCount: number; smartCaCount?: number; signedCount: number };
   total: number;
   page: number;
   limit: number;

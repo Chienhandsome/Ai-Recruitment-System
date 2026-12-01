@@ -71,7 +71,7 @@ export function DashboardTab({
   useEffect(() => {
     if (!token) return;
     let active = true;
-    getRecruiterJobs(token, { status: 'PUBLISHED' })
+    getRecruiterJobs(token, { status: 'PUBLISHED', limit: 100 })
       .then(({ data }) => { if (active) setJobsList(data); })
       .catch(() => { if (active) setJobsList([]); });
     return () => { active = false; };

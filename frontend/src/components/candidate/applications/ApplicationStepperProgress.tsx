@@ -218,7 +218,7 @@ export function ApplicationStepperProgress({
               'Đang trong giai đoạn phỏng vấn. Vui lòng xác nhận tham gia đúng hạn hoặc đề xuất dời lịch nếu cần.'}
             {currentStage === 'OFFERED' &&
               (offerStatus === 'ACCEPTED'
-                ? 'Đã đồng ý nhận việc! Vui lòng chờ nhà tuyển dụng chuyển hợp đồng điện tử để hoàn tất ký kết.'
+                ? 'Bạn đã nhận offer. Theo dõi, duyệt và ký hợp đồng lao động trong mục Hợp đồng.'
                 : 'Bạn có lời mời làm việc chính thức! Vui lòng kiểm tra mức đãi ngộ và phản hồi trước khi hết hạn.')}
             {currentStage === 'HIRED' &&
               'Tuyển dụng thành công! Chúc mừng bạn đã hoàn tất mọi thủ tục và chuẩn bị nhận việc.'}

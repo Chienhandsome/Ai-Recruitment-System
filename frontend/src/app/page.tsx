@@ -44,53 +44,44 @@ const TRENDING_KEYWORDS = [
   "Frontend",
 ];
 
-const TOP_EMPLOYERS = [
-  {
-    name: "Công ty Cổ phần Công nghệ SmartTech",
-    industry: "Công nghệ thông tin & AI",
-    openRoles: "8 vị trí",
-    logoUrl: null,
-    isVerified: true,
-  },
-  {
-    name: "VNG Corporation",
-    industry: "Internet & Digital Entertainment",
-    openRoles: "14 vị trí",
-    logoUrl: null,
-    isVerified: true,
-  },
-  {
-    name: "FPT Software",
-    industry: "Dịch vụ CNTT Toàn cầu",
-    openRoles: "26 vị trí",
-    logoUrl: null,
-    isVerified: true,
-  },
-  {
-    name: "Techcombank Digital",
-    industry: "Ngân hàng & Fintech",
-    openRoles: "11 vị trí",
-    logoUrl: null,
-    isVerified: true,
-  },
-  {
-    name: "Shopee Vietnam",
-    industry: "Thương mại điện tử",
-    openRoles: "19 vị trí",
-    logoUrl: null,
-    isVerified: true,
-  },
-  {
-    name: "Viettel Telecom",
-    industry: "Viễn thông & Dữ liệu số",
-    openRoles: "15 vị trí",
-    logoUrl: null,
-    isVerified: true,
-  },
-];
+type TopEmployer = {
+  id: string;
+  name: string;
+  logoUrl: string | null;
+  isVerified: boolean;
+  industry: string | null;
+  openRoles: number;
+};
+
+/** Employers with the most open jobs, computed from published jobs (no hard-coded brands). */
+function topEmployersFrom(jobs: CandidateJobSummary[], limit = 6): TopEmployer[] {
+  const byCompany = new Map<string, TopEmployer & { categories: Map<string, number> }>();
+  for (const job of jobs) {
+    if (!job.company) continue;
+    const entry = byCompany.get(job.company.id) ?? {
+      id: job.company.id,
+      name: job.company.name,
+      logoUrl: job.company.logoUrl,
+      isVerified: !!job.company.isVerified,
+      industry: null,
+      openRoles: 0,
+      categories: new Map<string, number>(),
+    };
+    entry.openRoles += 1;
+    if (job.category?.name) entry.categories.set(job.category.name, (entry.categories.get(job.category.name) ?? 0) + 1);
+    byCompany.set(job.company.id, entry);
+  }
+  return [...byCompany.values()]
+    .map(({ categories, ...employer }) => ({
+      ...employer,
+      industry: [...categories.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+    }))
+    .sort((a, b) => b.openRoles - a.openRoles)
+    .slice(0, limit);
+}
 
 export default async function HomePage() {
-  const [categoriesRes, latestJobsRes, hotJobsRes] = await Promise.all([
+  const [categoriesRes, latestJobsRes, hotJobsRes, employerJobsRes] = await Promise.all([
     getCandidateJobCategories().catch(() => []),
     getCandidateJobs(null, { limit: 8, sort: "newest" }).catch(() => ({
       data: [] as CandidateJobSummary[],
@@ -100,11 +91,24 @@ export default async function HomePage() {
       data: [] as CandidateJobSummary[],
       meta: { total: 0, page: 1, limit: 6, totalPages: 0 },
     })),
+    getCandidateJobs(null, { limit: 50, sort: "newest" }).catch(() => ({
+      data: [] as CandidateJobSummary[],
+      meta: { total: 0, page: 1, limit: 50, totalPages: 0 },
+    })),
   ]);
 
   const categories = categoriesRes;
   const latestJobs = latestJobsRes.data ?? [];
   const hotJobs = hotJobsRes.data ?? [];
+  const topEmployers = topEmployersFrom(employerJobsRes.data ?? []);
+  const openJobCount = latestJobsRes.meta?.total ?? latestJobs.length;
+  const hiringCompanyCount = new Set((employerJobsRes.data ?? []).flatMap((job) => (job.company ? [job.company.id] : []))).size;
+  const stats = [
+    { icon: Briefcase, value: openJobCount.toLocaleString("vi-VN"), label: "Việc làm đang tuyển dụng" },
+    { icon: Building2, value: hiringCompanyCount.toLocaleString("vi-VN"), label: "Doanh nghiệp đang tuyển" },
+    { icon: TrendingUp, value: categories.length.toLocaleString("vi-VN"), label: "Ngành nghề tuyển dụng" },
+    { icon: ShieldCheck, value: "4 tiêu chí", label: "AI chấm CV có trích dẫn bằng chứng" },
+  ];
 
   const getDepartmentIcon = (name: string) => {
     switch (name) {
@@ -156,7 +160,7 @@ export default async function HomePage() {
                   <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-slate-400" />
                   <Input
                     name="search"
-                    placeholder="Chức danh, kỹ năng, tên công ty..."
+                    placeholder="Vị trí, kỹ năng, công ty"
                     className="pl-11 h-12 text-sm sm:text-base border-0 focus-visible:ring-1 focus-visible:ring-[#2563EB] bg-slate-50 rounded-xl text-[#1F2937]"
                   />
                 </div>
@@ -165,7 +169,7 @@ export default async function HomePage() {
                   <MapPin className="absolute left-3.5 top-3.5 h-5 w-5 text-slate-400" />
                   <Input
                     name="location"
-                    placeholder="Tất cả địa điểm (Hà Nội, TP.HCM...)"
+                    placeholder="Địa điểm"
                     className="pl-11 h-12 text-sm sm:text-base border-0 focus-visible:ring-1 focus-visible:ring-[#2563EB] bg-slate-50 rounded-xl text-[#1F2937]"
                   />
                 </div>
@@ -198,37 +202,15 @@ export default async function HomePage() {
         <section className="border-b border-slate-200 bg-white py-6">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-8 text-center">
-              <div className="flex flex-col items-center justify-center p-2">
-                <div className="flex items-center gap-2 text-2xl sm:text-3xl font-extrabold text-[#2563EB]">
-                  <Briefcase className="size-6 text-[#3B82F6]" />
-                  <span>2.500+</span>
+              {stats.map(({ icon: Icon, value, label }) => (
+                <div key={label} className="flex flex-col items-center justify-center p-2">
+                  <div className="flex items-center gap-2 text-2xl sm:text-3xl font-extrabold text-[#2563EB]">
+                    <Icon className="size-6 text-[#3B82F6]" />
+                    <span>{value}</span>
+                  </div>
+                  <p className="mt-1 text-xs sm:text-sm font-medium text-slate-600">{label}</p>
                 </div>
-                <p className="mt-1 text-xs sm:text-sm font-medium text-slate-600">Việc làm đang tuyển dụng</p>
-              </div>
-
-              <div className="flex flex-col items-center justify-center p-2">
-                <div className="flex items-center gap-2 text-2xl sm:text-3xl font-extrabold text-[#2563EB]">
-                  <Building2 className="size-6 text-[#3B82F6]" />
-                  <span>450+</span>
-                </div>
-                <p className="mt-1 text-xs sm:text-sm font-medium text-slate-600">Doanh nghiệp đã xác thực</p>
-              </div>
-
-              <div className="flex flex-col items-center justify-center p-2">
-                <div className="flex items-center gap-2 text-2xl sm:text-3xl font-extrabold text-[#2563EB]">
-                  <Clock className="size-6 text-[#3B82F6]" />
-                  <span>98.2%</span>
-                </div>
-                <p className="mt-1 text-xs sm:text-sm font-medium text-slate-600">Phản hồi hồ sơ trong 48h</p>
-              </div>
-
-              <div className="flex flex-col items-center justify-center p-2">
-                <div className="flex items-center gap-2 text-2xl sm:text-3xl font-extrabold text-[#2563EB]">
-                  <ShieldCheck className="size-6 text-[#3B82F6]" />
-                  <span>4.9 / 5</span>
-                </div>
-                <p className="mt-1 text-xs sm:text-sm font-medium text-slate-600">Mức độ hài lòng ứng viên</p>
-              </div>
+              ))}
             </div>
           </div>
         </section>
@@ -497,40 +479,39 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Top Verified Employers */}
+        {/* Top Employers (from published jobs) */}
+        {topEmployers.length > 0 && (
         <section className="py-16 sm:py-20 bg-white border-t border-slate-200">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-10">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2563EB]">
                 <ShieldCheck className="size-4" />
-                Đối tác tuyển dụng tin cậy
+                Đang tuyển dụng trên SmartRecruit
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] mt-1">
-                Top Doanh nghiệp Hàng đầu
+                Doanh nghiệp tuyển dụng nhiều nhất
               </h2>
               <p className="text-sm text-slate-600 mt-2">
-                Các doanh nghiệp uy tín được hệ thống SmartRecruit AI thẩm định hồ sơ pháp lý và quy trình tuyển dụng
+                Xếp theo số vị trí đang mở trên hệ thống. Dấu xác minh chỉ hiện với doanh nghiệp đã được quản trị viên duyệt hồ sơ.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
-              {TOP_EMPLOYERS.map((emp) => (
+              {topEmployers.map((emp) => (
                 <div
-                  key={emp.name}
+                  key={emp.id}
                   className="rounded-2xl border border-slate-200 bg-slate-50/50 p-5 hover:bg-white hover:border-blue-200 hover:shadow-md transition-all flex items-center gap-4"
                 >
-                  <div className="size-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center font-bold text-[#2563EB] text-xl shadow-xs shrink-0">
-                    {emp.name.charAt(0)}
-                  </div>
+                  <CompanyLogo name={emp.name} logoUrl={emp.logoUrl} className="size-14 rounded-2xl shrink-0" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <h3 className="text-sm font-bold text-[#1F2937] truncate">{emp.name}</h3>
-                      <ShieldCheck className="size-4 text-[#2563EB] shrink-0" />
+                      {emp.isVerified && <ShieldCheck className="size-4 text-[#2563EB] shrink-0" aria-label="Đã xác minh" />}
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">{emp.industry}</p>
+                    <p className="text-xs text-slate-500 mt-0.5 truncate">{emp.industry ?? "Đang tuyển dụng"}</p>
                     <div className="mt-2 flex items-center justify-between">
                       <span className="text-xs font-semibold text-[#2563EB] bg-[#EFF6FF] px-2 py-0.5 rounded-md">
-                        {emp.openRoles}
+                        {emp.openRoles} vị trí
                       </span>
                       <Link
                         href={`/candidate?search=${encodeURIComponent(emp.name)}`}
@@ -545,6 +526,7 @@ export default async function HomePage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* AI CV-Matching Teaser Banner (Gate 4 Hook) */}
         <section className="py-16 sm:py-20 bg-[#1F2937] text-white relative overflow-hidden">

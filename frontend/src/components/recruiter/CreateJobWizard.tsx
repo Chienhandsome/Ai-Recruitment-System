@@ -297,18 +297,18 @@ export function CreateJobWizard({ isOpen, onClose, token, onSuccess, initialJobD
         <div className="flex-1 overflow-y-auto p-6">
           {step === 1 && (
             <div className="space-y-6">
-              <div>
-                <label className="block text-sm font-bold text-[#1F2937] mb-1">Vị trí tuyển dụng <span className="text-red-500">*</span></label>
-                <input type="text" name="title" value={formData.title} onChange={handleChange} placeholder="VD: Senior Frontend Engineer" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937]" />
-              </div>
+              <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-slate-600">
+                {initialJobData?.moderationApprovedAt
+                  ? 'Lưu nội dung đã chỉnh sửa sẽ đưa tin về bản nháp để gửi duyệt lại.'
+                  : 'Sau khi lưu, hãy chọn Gửi duyệt trong danh sách tin để quản trị viên kiểm duyệt.'}
+              </p>
               <div className="grid grid-cols-2 gap-4">
-                <div className="text-sm text-slate-600">
-                  {initialJobData?.moderationApprovedAt
-                    ? 'Lưu nội dung đã chỉnh sửa sẽ đưa tin về bản nháp để gửi duyệt lại.'
-                    : 'Sau khi lưu, hãy chọn Gửi duyệt trong danh sách tin.'}
+                <div>
+                  <label className="block text-xs font-bold text-[#1F2937] mb-1">Vị trí tuyển dụng <span className="text-red-500">*</span></label>
+                  <input type="text" name="title" value={formData.title} onChange={handleChange} placeholder="VD: Senior Frontend Engineer" className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937]" />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-[#1F2937] mb-1">Ngành nghề tuyển dụng (Job Category)</label>
+                  <label className="block text-xs font-bold text-[#1F2937] mb-1">Ngành nghề tuyển dụng</label>
                   <select name="categoryId" value={formData.categoryId} onChange={handleChange} className="w-full px-4 py-2 bg-slate-50 border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#1F2937] font-medium">
                     <option value="">-- Chọn ngành nghề --</option>
                     {categories.map(cat => (

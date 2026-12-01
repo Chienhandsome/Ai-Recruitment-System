@@ -227,7 +227,7 @@ export function ApplicationMasterList({
               if (app.offer?.status === 'ACCEPTED') {
                 nextActionTeaser = (
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                    <Sparkles className="size-3 text-emerald-500" /> Đã nhận offer, chờ hợp đồng
+                    <Sparkles className="size-3 text-emerald-500" /> Đã nhận offer · Bước hợp đồng
                   </span>
                 );
               } else {
@@ -295,7 +295,7 @@ export function ApplicationMasterList({
                     }`}
                   >
                     {app.currentStage === 'OFFERED' && app.offer?.status === 'ACCEPTED'
-                      ? 'Đã nhận việc'
+                      ? 'Đã nhận offer'
                       : applicationStageLabels[app.currentStage]}
                   </span>
                 </div>

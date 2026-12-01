@@ -137,7 +137,16 @@ function VerificationForm({ kind }: { kind: Kind }) {
         <p className="mt-2 text-xs text-slate-500">Quy trình: nộp hồ sơ → quản trị viên đối chiếu (thường trong 1–2 ngày làm việc) → nhận kết quả tại đây.</p>
       </div>
       {state?.latest?.status === 'PENDING' && <p className="text-sm text-amber-700">Hồ sơ của bạn đang chờ duyệt. Bạn có thể nộp lại sau khi có kết quả.</p>}
-      {state?.latest?.reason && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">Lý do từ chối/thu hồi: {state.latest.reason}</p>}
+      {state?.verified && (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          Hồ sơ đã được duyệt và đang có hiệu lực. Bạn không cần nộp lại.
+        </p>
+      )}
+      {state?.latest?.reason && (
+        state.latest.status === 'APPROVED'
+          ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Ghi chú của quản trị viên: {state.latest.reason}</p>
+          : <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">Lý do từ chối/thu hồi: {state.latest.reason}</p>
+      )}
       {error && (
         <p role="alert" className="text-red-700">
           {error}
@@ -149,7 +158,11 @@ function VerificationForm({ kind }: { kind: Kind }) {
         </p>
       )}
       {state && state.latest?.status !== 'PENDING' && (
-        <form className="space-y-3" onSubmit={submit}>
+        <details open={!state.verified} className="group/resubmit">
+        {state.verified && (
+          <summary className="cursor-pointer text-sm font-medium text-blue-700 hover:underline">Cập nhật hồ sơ khác</summary>
+        )}
+        <form className="mt-3 space-y-3" onSubmit={submit}>
           <label className="block">Tên pháp lý<input className={inputClass} name="legalName" required maxLength={200} /></label>
           {kind === 'COMPANY' && <label className="block">Mã số thuế hoặc mã doanh nghiệp<input className={inputClass} name="registration" required maxLength={40} /></label>}
           {kind === 'SIGNER' && <>
@@ -165,6 +178,7 @@ function VerificationForm({ kind }: { kind: Kind }) {
           </label>
           <button className={buttonClass} disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi hồ sơ'}</button>
         </form>
+        </details>
       )}
     </section>
   );

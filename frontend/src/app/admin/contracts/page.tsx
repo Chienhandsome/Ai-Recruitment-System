@@ -67,7 +67,7 @@ export default function AdminContractsPage() {
   const warrantyRequest = React.useRef(0);
   const appliedContracts = React.useRef({ search: '', dateFrom: '', dateTo: '' });
   const appliedWarranty = React.useRef({ search: '', dateFrom: '', dateTo: '' });
-  const [stats, setStats] = useState({ total: 0, electronicCount: 0, manualCount: 0, signedCount: 0 });
+  const [stats, setStats] = useState({ total: 0, electronicCount: 0, manualCount: 0, smartCaCount: 0, signedCount: 0 });
 
   // Tab State: Contracts vs Warranty Claims
   const [activeAdminTab, setActiveAdminTab] = useState<'CONTRACTS' | 'WARRANTY_CLAIMS'>('CONTRACTS');
@@ -155,7 +155,7 @@ export default function AdminContractsPage() {
       appliedContracts.current = { search, ...dates };
       setContractPage({ current: res.page, total: res.totalPages });
       setContracts(res.items);
-      setStats({ total: res.total, ...res.metrics });
+      setStats({ total: res.total, smartCaCount: 0, ...res.metrics });
     } catch (err) {
       if (request === contractRequest.current) toast.error(err instanceof Error ? err.message : 'Không thể tải danh sách hợp đồng');
     } finally {
@@ -229,7 +229,7 @@ export default function AdminContractsPage() {
             Giám Sát & Truy Vết Hợp Đồng Lao Động
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
-            Hỗ trợ toàn diện 2 phương thức giao kết: <strong>Ký điện tử (DocuSign/OTP 2FA)</strong> và <strong>Ký tay truyền thống (Bản scan giấy)</strong> với dấu niêm phong SHA-256 chống làm giả.
+            Hỗ trợ 3 phương thức giao kết: <strong>Ký điện tử qua OTP</strong>, <strong>Ký số VNPT SmartCA</strong> và <strong>Ký tay (bản scan giấy)</strong>, kèm dấu niêm phong SHA-256 chống làm giả.
           </p>
         </div>
 
@@ -287,7 +287,7 @@ export default function AdminContractsPage() {
       {activeAdminTab === 'CONTRACTS' ? (
         <>
           {/* KPI Stats Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
               <span className="text-2xs font-bold text-slate-400 uppercase block">Tổng hợp đồng</span>
               <div className="mt-1 flex items-baseline justify-between">
@@ -298,7 +298,7 @@ export default function AdminContractsPage() {
             </div>
 
             <div className="rounded-2xl border border-blue-100 bg-[#EFF6FF] p-4 shadow-2xs">
-              <span className="text-2xs font-bold text-[#2563EB] uppercase block">Ký điện tử (ELECTRONIC)</span>
+              <span className="text-2xs font-bold text-[#2563EB] uppercase block">Ký điện tử qua OTP</span>
               <div className="mt-1 flex items-baseline justify-between">
                 <span className="text-2xl font-black text-[#2563EB]">{stats.electronicCount}</span>
                 <Lock className="size-5 text-[#3B82F6]" />
@@ -307,7 +307,7 @@ export default function AdminContractsPage() {
             </div>
 
             <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-2xs">
-              <span className="text-2xs font-bold text-amber-800 uppercase block">Ký tay / Scan (MANUAL)</span>
+              <span className="text-2xs font-bold text-amber-800 uppercase block">Ký tay / Scan</span>
               <div className="mt-1 flex items-baseline justify-between">
                 <span className="text-2xl font-black text-amber-900">{stats.manualCount}</span>
                 <Paperclip className="size-5 text-amber-600" />
@@ -315,8 +315,17 @@ export default function AdminContractsPage() {
               <span className="text-3xs text-amber-700 mt-1 block">Văn bản giấy có dấu mộc scan</span>
             </div>
 
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 shadow-2xs">
+              <span className="text-2xs font-bold text-indigo-800 uppercase block">Ký số VNPT SmartCA</span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-indigo-900">{stats.smartCaCount}</span>
+                <ShieldCheck className="size-5 text-indigo-600" />
+              </div>
+              <span className="text-3xs text-indigo-700 mt-1 block">Chữ ký số từ xa của VNPT</span>
+            </div>
+
             <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 shadow-2xs">
-              <span className="text-2xs font-bold text-emerald-800 uppercase block">Đã có hiệu lực (SIGNED)</span>
+              <span className="text-2xs font-bold text-emerald-800 uppercase block">Đã có hiệu lực</span>
               <div className="mt-1 flex items-baseline justify-between">
                 <span className="text-2xl font-black text-emerald-900">{stats.signedCount}</span>
                 <CheckCircle2 className="size-5 text-emerald-600" />
@@ -996,7 +1005,7 @@ export default function AdminContractsPage() {
                       <div className="flex items-center justify-between border-b border-blue-200/60 pb-3">
                         <h4 className="text-xs font-black uppercase tracking-wider text-[#2563EB] flex items-center gap-2">
                           <Lock className="size-4 text-[#3B82F6]" />
-                          Chứng Thư Ký Số Điện Tử 2FA (DocuSign Model)
+                          Bằng chứng ký điện tử qua OTP
                         </h4>
                         <span className="text-3xs font-extrabold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">
                           Căn cứ: Luật Giao dịch điện tử 2023

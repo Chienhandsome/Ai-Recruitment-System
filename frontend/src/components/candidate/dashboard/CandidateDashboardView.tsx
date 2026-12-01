@@ -260,7 +260,7 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                   <div className="flex items-center gap-2">
                     <Sparkles className="size-5 text-[#2563EB]" />
                     <CardTitle className="text-sm font-bold text-[#1F2937]">
-                      Nâng cao độ nổi bật hồ sơ ({profileCompleteness.score}/100%)
+                      Nâng cao độ nổi bật hồ sơ ({profileCompleteness.score}%)
                     </CardTitle>
                   </div>
                   <Button

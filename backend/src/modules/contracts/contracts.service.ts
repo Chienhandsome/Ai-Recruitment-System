@@ -2454,10 +2454,11 @@ export class ContractsService {
       }),
       tx.contract.groupBy({ by: ['signingMethod', 'status'], where, _count: { _all: true } }),
     ]), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-    const metrics = { electronicCount: 0, manualCount: 0, signedCount: 0 };
+    const metrics = { electronicCount: 0, manualCount: 0, smartCaCount: 0, signedCount: 0 };
     for (const group of groups) {
       if (group.signingMethod === ContractSigningMethod.ELECTRONIC) metrics.electronicCount += group._count._all;
       if (group.signingMethod === ContractSigningMethod.MANUAL) metrics.manualCount += group._count._all;
+      if (group.signingMethod === ContractSigningMethod.SMARTCA) metrics.smartCaCount += group._count._all;
       if (group.status === ContractStatus.SIGNED) metrics.signedCount += group._count._all;
     }
     return { items, total, page, limit, totalPages: Math.ceil(total / limit), metrics };

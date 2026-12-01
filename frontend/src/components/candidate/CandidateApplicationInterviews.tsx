@@ -21,6 +21,8 @@ interface CandidateApplicationInterviewsProps {
     email?: string | null;
     phone?: string | null;
   } | null;
+  /** The application moved past interviews (offer, hired, closed): unstarted AI rounds no longer apply. */
+  closed?: boolean;
 }
 
 export function CandidateApplicationInterviews({
@@ -29,6 +31,7 @@ export function CandidateApplicationInterviews({
   token,
   now,
   recruiterInfo,
+  closed = false,
 }: CandidateApplicationInterviewsProps) {
   const router = useRouter();
 
@@ -54,8 +57,15 @@ export function CandidateApplicationInterviews({
       ? `tel:${recruiterInfo.phone}`
       : undefined;
 
+  const skippedAi = closed
+    ? aiSessions.filter((session) => getCandidateAiInterviewStatus(session, now) === 'CREATED')
+    : [];
+  const visibleAiSessions = closed
+    ? aiSessions.filter((session) => !skippedAi.includes(session))
+    : aiSessions;
+
   const rounds = [
-    ...aiSessions.map((session, index) => {
+    ...visibleAiSessions.map((session, index) => {
       const status = getCandidateAiInterviewStatus(session, now);
       const order = session.round?.order || index + 1;
       return {
@@ -109,12 +119,18 @@ export function CandidateApplicationInterviews({
         </div>
       )}
 
+      {skippedAi.length > 0 && (
+        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          {skippedAi.length} vòng phỏng vấn AI chưa làm không còn cần thiết vì hồ sơ đã sang bước tiếp theo.
+        </p>
+      )}
+
       {active.length > 0 ? (
         <section className="space-y-2.5">
           <h3 className="text-sm font-bold text-slate-900">Các vòng phỏng vấn đang mở</h3>
           {active.map((round) => round.card)}
         </section>
-      ) : !allPassed && (
+      ) : !allPassed && !closed && (
         <p className="text-sm text-slate-600">Hiện không có vòng phỏng vấn đang mở.</p>
       )}
 

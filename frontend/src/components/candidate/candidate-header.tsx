@@ -53,7 +53,7 @@ export function CandidateHeader({
   const navLinks = [
     ...(isAuthenticated
       ? [{ href: '/candidate/dashboard', label: 'Tổng quan', icon: LayoutDashboard }]
-      : []),
+      : [{ href: '/', label: 'Trang chủ', icon: LayoutDashboard }]),
     { href: '/candidate', label: 'Việc làm', icon: Briefcase },
     ...(isAuthenticated
       ? [
@@ -64,7 +64,10 @@ export function CandidateHeader({
           { href: '/candidate/profile', label: 'Hồ sơ', icon: User },
           { href: '/candidate/billing', label: 'Gói dịch vụ', icon: Crown },
         ]
-      : []),
+      : [
+          { href: '/pricing', label: 'Bảng giá', icon: Crown },
+          { href: '/register/recruiter', label: 'Dành cho Nhà tuyển dụng', icon: User },
+        ]),
   ];
 
   return (
@@ -79,17 +82,26 @@ export function CandidateHeader({
           {isAuthenticated ? (
             <CandidateNav />
           ) : (
-            <nav className="hidden sm:flex items-center gap-6">
-              <Link
-                href="/candidate"
-                className={`text-sm font-semibold transition ${
-                  pathname.startsWith('/candidate')
-                    ? 'text-primary font-bold'
-                    : 'text-slate-600 hover:text-primary'
-                }`}
-              >
-                Việc làm
-              </Link>
+            <nav className="hidden xl:flex items-center gap-6">
+              {[
+                { href: '/', label: 'Trang chủ' },
+                { href: '/candidate', label: 'Việc làm' },
+                { href: '/#categories', label: 'Ngành nghề' },
+                { href: '/pricing', label: 'Bảng giá' },
+                { href: '/register/recruiter', label: 'Dành cho Nhà tuyển dụng' },
+              ].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`whitespace-nowrap text-sm font-semibold transition ${
+                    link.href === '/candidate' && pathname.startsWith('/candidate')
+                      ? 'text-primary font-bold'
+                      : 'text-slate-600 hover:text-primary'
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              ))}
             </nav>
           )}
 

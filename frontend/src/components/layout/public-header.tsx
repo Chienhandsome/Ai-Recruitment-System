@@ -36,14 +36,14 @@ export function PublicHeader() {
           <div className="flex items-center">
             <Link href="/" className="flex items-center gap-2">
               <BrainCircuit className="h-8 w-8 text-primary" />
-              <span className="text-xl font-bold tracking-tight text-primary">
+              <span className="whitespace-nowrap text-xl font-bold tracking-tight text-primary">
                 SmartRecruit AI
               </span>
             </Link>
           </div>
           
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-6">
+          <nav className="hidden lg:flex items-center gap-6">
             <Link href="/" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
               Trang chủ
             </Link>
@@ -61,7 +61,7 @@ export function PublicHeader() {
             </Link>
           </nav>
 
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3">
             {hasSession ? (
               <Button asChild className="rounded-xl font-bold">
                 <Link href="/candidate/dashboard" className="flex items-center gap-1.5">
@@ -82,7 +82,7 @@ export function PublicHeader() {
           </div>
 
           {/* Mobile menu button */}
-          <div className="flex md:hidden">
+          <div className="flex lg:hidden">
             <Button variant="ghost" size="icon" onClick={toggleMobileMenu} aria-label="Toggle menu">
               {isMobileMenuOpen ? (
                 <X className="h-6 w-6" aria-hidden="true" />
@@ -96,7 +96,7 @@ export function PublicHeader() {
 
       {/* Mobile Navigation */}
       {isMobileMenuOpen && (
-        <div className="md:hidden border-t bg-surface">
+        <div className="lg:hidden border-t bg-surface">
           <div className="space-y-1 px-4 pb-3 pt-2">
             <Link
               href="/"

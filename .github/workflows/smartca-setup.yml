@@ -1,0 +1,106 @@
+name: SmartCA setup on EC2
+
+# Manual only (EC2 has no open SSH port; this runs on the self-hosted runner there).
+#   configure  - write SMARTCA_* into ~/app/deploy/.env from repo secrets
+#                SMARTCA_CLIENT_ID / SMARTCA_CLIENT_SECRET, keep an existing
+#                SMARTCA_TOKEN_KEY (else generate one), restart core-service.
+#   install-ca - after someone pressed "Lấy chứng thư" in the app, take the CA
+#                certificates core-service logged and write deploy/smartca/trust-roots.pem.
+#   status     - show which SMARTCA_* names are set (never values) and the CA log lines.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [status, configure, install-ca]
+        default: status
+      environment:
+        description: VNPT gateway for configure (demo = rmgateway.vnptit.vn, production = gwsca.vnpt.vn)
+        type: choice
+        options: [demo, production]
+        default: demo
+
+concurrency:
+  group: deploy-ec2
+
+jobs:
+  smartca:
+    runs-on: [self-hosted, ec2]
+    timeout-minutes: 10
+    steps:
+      - name: Configure .env
+        if: inputs.action == 'configure'
+        env:
+          CLIENT_ID: ${{ secrets.SMARTCA_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.SMARTCA_CLIENT_SECRET }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          cd "$HOME/app/deploy"
+          [ -n "$CLIENT_ID" ] || { echo "Repo secret SMARTCA_CLIENT_ID is missing" >&2; exit 1; }
+          [ -n "$CLIENT_SECRET" ] || { echo "Repo secret SMARTCA_CLIENT_SECRET is missing" >&2; exit 1; }
+          cp -p .env ".env.bak-smartca-$(date +%Y%m%d%H%M%S)"
+          token=$(grep -E '^SMARTCA_TOKEN_KEY=[a-fA-F0-9]{64}$' .env | tail -n1 | cut -d= -f2 || true)
+          [ -n "$token" ] || token=$(openssl rand -hex 32)
+          umask 077
+          grep -v '^SMARTCA_' .env > .env.new || true
+          {
+            echo "SMARTCA_ENABLED=true"
+            echo "SMARTCA_TOKEN_KEY=$token"
+            echo "SMARTCA_CLIENT_ID=$CLIENT_ID"
+            echo "SMARTCA_CLIENT_SECRET=$CLIENT_SECRET"
+            echo "SMARTCA_REDIRECT_URI=https://api.54-153-197-158.sslip.io/api/contracts/smartca/oauth/callback"
+            [ "$ENVIRONMENT" = production ] && echo "SMARTCA_ENVIRONMENT=production" || true
+          } >> .env.new
+          chmod --reference=.env .env.new
+          mv .env.new .env
+          echo "SMARTCA_* names now in .env:"; grep -o '^SMARTCA_[A-Z_]*' .env | sort
+          docker compose -f docker-compose.prod.yml up -d core-service </dev/null
+
+      - name: Install CA certificates from core-service logs
+        if: inputs.action == 'install-ca'
+        run: |
+          set -euo pipefail
+          cd "$HOME/app/deploy"
+          mkdir -p smartca
+          docker compose -f docker-compose.prod.yml logs --no-log-prefix core-service </dev/null \
+            | awk '/-----BEGIN CERTIFICATE-----/{p=1} p{print} /-----END CERTIFICATE-----/{p=0}' > /tmp/smartca-ca.pem
+          n=$(grep -c 'BEGIN CERTIFICATE' /tmp/smartca-ca.pem || true)
+          if [ "$n" = 0 ]; then
+            echo "No CA certificate in the logs. Press 'Lấy chứng thư sau khi đăng nhập' in the app first." >&2
+            exit 1
+          fi
+          # Keep one copy of each certificate and make sure every block parses.
+          python3 - /tmp/smartca-ca.pem smartca/trust-roots.pem <<'PY'
+          import re, subprocess, sys
+          blocks = re.findall(r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----', open(sys.argv[1]).read(), re.S)
+          seen, out = set(), []
+          for b in blocks:
+              key = re.sub(r'\s', '', b)
+              if key in seen:
+                  continue
+              seen.add(key)
+              info = subprocess.run(['openssl', 'x509', '-noout', '-subject', '-issuer'], input=b, capture_output=True, text=True, check=True).stdout
+              print(info.strip()); print('---')
+              out.append(b)
+          open(sys.argv[2], 'w').write('\n'.join(out) + '\n')
+          print(len(out), 'certificate(s) written')
+          PY
+          rm -f /tmp/smartca-ca.pem
+          chmod 644 smartca/trust-roots.pem
+          docker compose -f docker-compose.prod.yml up -d --force-recreate core-service </dev/null
+
+      - name: Status
+        run: |
+          set -uo pipefail
+          cd "$HOME/app/deploy"
+          sleep 10
+          echo "== SMARTCA_* names in .env"; grep -o '^SMARTCA_[A-Z_]*' .env | sort
+          grep -q '^SMARTCA_ENVIRONMENT=production' .env && echo "gateway: production" || echo "gateway: demo"
+          echo "== trust roots"; ls -l smartca/ 2>&1
+          echo "== container"
+          docker compose -f docker-compose.prod.yml ps core-service --format '{{.Status}}' </dev/null
+          docker compose -f docker-compose.prod.yml exec -T core-service sh -c \
+            'env | grep -o "^SMARTCA_[A-Z_]*" | sort | tr "\n" " "; echo; ls /opt/smartca-venv/bin/python /app/scripts/verify-smartca-pdf.py; ls -l /app/smartca/' </dev/null
+          echo "== CA certificates seen in logs"
+          docker compose -f docker-compose.prod.yml logs --no-log-prefix core-service </dev/null | grep 'SmartCA CA certificate' || echo "(none yet)"

@@ -146,10 +146,36 @@ describe('InterviewsService', () => {
   });
 
   describe('submitFeedback', () => {
+    it('refuses to score an interview the candidate has not accepted', async () => {
+      prisma.interview.findFirst.mockResolvedValue({
+        id: 'int-pending',
+        applicationId: 'app-1',
+        status: InterviewStatus.SCHEDULED,
+        candidateResponse: 'PENDING',
+        scheduledAt: new Date(Date.now() - 60 * 60 * 1000),
+        application: {
+          id: 'app-1',
+          currentStage: ApplicationStage.INTERVIEW_SCHEDULED,
+        },
+      });
+
+      await expect(
+        service.submitFeedback('recruiter-user-1', 'int-pending', {
+          score: 90,
+          interviewerNotes: 'Chấm trước khi ứng viên đồng ý.',
+        }),
+      ).rejects.toThrow('Ứng viên chưa xác nhận tham gia');
+      expect(prisma.interview.update).not.toHaveBeenCalled();
+    });
+
     it('saves score, notes and moves application to INTERVIEWED', () => {
       const mockInterview = {
         id: 'int-1',
         applicationId: 'app-1',
+        // Accepted by the candidate and already started, so it can be scored.
+        status: InterviewStatus.SCHEDULED,
+        candidateResponse: 'ACCEPTED',
+        scheduledAt: new Date(Date.now() - 60 * 60 * 1000),
         application: {
           id: 'app-1',
           currentStage: ApplicationStage.INTERVIEW_SCHEDULED,
@@ -188,6 +214,10 @@ describe('InterviewsService', () => {
         id: 'int-2',
         applicationId: 'app-1',
         roundId: 'round-1',
+        status: InterviewStatus.SCHEDULED,
+        candidateResponse: 'ACCEPTED',
+        scheduledAt: new Date(Date.now() - 60 * 60 * 1000),
+        round: { status: 'SCHEDULED' },
         application: {
           id: 'app-1',
           currentStage: ApplicationStage.INTERVIEW_SCHEDULED,

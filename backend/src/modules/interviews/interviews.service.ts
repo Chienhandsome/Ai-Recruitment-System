@@ -32,6 +32,7 @@ import { InterviewRoundDecision } from './dto/decide-interview-round.dto';
 import { CreateInterviewDto } from './dto/create-interview.dto';
 import { UpdateInterviewDto } from './dto/update-interview.dto';
 import { SubmitInterviewFeedbackDto } from './dto/submit-interview-feedback.dto';
+import { assertCanRecordInterviewResult } from './interview-result.policy';
 import { QueryInterviewsDto } from './dto/query-interviews.dto';
 import { CandidateResponseInterviewDto } from './dto/candidate-response-interview.dto';
 
@@ -765,12 +766,16 @@ export class InterviewsService {
             candidate: { select: { userId: true } },
           },
         },
+        round: { select: { status: true } },
       },
     });
 
     if (!existing) {
       throw new NotFoundException('Không tìm thấy lịch phỏng vấn.');
     }
+
+    // No score before the candidate accepted and the interview has started.
+    assertCanRecordInterviewResult(existing, dto.decision, new Date());
 
     let targetStage = existing.application.currentStage;
 

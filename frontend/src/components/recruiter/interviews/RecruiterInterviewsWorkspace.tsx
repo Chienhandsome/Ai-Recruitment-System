@@ -188,7 +188,7 @@ export function RecruiterInterviewsWorkspace({ token, interviewId, onShowAll }: 
       if (state.noShow) {
         noShowCount++;
       }
-      if (state.needsResult) {
+      if (state.needsResult || state.unconfirmed) {
         needsResultCount++;
       } else if (item.status === 'COMPLETED') {
         completedCount++;
@@ -230,7 +230,7 @@ export function RecruiterInterviewsWorkspace({ token, interviewId, onShowAll }: 
         } else if (activeFilterTab === 'RESCHEDULE_REQUESTED') {
           if (!state.reschedule) return false;
         } else if (activeFilterTab === 'NEEDS_RESULT') {
-          if (!state.needsResult) return false;
+          if (!state.needsResult && !state.unconfirmed) return false;
         } else if (activeFilterTab === 'NO_SHOW') {
           if (item.round?.status !== 'NO_SHOW') return false;
         } else if (activeFilterTab === 'COMPLETED') {
@@ -600,6 +600,9 @@ export function RecruiterInterviewsWorkspace({ token, interviewId, onShowAll }: 
             if (state.needsResult) {
               statusLabel = state.awaitingReview ? 'Chờ HR hoàn tất đánh giá' : 'Đã qua giờ hẹn · Chưa ghi nhận kết quả';
             }
+            if (state.unconfirmed) {
+              statusLabel = 'Đã qua giờ hẹn · Ứng viên chưa xác nhận tham gia';
+            }
             const responseLabel = item.candidateResponse === 'ACCEPTED'
               ? 'Ứng viên đã xác nhận'
               : item.candidateResponse === 'DECLINED'
@@ -631,7 +634,7 @@ export function RecruiterInterviewsWorkspace({ token, interviewId, onShowAll }: 
                   </div>
                   <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                     <span className={'rounded-full border px-2.5 py-1 text-xs font-semibold ' + (
-                      state.reschedule || state.needsResult || state.noShow
+                      state.reschedule || state.needsResult || state.unconfirmed || state.noShow
                         ? 'border-amber-200 bg-amber-50 text-amber-900'
                         : 'border-slate-200 bg-slate-50 text-slate-700'
                     )}>{statusLabel}</span>
@@ -665,6 +668,12 @@ export function RecruiterInterviewsWorkspace({ token, interviewId, onShowAll }: 
                         <Award aria-hidden="true" className="size-3.5" />
                         {state.awaitingReview ? 'Hoàn tất đánh giá' : 'Ghi nhận kết quả'}
                       </button>
+                    ) : state.unconfirmed ? (
+                      // Without the candidate's acceptance there is nothing to score;
+                      // the modal only offers "vắng mặt" in this case.
+                      <button type="button" className={primaryActionClass} onClick={() => setSelectedInterviewForFeedback(item)}>
+                        Đánh dấu vắng mặt
+                      </button>
                     ) : state.canJoin ? (
                       <a href={state.meetingUrl} target="_blank" rel="noreferrer" className={primaryActionClass}>
                         <Video aria-hidden="true" className="size-3.5" /> Vào phòng họp
@@ -686,7 +695,7 @@ export function RecruiterInterviewsWorkspace({ token, interviewId, onShowAll }: 
                           {(state.needsMeetingLink || state.needsResult || state.canJoin) && (
                             <DropdownMenuItem onSelect={toggleDetails}>{expanded ? 'Thu gọn chi tiết' : 'Xem chi tiết'}</DropdownMenuItem>
                           )}
-                          {(state.active || state.reschedule || state.noShow) && (
+                          {(state.active || state.reschedule || state.noShow || state.unconfirmed) && (
                             <>
                               <DropdownMenuItem onSelect={() => editSchedule(item)}>Đổi lịch</DropdownMenuItem>
                               <DropdownMenuItem className="text-rose-700" onSelect={() => setInterviewToCancel(item)}>Hủy lịch</DropdownMenuItem>

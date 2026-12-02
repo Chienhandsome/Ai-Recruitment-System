@@ -9,7 +9,12 @@ import {
   RecruiterApiError,
   updateApplicationStage,
 } from '@/lib/recruiter-api';
-import { applicationStageLabels } from '@/lib/application-stage';
+import {
+  applicationStageLabels,
+  getStageActionKind,
+  getStageActionLabel,
+  getStageActionTitle,
+} from '@/lib/application-stage';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface ApplicationStageActionsProps {
@@ -79,6 +84,32 @@ export function ApplicationStageActions({
       return true;
     });
 
+  // Forward steps and "reject" stay visible. Sending an application back is
+  // rarely wanted, so it lives in the "⋯" menu instead of competing for attention.
+  const backTransitions = actionableTransitions.filter(
+    (stage) => getStageActionKind(currentStage, stage) === 'back',
+  );
+  const visibleTransitions = actionableTransitions
+    .filter((stage) => getStageActionKind(currentStage, stage) !== 'back')
+    // Order: next step first, reopen next, reject always last.
+    .sort((a, b) => {
+      const rank = (stage: ApplicationStage) => {
+        const kind = getStageActionKind(currentStage, stage);
+        return kind === 'primary' ? 0 : kind === 'reopen' ? 1 : 2;
+      };
+      return rank(a) - rank(b);
+    });
+
+  const startAction = (stage: ApplicationStage) => {
+    if (stage === 'OFFERED' && onOpenOfferModal) {
+      onOpenOfferModal();
+    } else if (stage === 'INTERVIEW_SCHEDULED' && onScheduleInterview) {
+      onScheduleInterview();
+    } else {
+      setTarget(stage);
+    }
+  };
+
   const close = () => {
     if (submitting) return;
     setTarget(null);
@@ -145,36 +176,30 @@ export function ApplicationStageActions({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {actionableTransitions.map((stage) => (
-          <button
-            key={stage}
-            type="button"
-            onClick={() => {
-              if (stage === 'OFFERED' && onOpenOfferModal) {
-                onOpenOfferModal();
-              } else if (stage === 'INTERVIEW_SCHEDULED' && onScheduleInterview) {
-                onScheduleInterview();
-              } else {
-                setTarget(stage);
-              }
-            }}
-            className={`rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${
-              stage === 'REJECTED'
-                ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
+        {visibleTransitions.map((stage) => {
+          const kind = getStageActionKind(currentStage, stage);
+          return (
+            <button
+              key={stage}
+              type="button"
+              onClick={() => startAction(stage)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${
+                kind === 'reject'
+                  ? 'border-rose-300 bg-white text-rose-700 hover:bg-rose-50'
+                  : kind === 'reopen'
+                    ? 'border-blue-300 bg-white text-blue-700 hover:bg-blue-50'
+                    : 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm hover:bg-[#1D4ED8]'
+              }`}
+            >
+              {kind === 'reject' && <X aria-hidden="true" className="size-3.5" />}
+              {stage === 'INTERVIEW_SCHEDULED'
+                ? '📅 Lên lịch phỏng vấn'
                 : stage === 'OFFERED'
-                  ? 'border-blue-300 bg-[#EFF6FF] text-[#2563EB] hover:bg-blue-100 shadow-2xs'
-                  : stage === 'INTERVIEW_SCHEDULED'
-                    ? 'border-blue-300 bg-[#2563EB] text-white hover:bg-[#1D4ED8] shadow-sm'
-                    : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
-            }`}
-          >
-            {stage === 'INTERVIEW_SCHEDULED'
-              ? '📅 Lên lịch phỏng vấn'
-              : stage === 'OFFERED'
-                ? '🎁 Soạn Thảo Offer'
-                : stage === 'SHORTLISTED' ? 'Cho qua vòng hồ sơ' : applicationStageLabels[stage]}
-          </button>
-        ))}
+                  ? '🎁 Soạn Thảo Offer'
+                  : getStageActionLabel(currentStage, stage)}
+            </button>
+          );
+        })}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -186,6 +211,11 @@ export function ApplicationStageActions({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {backTransitions.map((stage) => (
+              <DropdownMenuItem key={stage} onSelect={() => startAction(stage)}>
+                {getStageActionLabel(currentStage, stage)}
+              </DropdownMenuItem>
+            ))}
             <DropdownMenuItem onSelect={() => setDeleteOpen(true)} className="text-rose-700 focus:text-rose-700">
               <Trash2 aria-hidden="true" /> Xóa đơn ứng tuyển
             </DropdownMenuItem>
@@ -202,8 +232,11 @@ export function ApplicationStageActions({
                   Cập nhật quy trình
                 </p>
                 <h3 className="mt-1 text-lg font-extrabold text-slate-900">
-                  {applicationStageLabels[currentStage]} → {applicationStageLabels[target]}
+                  {getStageActionTitle(currentStage, target, candidateName)}
                 </h3>
+                <p className="mt-1 text-xs font-medium text-slate-500">
+                  {applicationStageLabels[currentStage]} → {applicationStageLabels[target]}
+                </p>
               </div>
               <button type="button" onClick={close} className="rounded-lg p-2 hover:bg-slate-100">
                 <X className="h-4 w-4" />
@@ -247,10 +280,14 @@ export function ApplicationStageActions({
                 type="button"
                 onClick={submit}
                 disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold text-white disabled:opacity-50 ${
+                  target === 'REJECTED'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-blue-600 hover:bg-blue-700'
+                }`}
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                Xác nhận
+                {target === 'REJECTED' ? 'Từ chối hồ sơ' : 'Xác nhận'}
               </button>
             </div>
           </div>

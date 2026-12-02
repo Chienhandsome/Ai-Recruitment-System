@@ -12,6 +12,78 @@ export const applicationStageLabels: Record<ApplicationStage, string> = {
   WITHDRAWN: "Đã rút hồ sơ",
 };
 
+const forwardOrder: ApplicationStage[] = [
+  "RECEIVED",
+  "SCREENING",
+  "SHORTLISTED",
+  "INTERVIEW_SCHEDULED",
+  "INTERVIEWED",
+  "OFFERED",
+  "HIRED",
+];
+
+/**
+ * What a stage button does to the application, seen from the current stage:
+ * - primary: the next step forward
+ * - reject: turn the candidate down
+ * - reopen: take a rejected application back into review
+ * - back: send it back to an earlier step (rarely wanted)
+ */
+export type StageActionKind = "primary" | "reject" | "reopen" | "back";
+
+export function getStageActionKind(
+  current: ApplicationStage,
+  target: ApplicationStage,
+): StageActionKind {
+  if (target === "REJECTED") return "reject";
+  if (current === "REJECTED") return "reopen";
+  const from = forwardOrder.indexOf(current);
+  const to = forwardOrder.indexOf(target);
+  if (from !== -1 && to !== -1 && to < from) return "back";
+  return "primary";
+}
+
+/** Button text: a verb for the action, not the name of the target stage. */
+export function getStageActionLabel(
+  current: ApplicationStage,
+  target: ApplicationStage,
+): string {
+  switch (getStageActionKind(current, target)) {
+    case "reject":
+      return "Từ chối";
+    case "reopen":
+      return "Mở lại hồ sơ";
+    case "back":
+      return target === "SCREENING"
+        ? "Đưa về vòng xem xét"
+        : `Đưa về “${applicationStageLabels[target]}”`;
+    default:
+      if (target === "SHORTLISTED") return "Duyệt qua vòng hồ sơ";
+      if (target === "SCREENING") return "Bắt đầu xem xét";
+      return applicationStageLabels[target];
+  }
+}
+
+/** Question asked in the confirmation dialog. */
+export function getStageActionTitle(
+  current: ApplicationStage,
+  target: ApplicationStage,
+  candidateName?: string | null,
+): string {
+  const who = candidateName || "ứng viên";
+  switch (getStageActionKind(current, target)) {
+    case "reject":
+      return `Từ chối hồ sơ của ${who}?`;
+    case "reopen":
+      return `Mở lại hồ sơ của ${who}?`;
+    case "back":
+      return `Đưa hồ sơ của ${who} về “${applicationStageLabels[target]}”?`;
+    default:
+      if (target === "SHORTLISTED") return `Duyệt ${who} qua vòng hồ sơ?`;
+      return `Chuyển hồ sơ của ${who} sang “${applicationStageLabels[target]}”?`;
+  }
+}
+
 export const applicationStageStyles: Record<ApplicationStage, string> = {
   RECEIVED: "border-slate-200 bg-slate-100 text-slate-700",
   SCREENING: "border-blue-200 bg-blue-50 text-blue-700",

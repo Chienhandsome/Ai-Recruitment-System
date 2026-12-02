@@ -143,12 +143,23 @@ export function ApplicationAuditModal({
                 <FileText className="w-5 h-5 text-[#2563EB]" />
               </div>
               <div>
-                <p className="text-xs font-bold text-[#1F2937]">
-                  {application.resume?.originalFileName || "Hồ sơ đính kèm.pdf"}
-                </p>
-                <p className="text-[11px] text-slate-500 font-mono mt-0.5">
-                  Dung lượng: {Math.round((application.resume?.fileSizeBytes || 0) / 1024)} KB · Trạng thái phân tích: {application.resume?.parsingStatus}
-                </p>
+                {application.resume ? (
+                  <>
+                    <p className="text-xs font-bold text-[#1F2937]">
+                      {application.resume.originalFileName || "Hồ sơ đính kèm.pdf"}
+                    </p>
+                    <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                      Dung lượng: {Math.round((application.resume.fileSizeBytes || 0) / 1024)} KB · Trạng thái phân tích: {application.resume.parsingStatus}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs font-bold text-[#1F2937]">Không đính kèm CV</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Ứng viên nộp đơn bằng hồ sơ trên hệ thống.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
 
@@ -161,9 +172,9 @@ export function ApplicationAuditModal({
               >
                 <ExternalLink className="w-3.5 h-3.5" /> Xem CV Gốc (PDF)
               </a>
-            ) : (
+            ) : application.resume ? (
               <span className="text-xs text-slate-400 italic">Đang đồng bộ lưu trữ file</span>
-            )}
+            ) : null}
           </div>
 
           {/* AI Matching Analysis */}

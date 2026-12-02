@@ -191,9 +191,14 @@ describe('ApplicationsService', () => {
       now,
     );
 
+    // No CV chosen: the primary CV is attached only when it is parsed.
     expect(prisma.resume.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: resume.id, candidateId: candidateProfile.id },
+        where: {
+          id: resume.id,
+          candidateId: candidateProfile.id,
+          parsingStatus: 'PARSED',
+        },
       }),
     );
     expect(prisma.jobPosting.findFirst).toHaveBeenCalledWith(
@@ -898,7 +903,7 @@ describe('ApplicationsService invitation acceptance', () => {
       );
     });
 
-    it('applyForJob scopes candidate profile to the selected resume (BUG-08)', async () => {
+    it('applyForJob sends the whole profile, whichever CV is attached', async () => {
       const { service, prisma, tx } = invitationApplicationDependencies();
       prisma.candidateProfile.findUnique = jest.fn().mockResolvedValue({
         ...candidateProfile,
@@ -935,12 +940,62 @@ describe('ApplicationsService invitation acceptance', () => {
 
       expect(createdSnapshot).toBeDefined();
       const expList = createdSnapshot.evaluationInput.candidate_profile.work_experiences;
+      // The application is the profile the candidate sees; the attached CV
+      // does not filter it (a new CV upload already replaces extracted rows).
       expect(expList).toEqual(
-        expect.arrayContaining([expect.objectContaining({ company_name: 'Old Co' })]),
+        expect.arrayContaining([
+          expect.objectContaining({ company_name: 'Old Co' }),
+          expect.objectContaining({ company_name: 'Other Co' }),
+        ]),
       );
-      expect(expList).not.toEqual(
-        expect.arrayContaining([expect.objectContaining({ company_name: 'Other Co' })]),
+      expect(createdSnapshot.resume).toEqual(
+        expect.objectContaining({ id: 'old-cv-id' }),
       );
+    });
+
+    it('applyForJob accepts a candidate with a filled profile and no CV', async () => {
+      const { service, prisma, tx } = invitationApplicationDependencies();
+      prisma.candidateProfile.findUnique = jest.fn().mockResolvedValue({
+        ...candidateProfile,
+        primaryResumeId: null,
+      });
+      prisma.resume.findFirst = jest.fn();
+
+      let createdData: any = null;
+      tx.application.create = jest.fn().mockImplementation((args: any) => {
+        createdData = args.data;
+        return { id: 'app-profile-only' };
+      });
+
+      await service.applyForJob(candidateProfile.userId, { jobId: job.id }, now);
+
+      expect(prisma.resume.findFirst).not.toHaveBeenCalled();
+      expect(createdData.resumeId).toBeNull();
+      expect(createdData.profileSnapshot.resume).toBeNull();
+      expect(
+        createdData.profileSnapshot.evaluationInput.candidate_profile
+          .work_experiences,
+      ).toEqual([expect.objectContaining({ company_name: 'Acme' })]);
+      expect(
+        createdData.profileSnapshot.evaluationInput.candidate_profile.languages,
+      ).toEqual([]);
+    });
+
+    it('applyForJob rejects an empty profile when there is no CV', async () => {
+      const { service, prisma } = invitationApplicationDependencies();
+      prisma.candidateProfile.findUnique = jest.fn().mockResolvedValue({
+        ...candidateProfile,
+        primaryResumeId: null,
+        workExperiences: [],
+        educations: [],
+        projects: [],
+        certificates: [],
+        candidateSkills: [],
+      });
+
+      await expect(
+        service.applyForJob(candidateProfile.userId, { jobId: job.id }, now),
+      ).rejects.toThrow('Vui lòng hoàn thiện hồ sơ');
     });
   });
 });

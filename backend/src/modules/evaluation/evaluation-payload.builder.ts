@@ -71,7 +71,7 @@ export type EvaluationRequestPayload = {
 export class EvaluationPayloadBuilder {
   buildProfileSnapshot(
     profile: EvaluationCandidateProfile,
-    resume: EvaluationResume,
+    resume: EvaluationResume | null,
     job: EvaluationJobPosting,
     capturedAt: Date,
   ): ApplicationProfileSnapshot {
@@ -92,15 +92,17 @@ export class EvaluationPayloadBuilder {
         email: profile.email,
         phone: profile.phone,
       },
-      resume: {
-        id: resume.id,
-        source: resume.source,
-        originalFileName: resume.originalFileName,
-        mimeType: resume.mimeType,
-        fileSizeBytes: resume.fileSizeBytes,
-        parsingStatus: resume.parsingStatus,
-        createdAt: resume.createdAt.toISOString(),
-      },
+      resume: resume
+        ? {
+            id: resume.id,
+            source: resume.source,
+            originalFileName: resume.originalFileName,
+            mimeType: resume.mimeType,
+            fileSizeBytes: resume.fileSizeBytes,
+            parsingStatus: resume.parsingStatus,
+            createdAt: resume.createdAt.toISOString(),
+          }
+        : null,
       evaluationInput,
     };
   }
@@ -108,7 +110,7 @@ export class EvaluationPayloadBuilder {
   buildEvaluationRequest(params: {
     applicationId: string;
     profile: EvaluationCandidateProfile;
-    resume: EvaluationResume;
+    resume: EvaluationResume | null;
     job: EvaluationJobPosting;
     capturedAt?: Date;
     schemaVersion?: number;
@@ -198,7 +200,7 @@ export class EvaluationPayloadBuilder {
 
   private buildEvaluationInput(
     profile: EvaluationCandidateProfile,
-    resume: EvaluationResume,
+    resume: EvaluationResume | null,
     job: EvaluationJobPosting,
     capturedAt: Date,
   ): ApplicationEvaluationInput {
@@ -282,7 +284,8 @@ export class EvaluationPayloadBuilder {
           is_primary: candidateSkill.isPrimary,
           source: candidateSkill.source,
         })),
-        languages: Array.isArray(resume.parsedData?.languageData)
+        // Languages are only stored on the parsed CV, not on the profile.
+        languages: Array.isArray(resume?.parsedData?.languageData)
           ? (
             resume.parsedData.languageData as Array<{
               language?: string;

@@ -253,29 +253,46 @@ export class ApplicationsService {
       );
     }
 
-    const resumeId =
-      createApplicationDto.resumeId ?? candidateProfile.primaryResumeId;
-    if (!resumeId) {
+    // The candidate applies with their profile. Uploading a CV only fills the
+    // profile in; a CV is attached to the application when one is available.
+    if (!this.hasApplicableProfile(candidateProfile)) {
       throw new BadRequestException(
-        'A parsed resume is required to apply for this job.',
+        'Vui lòng hoàn thiện hồ sơ (kỹ năng, kinh nghiệm, học vấn hoặc dự án) trước khi ứng tuyển.',
       );
     }
 
-    // Scope the lookup by candidateId so another candidate's resume UUID can
-    // never be attached to this application.
-    const resume = await this.prisma.resume.findFirst({
-      where: { id: resumeId, candidateId: candidateProfile.id },
-      select: resumeSnapshotSelect,
-    });
-    if (!resume) {
-      throw new BadRequestException(
-        'The selected resume is unavailable for this candidate.',
-      );
-    }
-    if (resume.parsingStatus !== ResumeParsingStatus.PARSED) {
-      throw new BadRequestException(
-        'The selected resume must finish processing before you can apply.',
-      );
+    // An explicitly chosen CV must be valid. Without one, the primary CV is
+    // attached only if it is ready; otherwise the profile goes alone.
+    let resume: ResumeForApplication | null = null;
+    if (createApplicationDto.resumeId) {
+      // Scope the lookup by candidateId so another candidate's resume UUID can
+      // never be attached to this application.
+      resume = await this.prisma.resume.findFirst({
+        where: {
+          id: createApplicationDto.resumeId,
+          candidateId: candidateProfile.id,
+        },
+        select: resumeSnapshotSelect,
+      });
+      if (!resume) {
+        throw new BadRequestException(
+          'The selected resume is unavailable for this candidate.',
+        );
+      }
+      if (resume.parsingStatus !== ResumeParsingStatus.PARSED) {
+        throw new BadRequestException(
+          'The selected resume must finish processing before you can apply.',
+        );
+      }
+    } else if (candidateProfile.primaryResumeId) {
+      resume = await this.prisma.resume.findFirst({
+        where: {
+          id: candidateProfile.primaryResumeId,
+          candidateId: candidateProfile.id,
+          parsingStatus: ResumeParsingStatus.PARSED,
+        },
+        select: resumeSnapshotSelect,
+      });
     }
 
     const existingApplication = talentInvitationId
@@ -346,13 +363,10 @@ export class ApplicationsService {
       job.recruiter.userId,
     );
 
-    const scopedCandidateProfile =
-      this.payloadBuilder.scopeCandidateProfileToResume(
-        candidateProfile,
-        resume.id,
-      );
+    // The whole profile is the application. A new CV upload already replaces
+    // the rows extracted from the previous one, so nothing needs scoping.
     const baseProfileSnapshot = this.buildProfileSnapshot(
-      scopedCandidateProfile,
+      candidateProfile,
       resume,
       job,
       now,
@@ -471,7 +485,7 @@ export class ApplicationsService {
             data: {
               jobId: job.id,
               candidateId: candidateProfile.id,
-              resumeId: resume.id,
+              resumeId: resume?.id ?? null,
               source: talentInvitationId
                 ? 'TALENT_POOL_INVITE'
                 : 'DIRECT_APPLY',
@@ -1782,9 +1796,19 @@ export class ApplicationsService {
     ) as T;
   }
 
+  /** True when the profile holds anything the AI matching can score. */
+  private hasApplicableProfile(profile: CandidateForApplication): boolean {
+    return (
+      profile.candidateSkills.length > 0 ||
+      profile.workExperiences.length > 0 ||
+      profile.educations.length > 0 ||
+      profile.projects.length > 0
+    );
+  }
+
   private buildProfileSnapshot(
     profile: CandidateForApplication,
-    resume: ResumeForApplication,
+    resume: ResumeForApplication | null,
     job: JobForApplication,
     capturedAt: Date,
   ) {

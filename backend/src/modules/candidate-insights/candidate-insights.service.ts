@@ -78,7 +78,9 @@ export class CandidateInsightsService {
     let evaluationPayload: EvaluationRequestPayload | null = null;
     let analysisResumeId: string | undefined;
 
-    if (!dto.resumeId && application) {
+    // JD-fit analyses are still stored against a CV, so an application made
+    // with the profile only (no CV attached) takes the fresh-payload path.
+    if (!dto.resumeId && application?.resumeId) {
       evaluationPayload =
         this.payloadBuilder.buildEvaluationRequestFromSnapshot(
           application.id,

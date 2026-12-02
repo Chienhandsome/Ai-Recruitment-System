@@ -216,7 +216,8 @@ test('enables submit only when newly uploaded CV reaches PARSED or when switchin
   );
 });
 
-test('disables submit when no existing PARSED CV is selected or resume is not PARSED', () => {
+test('allows applying with the profile alone, but not with a selected CV that is not PARSED', () => {
+  // No CV at all: the candidate applies with their profile.
   assert.equal(
     canSubmitApplication({
       token: 'token-123',
@@ -226,7 +227,17 @@ test('disables submit when no existing PARSED CV is selected or resume is not PA
       existingResumes: [],
       selectedResumeId: null,
     }),
-    false,
+    true,
+  );
+  assert.equal(
+    getApplySubmitDisabledReason({
+      loadingProfile: false,
+      isSubmitting: false,
+      uploadedCv: INITIAL_UPLOADED_CV_STATE,
+      existingResumes: [],
+      selectedResumeId: null,
+    }),
+    null,
   );
   assert.equal(
     canSubmitApplication({
@@ -244,8 +255,8 @@ test('disables submit when no existing PARSED CV is selected or resume is not PA
       loadingProfile: false,
       isSubmitting: false,
       uploadedCv: INITIAL_UPLOADED_CV_STATE,
-      existingResumes: [],
-      selectedResumeId: null,
+      existingResumes: [{ id: 'r1', parsingStatus: 'PROCESSING' }],
+      selectedResumeId: 'r1',
     }),
   );
 });

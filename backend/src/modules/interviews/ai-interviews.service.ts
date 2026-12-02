@@ -284,7 +284,8 @@ export class AiInterviewsService {
         projects: application.candidate.projects,
         certificates: application.candidate.certificates,
       },
-      parsed_resume: application.resume.parsedData,
+      // Null when the candidate applied with the profile only.
+      parsed_resume: application.resume?.parsedData ?? null,
     };
     const jd = {
       id: application.job.id,

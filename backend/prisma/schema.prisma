@@ -915,8 +915,10 @@ model Application {
   job                   JobPosting                  @relation(fields: [jobId], references: [id], onDelete: Cascade)
   candidateId           String                      @map("candidate_id")
   candidate             CandidateProfile            @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  resumeId              String                      @map("resume_id")
-  resume                Resume                      @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  /// Optional CV attached when applying. The application itself is the
+  /// candidate profile (see profileSnapshot); deleting the CV keeps it.
+  resumeId              String?                     @map("resume_id")
+  resume                Resume?                     @relation(fields: [resumeId], references: [id], onDelete: SetNull)
   source                ApplicationSource           @default(DIRECT_APPLY)
   profileSnapshot       Json?                       @map("profile_snapshot")
   processingStatus      ApplicationProcessingStatus @default(UPLOADED) @map("processing_status")

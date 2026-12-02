@@ -298,7 +298,6 @@ export function ApplyJobModal({
     if (
       !token ||
       !canSubmit ||
-      !effectiveResumeId ||
       isSubmittingRef.current ||
       isSubmitting
     ) {
@@ -313,7 +312,8 @@ export function ApplyJobModal({
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      const res = await applyForJob(token, jobId, effectiveResumeId, {
+      // No CV is fine: the application is the candidate profile.
+      const res = await applyForJob(token, jobId, effectiveResumeId ?? undefined, {
         proofUrl,
         coverNote,
       });
@@ -389,8 +389,12 @@ export function ApplyJobModal({
             {/* Resume selection or upload */}
             <div className="space-y-2.5">
               <label className="block text-xs font-bold text-[#1F2937]">
-                Hồ sơ ứng tuyển (CV) <span className="text-rose-500">*</span>
+                Đính kèm CV (tùy chọn)
               </label>
+              <p className="text-[11px] text-slate-600">
+                Nhà tuyển dụng nhận hồ sơ ứng viên của bạn. CV chỉ được đính kèm
+                để họ xem file gốc; tải CV mới lên cũng sẽ cập nhật hồ sơ.
+              </p>
 
               <input
                 ref={fileInputRef}
@@ -543,15 +547,13 @@ export function ApplyJobModal({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {existingResumes.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleSelectExistingResume()}
-                        className="text-xs font-semibold text-[#1F2937] hover:underline"
-                      >
-                        Dùng CV có sẵn
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleSelectExistingResume()}
+                      className="text-xs font-semibold text-[#1F2937] hover:underline"
+                    >
+                      {existingResumes.length > 0 ? 'Dùng CV có sẵn' : 'Bỏ file này'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
@@ -571,7 +573,9 @@ export function ApplyJobModal({
                     </div>
                     <div>
                       <p className="text-xs font-bold text-[#1F2937]">
-                        Sử dụng CV trong hồ sơ hoặc tải lên CV mới
+                        {existingResumes.length > 0
+                          ? 'Hoặc tải lên CV mới'
+                          : 'Chưa có CV. Bạn vẫn ứng tuyển được bằng hồ sơ.'}
                       </p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         Định dạng hỗ trợ: PDF, DOCX (tối đa 5MB)

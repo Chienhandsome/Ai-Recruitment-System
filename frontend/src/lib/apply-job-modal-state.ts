@@ -118,13 +118,24 @@ export function canSubmitApplication(params: {
     return false;
   }
 
-  return (
-    getEffectiveResumeId({
-      uploadedCv,
-      existingResumes,
-      selectedResumeId,
-    }) !== null
-  );
+  // The candidate applies with their profile; a CV is optional. Only a CV
+  // upload that is still running or has failed blocks the submit.
+  if (uploadedCv.phase !== 'idle') {
+    return uploadedCv.phase === 'parsed';
+  }
+
+  // A CV picked from the list must be one that finished processing.
+  if (selectedResumeId) {
+    return (
+      getEffectiveResumeId({
+        uploadedCv,
+        existingResumes,
+        selectedResumeId,
+      }) !== null
+    );
+  }
+
+  return true;
 }
 
 export function getApplySubmitDisabledReason(params: {
@@ -153,16 +164,18 @@ export function getApplySubmitDisabledReason(params: {
     return 'Đang phân tích CV bằng AI. Vui lòng đợi hoàn tất trước khi ứng tuyển.';
   }
   if (uploadedCv.phase === 'failed') {
-    return 'CV tải lên chưa thể sử dụng. Vui lòng thử lại hoặc chọn CV khác.';
+    return 'CV tải lên chưa thể sử dụng. Vui lòng thử lại, chọn CV khác hoặc bỏ file để nộp bằng hồ sơ.';
   }
   if (
+    uploadedCv.phase === 'idle' &&
+    selectedResumeId &&
     getEffectiveResumeId({
       uploadedCv,
       existingResumes,
       selectedResumeId,
     }) === null
   ) {
-    return 'Vui lòng chọn hoặc tải lên một CV đã phân tích để ứng tuyển.';
+    return 'CV đã chọn chưa phân tích xong. Vui lòng chọn CV khác.';
   }
 
   return null;

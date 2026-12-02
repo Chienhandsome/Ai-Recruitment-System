@@ -22,6 +22,7 @@ export interface ApplicationProfileSnapshot {
     email: string;
     phone: string | null;
   };
+  /** CV attached when applying; null when the candidate applied with the profile only. */
   resume: {
     id: string;
     source: string;
@@ -30,7 +31,7 @@ export interface ApplicationProfileSnapshot {
     fileSizeBytes: number;
     parsingStatus: string;
     createdAt: string;
-  };
+  } | null;
   evaluationInput: ApplicationEvaluationInput;
   proofUrl?: string | null;
   coverNote?: string | null;

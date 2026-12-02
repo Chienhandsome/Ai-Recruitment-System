@@ -33,13 +33,22 @@ export function InterviewFeedbackModal({
   candidateName,
   onSuccess,
 }: InterviewFeedbackModalProps) {
+  // Scoring needs the candidate's acceptance (the API refuses otherwise). A
+  // candidate who never accepted can only be marked as a no-show.
+  const canScore =
+    interview.candidateResponse === 'ACCEPTED' ||
+    interview.round?.status === 'AWAITING_REVIEW';
   const [score, setScore] = useState<number>(
-    interview.score !== undefined && interview.score !== null ? Number(interview.score) : 80,
+    !canScore
+      ? 0
+      : interview.score !== undefined && interview.score !== null ? Number(interview.score) : 80,
   );
   const [decision, setDecision] = useState<'PASSED' | 'FAILED' | 'NO_SHOW' | 'PENDING'>(
-    (interview.score !== undefined && interview.score !== null)
-      ? (Number(interview.score) >= 70 ? 'PASSED' : 'FAILED')
-      : 'PASSED',
+    !canScore
+      ? 'NO_SHOW'
+      : (interview.score !== undefined && interview.score !== null)
+        ? (Number(interview.score) >= 70 ? 'PASSED' : 'FAILED')
+        : 'PASSED',
   );
   // Ghi chú lúc lên lịch không phải nhận xét: chỉ nạp lại khi buổi này đã được chấm.
   const [interviewerNotes, setInterviewerNotes] = useState(
@@ -130,7 +139,18 @@ export function InterviewFeedbackModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+          {!canScore && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 flex items-start gap-2">
+              <AlertCircle className="size-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>
+                <span className="font-bold block">Ứng viên chưa xác nhận tham gia buổi phỏng vấn này</span>
+                Chưa thể chấm điểm. Bạn chỉ có thể đánh dấu vắng mặt, hoặc đóng hộp thoại này để dời / huỷ lịch.
+              </span>
+            </div>
+          )}
+
           {/* Điểm số */}
+          {canScore && (
           <div className="rounded-2xl border border-blue-100 bg-[#EFF6FF]/50 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-[#1F2937] uppercase tracking-wider">
@@ -165,6 +185,7 @@ export function InterviewFeedbackModal({
               <span>90+ (Xuất sắc)</span>
             </div>
           </div>
+          )}
 
           {/* Nhận xét đánh giá */}
           <div>
@@ -193,7 +214,8 @@ export function InterviewFeedbackModal({
               <button
                 type="button"
                 onClick={() => setDecision('PASSED')}
-                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                disabled={!canScore}
+                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between disabled:cursor-not-allowed disabled:opacity-40 ${
                   decision === 'PASSED'
                     ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500 shadow-sm'
                     : 'border-slate-200 bg-white hover:border-emerald-300'
@@ -211,7 +233,8 @@ export function InterviewFeedbackModal({
               <button
                 type="button"
                 onClick={() => setDecision('FAILED')}
-                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                disabled={!canScore}
+                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between disabled:cursor-not-allowed disabled:opacity-40 ${
                   decision === 'FAILED'
                     ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-500 shadow-sm'
                     : 'border-slate-200 bg-white hover:border-rose-300'
@@ -250,7 +273,8 @@ export function InterviewFeedbackModal({
               <button
                 type="button"
                 onClick={() => setDecision('PENDING')}
-                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                disabled={!canScore}
+                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between disabled:cursor-not-allowed disabled:opacity-40 ${
                   decision === 'PENDING'
                     ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-500 shadow-sm'
                     : 'border-slate-200 bg-white hover:border-blue-300'

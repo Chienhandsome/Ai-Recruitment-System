@@ -24,12 +24,26 @@ test('an upcoming online interview prompts for a link, while an in-window link c
   assert.equal(recruiterInterviewState(withLink, start).canJoin, true);
 });
 
-test('an elapsed appointment needs a result without assuming the candidate was absent', () => {
-  const state = recruiterInterviewState(interview, end);
+test('an elapsed appointment the candidate accepted needs a result without assuming they were absent', () => {
+  const state = recruiterInterviewState({ ...interview, candidateResponse: 'ACCEPTED' }, end);
   assert.equal(state.needsResult, true);
+  assert.equal(state.unconfirmed, false);
   assert.equal(state.noShow, false);
   assert.equal(state.needsMeetingLink, false);
   assert.equal(state.canJoin, false);
+});
+
+test('an elapsed appointment the candidate never accepted cannot be scored', () => {
+  for (const candidateResponse of [undefined, 'PENDING']) {
+    const state = recruiterInterviewState({ ...interview, candidateResponse }, end);
+    assert.equal(state.needsResult, false);
+    assert.equal(state.unconfirmed, true);
+    assert.equal(state.active, false);
+  }
+  // Before the time it is simply an upcoming appointment.
+  const upcoming = recruiterInterviewState({ ...interview, candidateResponse: 'PENDING' }, start - 1);
+  assert.equal(upcoming.unconfirmed, false);
+  assert.equal(upcoming.active, true);
 });
 
 test('a reschedule request stays actionable after the old time, while a cancelled request is closed', () => {

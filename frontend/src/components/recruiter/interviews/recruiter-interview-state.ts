@@ -10,9 +10,16 @@ export function recruiterInterviewState(item: InterviewData, now: number) {
     item.round?.status === 'PASSED' || item.round?.status === 'FAILED' ||
     item.round?.status === 'CANCELLED' || item.round?.status === 'EXPIRED';
   const reschedule = !closed && item.candidateResponse === 'RESCHEDULE_REQUESTED';
+  const accepted = item.candidateResponse === 'ACCEPTED';
+  const pastEnd = item.status !== 'IN_PROGRESS' && now >= end;
+  // A score needs the candidate's acceptance (the API enforces the same rule).
   const needsResult = !closed && !noShow && !reschedule &&
-    (awaitingReview || (item.status !== 'IN_PROGRESS' && now >= end));
-  const active = !closed && !noShow && !reschedule && !needsResult;
+    (awaitingReview || (accepted && pastEnd));
+  // The time has passed but the candidate never accepted: HR can only mark a
+  // no-show, reschedule or cancel.
+  const unconfirmed = !closed && !noShow && !reschedule && !awaitingReview &&
+    !accepted && pastEnd;
+  const active = !closed && !noShow && !reschedule && !needsResult && !unconfirmed;
   const meetingUrl = /^https?:\/\//i.test(item.locationOrLink?.trim() ?? '')
     ? item.locationOrLink?.trim()
     : undefined;
@@ -22,7 +29,9 @@ export function recruiterInterviewState(item: InterviewData, now: number) {
     awaitingReview,
     closed,
     reschedule,
+    accepted,
     needsResult,
+    unconfirmed,
     active,
     meetingUrl,
     needsMeetingLink: active && item.type === 'ONLINE' && !meetingUrl,

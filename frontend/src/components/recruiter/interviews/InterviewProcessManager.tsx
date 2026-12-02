@@ -1057,6 +1057,22 @@ function RoundActionPanel({
 }) {
   const latestInterview = round.interviews[0];
   const canRetry = ['FAILED', 'EXPIRED', 'NO_SHOW'].includes(round.status);
+  // Feedback is accepted only after the candidate accepted and the interview
+  // has started; the API refuses it otherwise.
+  const candidateAccepted = latestInterview?.candidateResponse === 'ACCEPTED';
+  const interviewStarted = latestInterview
+    ? Date.now() >= Date.parse(latestInterview.scheduledAt)
+    : false;
+  const interviewTimeLabel = latestInterview
+    ? new Date(latestInterview.scheduledAt).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+    : '';
   return (
     <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
       <p className="text-xs font-black text-blue-800">Vòng hiện tại</p>
@@ -1117,7 +1133,30 @@ function RoundActionPanel({
         </button>
       )}
 
-      {round.status === 'SCHEDULED' && round.conductedBy === 'HUMAN' && latestInterview && (
+      {round.status === 'SCHEDULED' && round.conductedBy === 'HUMAN' && latestInterview &&
+        (!candidateAccepted || !interviewStarted) && (
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          {!candidateAccepted ? (
+            <>
+              <p className="font-bold">Đang chờ ứng viên xác nhận tham gia</p>
+              <p className="mt-0.5">
+                Lịch hẹn: {interviewTimeLabel}. Chỉ chấm điểm được sau khi ứng viên đồng ý
+                {interviewStarted
+                  ? '. Đã qua giờ hẹn: bạn có thể đánh dấu vắng mặt hoặc dời lịch ở mục Lịch phỏng vấn.'
+                  : ' và buổi phỏng vấn đã bắt đầu.'}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-bold">Ứng viên đã xác nhận tham gia</p>
+              <p className="mt-0.5">Nộp feedback sau khi buổi phỏng vấn bắt đầu ({interviewTimeLabel}).</p>
+            </>
+          )}
+        </div>
+      )}
+
+      {round.status === 'SCHEDULED' && round.conductedBy === 'HUMAN' && latestInterview &&
+        candidateAccepted && interviewStarted && (
         <div className="mt-4 space-y-3 border-t border-blue-200 pt-4">
           <p className="text-xs font-bold text-slate-700">
             Nộp feedback sau khi buổi phỏng vấn kết thúc

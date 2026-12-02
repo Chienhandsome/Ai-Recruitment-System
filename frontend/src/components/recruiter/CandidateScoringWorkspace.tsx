@@ -855,9 +855,20 @@ export function CandidateScoringWorkspace({
                 {/* Quick Stage Actions & Interview trigger */}
                 {detail && (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
-                    <span className="text-xs text-slate-500 font-medium">
-                      Quyết định tuyển dụng cho ứng viên này:
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-medium">
+                      <span>Trạng thái:</span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 font-bold ${
+                          applicationStageStyles[detail.currentStage as keyof typeof applicationStageStyles] ||
+                          'bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {applicationStageLabels[detail.currentStage as keyof typeof applicationStageLabels] ||
+                          detail.currentStage}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>Bước tiếp theo:</span>
+                    </div>
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       <InterviewProcessManager
                         token={token}

@@ -14,12 +14,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const supabaseUrl =
-      process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      "https://wiszatdvijicvfucxgom.supabase.co";
-    const secretKey =
-      process.env.SUPABASE_SECRET_KEY ||
-      "sb_secret_gOgwjpoTmpEkNuuiTplNRQ_gqHfAzTB";
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const secretKey = process.env.SUPABASE_SECRET_KEY;
+
+    if (!supabaseUrl || !secretKey) {
+      console.error(
+        "Register: NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY is not configured.",
+      );
+      return NextResponse.json(
+        { message: "Chức năng đăng ký tạm thời chưa sẵn sàng. Vui lòng thử lại sau." },
+        { status: 503 },
+      );
+    }
 
     const admin = createClient(supabaseUrl, secretKey, {
       auth: {

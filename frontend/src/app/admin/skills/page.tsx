@@ -241,7 +241,7 @@ export default function AdminSkillsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-[#1F2937] tracking-tight">
-            Master Data & AI Skills
+            Dữ liệu nền & Kỹ năng AI
           </h1>
           <p className="text-xs text-[#64748B] mt-0.5">
             Quản lý từ điển kỹ năng, phân loại ngành nghề và các từ khóa phụ (Aliases)

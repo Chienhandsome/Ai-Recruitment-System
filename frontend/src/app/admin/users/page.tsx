@@ -265,7 +265,7 @@ export default function AdminUsersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-[#1F2937] tracking-tight">
-            Quản Lý Tài Khoản Người Dùng (Users Management)
+            Quản lý tài khoản người dùng
           </h1>
           <p className="text-xs text-[#64748B] mt-0.5">
             Quản lý thông tin tài khoản Ứng viên, Nhà tuyển dụng và phân quyền Admin từ PostgreSQL

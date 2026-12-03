@@ -91,7 +91,7 @@ export default function AdminDashboardPage() {
               <Sparkles className="w-4 h-4" />
             </span>
             <h1 className="text-2xl font-extrabold text-[#1F2937] tracking-tight">
-              Dashboard Báo Cáo Hệ Thống
+              Báo cáo tổng quan hệ thống
             </h1>
           </div>
           <p className="text-xs text-[#64748B] mt-1.5">

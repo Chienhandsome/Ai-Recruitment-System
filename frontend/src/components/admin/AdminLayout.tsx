@@ -25,12 +25,12 @@ import type { AuthProfile } from "@/types/auth";
 import { createClient } from "@/lib/supabase/client";
 
 const MENU_ITEMS = [
-  { name: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard" },
-  { name: "Master Data & AI", icon: BrainCircuit, href: "/admin/skills" },
-  { name: "Jobs Moderation", icon: Briefcase, href: "/admin/jobs" },
-  { name: "Users", icon: Users, href: "/admin/users" },
-  { name: "Doanh nghiệp & KYC", icon: Building2, href: "/admin/companies" },
-  { name: "Giám sát Ứng tuyển", icon: UserCheck, href: "/admin/applications" },
+  { name: "Tổng quan", icon: LayoutDashboard, href: "/admin/dashboard" },
+  { name: "Dữ liệu nền & AI", icon: BrainCircuit, href: "/admin/skills" },
+  { name: "Kiểm duyệt tin", icon: Briefcase, href: "/admin/jobs" },
+  { name: "Người dùng", icon: Users, href: "/admin/users" },
+  { name: "Doanh nghiệp", icon: Building2, href: "/admin/companies" },
+  { name: "Giám sát ứng tuyển", icon: UserCheck, href: "/admin/applications" },
   { name: "Gói HR", icon: CreditCard, href: "/admin/packages" },
   { name: "Điều khoản & Mẫu HĐ", icon: FileText, href: "/admin/policies" },
   { name: "Duyệt xác minh", icon: ShieldAlert, href: "/admin/verification" },
@@ -64,7 +64,7 @@ export function AdminLayout({
             <Settings className="w-4 h-4" />
           </div>
           <span className="font-bold text-lg tracking-tight text-[#1F2937]">
-            Admin Portal
+            Trang quản trị
           </span>
         </div>
 
@@ -115,7 +115,7 @@ export function AdminLayout({
               <Menu className="w-5 h-5" />
             </button>
             <h1 className="text-sm font-bold text-[#1F2937] hidden sm:block">
-              {MENU_ITEMS.find((item) => pathname.startsWith(item.href))?.name || "Dashboard"}
+              {MENU_ITEMS.find((item) => pathname.startsWith(item.href))?.name || "Tổng quan"}
             </h1>
           </div>
 
@@ -138,7 +138,7 @@ export function AdminLayout({
                   {profile.fullName}
                 </p>
                 <p className="text-[10px] text-[#64748B] uppercase tracking-wider">
-                  System Admin
+                  Quản trị viên
                 </p>
               </div>
               <div className="h-9 w-9 rounded-full bg-[#EFF6FF] border border-blue-200 flex items-center justify-center font-bold text-[#2563EB]">
@@ -167,7 +167,7 @@ export function AdminLayout({
                 <div className="h-8 w-8 rounded-lg bg-[#2563EB] flex items-center justify-center text-white shadow-sm">
                   <Settings className="w-4 h-4" />
                 </div>
-                <span className="font-bold text-lg text-[#1F2937]">Admin</span>
+                <span className="font-bold text-lg text-[#1F2937]">Quản trị</span>
               </div>
               <button
                 onClick={() => setIsMobileMenuOpen(false)}

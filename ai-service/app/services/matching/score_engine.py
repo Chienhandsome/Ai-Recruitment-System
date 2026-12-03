@@ -31,6 +31,31 @@ def allocate_largest_remainder(values: List[float], target_total: float) -> List
     return [round(f / 100.0, 2) for f in floors]
 
 
+def distribute_pillar_points(
+    base_points: List[float], max_points: List[float], target_total: float
+) -> List[float]:
+    """Spreads an adjusted overall score over the pillars without passing any max.
+
+    A lower total shrinks every pillar proportionally. A higher total hands the
+    extra points out by remaining headroom, so a full pillar gets nothing more.
+    """
+    base_total = sum(base_points)
+    if base_total <= 0.0:
+        return list(base_points)
+
+    extra = target_total - base_total
+    headroom = [max(0.0, cap - base) for base, cap in zip(base_points, max_points)]
+    total_headroom = sum(headroom)
+    if extra > 0.0 and total_headroom > 0.0:
+        values = [
+            base + extra * room / total_headroom
+            for base, room in zip(base_points, headroom)
+        ]
+    else:
+        values = [base * (target_total / base_total) for base in base_points]
+    return allocate_largest_remainder(values, target_total)
+
+
 class ScoreEngine:
     """
     Deterministic Weighted Compatibility Scoring Engine.

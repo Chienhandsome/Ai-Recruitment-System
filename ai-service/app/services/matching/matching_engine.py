@@ -4,7 +4,10 @@ from typing import Dict, List
 # pyrefly: ignore [missing-import]
 from app.schemas.matching import EvaluationRequest, EvaluationResponse
 from app.services.matching.generic_matcher import generic_matching_engine
-from app.services.matching.score_engine import score_engine
+from app.services.matching.score_engine import (
+    distribute_pillar_points,
+    score_engine,
+)
 from app.services.matching.explainability_engine import explainability_engine
 from app.services.matching.llm_adjudicator import llm_adjudicator
 
@@ -72,16 +75,17 @@ class MatchingEngine:
                         new_overall - float(final_scores.get("base_score", new_overall)), 2
                     )
 
-                    # Synchronize score_breakdown earned_points and adjustment_points proportionally
+                    # Synchronize score_breakdown earned_points and adjustment_points
                     bd = final_scores.get("score_breakdown")
                     if isinstance(bd, dict) and old_overall > 0 and new_overall != old_overall:
-                        from app.services.matching.score_engine import allocate_largest_remainder
-
                         keys = [k for k in ("skills", "experience", "education", "other") if k in bd]
                         base_sum = sum(float(bd[k]["base_points"]) for k in keys)
                         if base_sum > 0:
-                            scaled_vals = [float(bd[k]["base_points"]) * (new_overall / base_sum) for k in keys]
-                            allocated = allocate_largest_remainder(scaled_vals, new_overall)
+                            allocated = distribute_pillar_points(
+                                [float(bd[k]["base_points"]) for k in keys],
+                                [float(bd[k]["max_points"]) for k in keys],
+                                new_overall,
+                            )
                             for k, e_pt in zip(keys, allocated):
                                 b_pt = float(bd[k]["base_points"])
                                 bd[k]["earned_points"] = e_pt

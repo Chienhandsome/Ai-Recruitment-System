@@ -73,7 +73,8 @@ describe('ContractsService concurrency & transaction safety', () => {
       contractId: 'contract-1',
       userId: 'cand-user-1',
       email: 'cand@example.com',
-      otpCode: '123456',
+      // Stored as requestContractOtp writes it: the SHA-256 hash, not the code.
+      otpCode: crypto.createHash('sha256').update('123456').digest('hex'),
       verificationKey: null as string | null,
       attempts: 0,
       isUsed: false,

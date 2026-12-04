@@ -2163,7 +2163,9 @@ export class ContractsService {
           orderBy: { createdAt: 'desc' },
         });
 
-        if (!txOtp || txOtp.otpCode !== trimmedOtp || txOtp.attempts >= 3) {
+        // Stored codes are SHA-256 hashes; plaintext rows predate hashing.
+        const txOtpMatches = txOtp && (txOtp.otpCode === hashedInput || txOtp.otpCode === trimmedOtp);
+        if (!txOtp || !txOtpMatches || txOtp.attempts >= 3) {
           throw new BadRequestException('Mã OTP không còn hiệu lực. Vui lòng yêu cầu mã mới.');
         }
 

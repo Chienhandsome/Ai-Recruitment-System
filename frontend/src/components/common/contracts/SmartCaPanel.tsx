@@ -23,7 +23,7 @@ const statusTone: Record<string, string> = {
   FAILED: 'border-rose-200 bg-rose-50 text-rose-700',
 };
 type Attempt = { id: string; side: string; status: string };
-type Signing = { side: string | null; userId: string | null; contractStatus: string; attempts: Attempt[] };
+type Signing = { side: string | null; userId: string | null; contractStatus: string; mock?: boolean; attempts: Attempt[] };
 type Certificate = { id: string; fingerprint: string; subject: string; validTo: string; approved: boolean };
 type Authorization = { url: string; fields: Record<string, string> };
 
@@ -113,6 +113,11 @@ export function SmartCaPanel({ token, contractId, onSigned }: { token: string; c
           <PartyStatus label="Ứng viên" status={candidate?.status} />
         </div>
       </div>
+      {signing?.mock && (
+        <p role="note" className="rounded-lg border-2 border-amber-500 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+          GIẢ LẬP: đang ký qua máy chủ SmartCA giả lập dùng để demo đồ án, không phải VNPT. Chữ ký không có giá trị pháp lý.
+        </p>
+      )}
 
       {hint && <p className="text-xs text-slate-600">{hint}</p>}
       {[employer, candidate].map(attempt => attempt?.status === 'NEEDS_RECONCILIATION' && (

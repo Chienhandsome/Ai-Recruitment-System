@@ -35,7 +35,7 @@ export class SmartCaController {
   @Get('availability')
   @Roles('RECRUITER', 'CANDIDATE', 'ADMIN')
   availability() {
-    return { enabled: this.gateway.enabled };
+    return { enabled: this.gateway.enabled, mock: this.gateway.mock };
   }
 
   @Post('pdf')

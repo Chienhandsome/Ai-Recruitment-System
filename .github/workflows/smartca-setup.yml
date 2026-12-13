@@ -23,6 +23,10 @@ on:
         type: choice
         options: [demo, production]
         default: demo
+      mock_domain:
+        description: configure-mock only. Public host name of the mock; needs a DNS A record to this EC2 (empty = smartca-mock.54-153-197-158.sslip.io)
+        type: string
+        default: ''
 
 concurrency:
   group: deploy-ec2
@@ -63,10 +67,17 @@ jobs:
 
       - name: Configure .env for the demo SmartCA mock
         if: inputs.action == 'configure-mock'
+        env:
+          MOCK_DOMAIN: ${{ inputs.mock_domain }}
         run: |
           set -euo pipefail
           cd "$HOME/app/deploy"
           host=54-153-197-158.sslip.io
+          domain="${MOCK_DOMAIN:-smartca-mock.$host}"
+          echo "$domain" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' \
+            || { echo "Invalid mock_domain: $domain" >&2; exit 1; }
+          ip=$(getent ahostsv4 "$domain" | awk 'NR==1{print $1}' || true)
+          [ "$ip" = 54.153.197.158 ] || { echo "$domain resolves to '${ip:-nothing}', not this EC2 (54.153.197.158). Add the DNS A record first." >&2; exit 1; }
           cp -p .env ".env.bak-smartca-$(date +%Y%m%d%H%M%S)"
           token=$(grep -E '^SMARTCA_TOKEN_KEY=[a-fA-F0-9]{64}$' .env | tail -n1 | cut -d= -f2 || true)
           [ -n "$token" ] || token=$(openssl rand -hex 32)
@@ -83,8 +94,8 @@ jobs:
             echo "SMARTCA_CLIENT_SECRET=smartca-mock-secret"
             echo "SMARTCA_REDIRECT_URI=https://api.$host/api/contracts/smartca/oauth/callback"
             echo "SMARTCA_NOTIFY_URL=https://api.$host/api/contracts/smartca/notify"
-            echo "SMARTCA_MOCK_DOMAIN=smartca-mock.$host"
-            echo "SMARTCA_MOCK_URL=https://smartca-mock.$host"
+            echo "SMARTCA_MOCK_DOMAIN=$domain"
+            echo "SMARTCA_MOCK_URL=https://$domain"
             echo "SMARTCA_TRUST_ROOTS=/app/smartca-mock/ca.pem"
           } >> .env.new
           chmod --reference=.env .env.new
@@ -94,9 +105,11 @@ jobs:
           docker compose -f docker-compose.prod.yml up -d smartca-mock </dev/null
           docker compose -f docker-compose.prod.yml up -d --force-recreate gateway core-service </dev/null
           for i in $(seq 1 30); do
-            curl -fsS -o /dev/null "https://smartca-mock.$host/app" && { echo "smartca-mock reachable over HTTPS"; break; }
+            curl -fsS -o /dev/null "https://$domain/app" && { echo "smartca-mock reachable at https://$domain"; exit 0; }
             sleep 5
           done
+          echo "https://$domain/app did not answer (DNS or certificate not ready yet?)" >&2
+          exit 1
 
       - name: Disable SmartCA
         if: inputs.action == 'disable'

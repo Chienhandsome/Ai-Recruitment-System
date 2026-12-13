@@ -200,6 +200,7 @@ export class SmartCaService {
       userId: context.side ? userId : null,
       side: context.side,
       contractStatus: context.contract.status,
+      mock: this.gateway.mock,
       attempts,
     };
   }

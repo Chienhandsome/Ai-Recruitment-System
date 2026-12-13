@@ -118,6 +118,8 @@ Chạy migration Prisma trước khi deploy code có enum SmartCA. Chỉ bật t
 - Nếu VNPT báo ký thành công nhưng PDF bị từ chối, lượt ký chuyển sang `NEEDS_RECONCILIATION` và lịch sử hợp đồng lưu lý do cùng mã giao dịch. Admin có thể kiểm tra lại giao dịch trong mục Đối soát lượt ký. Sau khi xác nhận với VNPT rằng có thể ký lại, admin nhập kết quả xác nhận và đóng lượt ký có PDF lỗi để người ký mở lượt mới.
 - Cấu hình Supabase Storage riêng tư cho bucket `contract-smartca-private`. Backend lưu PDF gốc và mỗi PDF đã ký, đồng thời chỉ cấp link đọc ngắn hạn cho người có quyền.
 
+Không có tài khoản VNPT demo: chạy máy chủ giả lập trong `smartca-mock/` và đặt `SMARTCA_MOCK_URL` (xem `smartca-mock/README.md`). Biến này bị bỏ qua khi `SMARTCA_ENVIRONMENT=production`.
+
 MVP yêu cầu HR tải PDF trước khi gửi duyệt. Admin đối chiếu và duyệt dấu vân tay SHA-256 của từng chứng thư theo tài khoản đã xác minh. Doanh nghiệp ký trước, ứng viên ký tiếp trên bản PDF kết quả.
 
 Luồng hiện chỉ chấp nhận kết quả PDF Base64 từ `documents[0].dataSigned` và PDF được ghi nối tiếp. Trước khi bật production, xác nhận trường kết quả và verify hai chữ ký với chứng thư demo thực tế. Lỗi gửi yêu cầu không rõ kết quả giữ trạng thái cần đối soát. Backend không tự gửi trùng. Callback chứa giao dịch đã được VNPT xác nhận có thể nối lại lượt ký đó.

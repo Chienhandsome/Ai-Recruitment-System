@@ -11,6 +11,8 @@ on:
       - 'ai-service/**'
       - 'interview-service/**'
       - 'deploy/**'
+      - 'smartca-mock/**'
+      - 'infrastructure/gateway/**'
       - '.github/workflows/deploy-ec2.yml'
   workflow_dispatch:
 

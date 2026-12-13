@@ -35,9 +35,24 @@ export class SmartCaGateway {
   }
 
   private get origin() {
-    return process.env.SMARTCA_ENVIRONMENT === 'production'
-      ? 'https://gwsca.vnpt.vn'
-      : 'https://rmgateway.vnptit.vn';
+    if (process.env.SMARTCA_ENVIRONMENT === 'production')
+      return 'https://gwsca.vnpt.vn';
+    // Demo only: point at the smartca-mock/ server. Never honoured in production.
+    const mock = process.env.SMARTCA_MOCK_URL?.replace(/\/+$/, '');
+    if (mock) {
+      if (!/^https?:\/\/[^/]+$/.test(mock))
+        throw new ServiceUnavailableException('SMARTCA_MOCK_URL không hợp lệ.');
+      return mock;
+    }
+    return 'https://rmgateway.vnptit.vn';
+  }
+
+  /** True when signing goes to the local mock instead of VNPT. */
+  get mock() {
+    return (
+      process.env.SMARTCA_ENVIRONMENT !== 'production' &&
+      Boolean(process.env.SMARTCA_MOCK_URL)
+    );
   }
 
   private required(name: string) {

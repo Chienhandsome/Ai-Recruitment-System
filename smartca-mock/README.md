@@ -58,9 +58,8 @@ EC2 không mở SSH; mọi việc chạy qua GitHub Actions trên runner cài tr
    biến `SMARTCA_*` và `COMPOSE_PROFILES=smartca-mock` vào `deploy/.env` (có bản sao lưu),
    giữ nguyên `SMARTCA_TOKEN_KEY` nếu đã có, khởi động container `smartca-mock` và tạo lại
    `gateway`, `core-service`.
-3. Máy giả lập chạy tại `https://smartca-mock.54-153-197-158.sslip.io`, hoặc tên miền truyền
-   vào ô `mock_domain` (ví dụ `smartca.congchien.id.vn`, cần bản ghi DNS A trỏ về EC2 trước).
-   Trang xác nhận ký là `/app`. CA demo nằm trong volume `smartca_mock_data`; core-service chỉ đọc chứng thư CA
+3. Máy giả lập chạy tại `https://smartca-mock.54-153-197-158.sslip.io`, trang xác nhận ký là
+   `/app`. CA demo nằm trong volume `smartca_mock_data`; core-service chỉ đọc chứng thư CA
    (không có khóa) qua volume `smartca_mock_ca`.
 4. Tắt sau buổi demo: chạy workflow với `action=disable`.
 

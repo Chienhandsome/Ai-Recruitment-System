@@ -52,3 +52,13 @@
 	}
 	reverse_proxy {$INTERVIEW_UPSTREAM:interview-service:8010}
 }
+
+# SmartCA mock (thesis demo only, NOT VNPT). Production: SMARTCA_MOCK_ADDRESS=smartca-mock.<domain>.
+# The container exists only with the compose profile "smartca-mock"; otherwise this returns 502.
+{$SMARTCA_MOCK_ADDRESS::8082} {
+	encode gzip
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy smartca-mock:8765
+}

@@ -141,8 +141,14 @@ services:
       SMARTCA_TRUST_ROOTS: ${SMARTCA_TRUST_ROOTS:-/app/smartca/trust-roots.pem}
       SMARTCA_ENVIRONMENT: ${SMARTCA_ENVIRONMENT:-}
       SMARTCA_NOTIFY_URL: ${SMARTCA_NOTIFY_URL:-}
+      # Demo only: the smartca-mock service below, e.g. https://smartca-mock.<ip>.sslip.io.
+      # Ignored when SMARTCA_ENVIRONMENT=production. With the mock, set
+      # SMARTCA_TRUST_ROOTS=/app/smartca-mock/ca.pem.
+      SMARTCA_MOCK_URL: ${SMARTCA_MOCK_URL:-}
     volumes:
       - core_uploads:/app/uploads
+      # CA certificate published by smartca-mock (certificate only, no keys).
+      - smartca_mock_ca:/app/smartca-mock:ro
       # Host folder deploy/smartca/ holds trust-roots.pem (VNPT CA chain, PEM). Not in git.
       - ./smartca:/app/smartca:ro
     mem_limit: 512m
@@ -261,6 +267,23 @@ services:
       - ./secrets:/run/secrets:ro
     mem_limit: 192m
 
+  # SmartCA mock for the thesis demo (NOT VNPT). Off unless started with the profile:
+  #   docker compose -f docker-compose.prod.yml --profile smartca-mock up -d smartca-mock
+  # Public through the gateway at SMARTCA_MOCK_DOMAIN. See smartca-mock/README.md.
+  smartca-mock:
+    build: ../smartca-mock
+    image: ai-recruitment/smartca-mock:latest
+    <<: [*restart, *logging]
+    profiles: ["smartca-mock"]
+    environment:
+      MOCK_CLIENT_ID: ${SMARTCA_CLIENT_ID:-smartca-mock-client}
+      MOCK_CLIENT_SECRET: ${SMARTCA_CLIENT_SECRET:-smartca-mock-secret}
+      MOCK_PUBLISH_CA: /public/ca.pem
+    volumes:
+      - smartca_mock_data:/data
+      - smartca_mock_ca:/public
+    mem_limit: 128m
+
   # -------------------------------------------------------------- gateway
   # The only container with public ports. Automatic HTTPS (Let's Encrypt) for
   # API_DOMAIN and INTERVIEW_DOMAIN, e.g. api.3-1-2-4.sslip.io.
@@ -283,6 +306,7 @@ services:
       NOTIFICATION_UPSTREAM: notification-service:3010
       BILLING_UPSTREAM: billing-service:3020
       INTERVIEW_UPSTREAM: interview-service:8010
+      SMARTCA_MOCK_ADDRESS: ${SMARTCA_MOCK_DOMAIN:-:8082}
     volumes:
       - ../infrastructure/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -297,3 +321,5 @@ volumes:
   interview_media:
   caddy_data:
   caddy_config:
+  smartca_mock_data:
+  smartca_mock_ca:

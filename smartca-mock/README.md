@@ -49,6 +49,24 @@ SMARTCA_TRUST_ROOTS=D:/.../smartca-mock/data/ca.pem
 
 Khi bật, khung ký trên web hiện nhãn **GIẢ LẬP** màu vàng.
 
+## Trên EC2
+
+EC2 không mở SSH; mọi việc chạy qua GitHub Actions trên runner cài trên máy chủ.
+
+1. Merge code vào `feat/microservice-split`: workflow **Deploy to EC2** đồng bộ code và build lại.
+2. Chạy workflow **SmartCA setup on EC2** với `action=configure-mock`. Bước này ghi các
+   biến `SMARTCA_*` và `COMPOSE_PROFILES=smartca-mock` vào `deploy/.env` (có bản sao lưu),
+   giữ nguyên `SMARTCA_TOKEN_KEY` nếu đã có, khởi động container `smartca-mock` và tạo lại
+   `gateway`, `core-service`.
+3. Máy giả lập chạy tại `https://smartca-mock.54-153-197-158.sslip.io`, trang xác nhận ký là
+   `/app`. CA demo nằm trong volume `smartca_mock_data`; core-service chỉ đọc chứng thư CA
+   (không có khóa) qua volume `smartca_mock_ca`.
+4. Tắt sau buổi demo: chạy workflow với `action=disable`.
+
+Trang `/app` công khai, ai có địa chỉ cũng xác nhận được yêu cầu ký đang chờ. Chữ ký chỉ dùng
+chứng thư demo và mỗi chứng thư vẫn phải được admin duyệt, nên chấp nhận được cho buổi demo;
+tắt máy giả lập khi không dùng.
+
 ## Kịch bản demo
 
 1. HR tạo hợp đồng chọn ký SmartCA, tải PDF lên, gửi duyệt; admin duyệt.

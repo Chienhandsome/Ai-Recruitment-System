@@ -130,6 +130,12 @@ def load_ca():
 
 CA_KEY, CA_CERT = load_ca()
 
+# Docker: publish only the CA certificate (never the keys) where core-service reads it.
+if os.environ.get("MOCK_PUBLISH_CA"):
+    target = Path(os.environ["MOCK_PUBLISH_CA"])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(CA_CERT.public_bytes(serialization.Encoding.PEM))
+
 
 def slug(name: str) -> str:
     plain = unicodedata.normalize("NFKD", name.replace("đ", "d").replace("Đ", "D"))

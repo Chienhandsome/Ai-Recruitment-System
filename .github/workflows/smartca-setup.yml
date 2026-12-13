@@ -7,12 +7,16 @@ name: SmartCA setup on EC2
 #   install-ca - after someone pressed "Lấy chứng thư" in the app, take the CA
 #                certificates core-service logged and write deploy/smartca/trust-roots.pem.
 #   status     - show which SMARTCA_* names are set (never values) and the CA log lines.
+#   configure-mock - DEMO ONLY: point SmartCA at the smartca-mock container (not VNPT).
+#                Writes SMARTCA_* and COMPOSE_PROFILES=smartca-mock, keeps the token key,
+#                starts smartca-mock and recreates gateway + core-service.
+#   disable    - SMARTCA_ENABLED=false and stop smartca-mock (other SMARTCA_* lines kept).
 on:
   workflow_dispatch:
     inputs:
       action:
         type: choice
-        options: [status, configure, install-ca]
+        options: [status, configure, configure-mock, install-ca, disable]
         default: status
       environment:
         description: VNPT gateway for configure (demo = rmgateway.vnptit.vn, production = gwsca.vnpt.vn)
@@ -57,6 +61,57 @@ jobs:
           echo "SMARTCA_* names now in .env:"; grep -o '^SMARTCA_[A-Z_]*' .env | sort
           docker compose -f docker-compose.prod.yml up -d core-service </dev/null
 
+      - name: Configure .env for the demo SmartCA mock
+        if: inputs.action == 'configure-mock'
+        run: |
+          set -euo pipefail
+          cd "$HOME/app/deploy"
+          host=54-153-197-158.sslip.io
+          cp -p .env ".env.bak-smartca-$(date +%Y%m%d%H%M%S)"
+          token=$(grep -E '^SMARTCA_TOKEN_KEY=[a-fA-F0-9]{64}$' .env | tail -n1 | cut -d= -f2 || true)
+          [ -n "$token" ] || token=$(openssl rand -hex 32)
+          profiles=$(grep -E '^COMPOSE_PROFILES=' .env | tail -n1 | cut -d= -f2 || true)
+          case ",$profiles," in *,smartca-mock,*) ;; *) profiles="${profiles:+$profiles,}smartca-mock" ;; esac
+          umask 077
+          grep -v -E '^(SMARTCA_|COMPOSE_PROFILES=)' .env > .env.new || true
+          {
+            echo "COMPOSE_PROFILES=$profiles"
+            echo "SMARTCA_ENABLED=true"
+            echo "SMARTCA_ENVIRONMENT=demo"
+            echo "SMARTCA_TOKEN_KEY=$token"
+            echo "SMARTCA_CLIENT_ID=smartca-mock-client"
+            echo "SMARTCA_CLIENT_SECRET=smartca-mock-secret"
+            echo "SMARTCA_REDIRECT_URI=https://api.$host/api/contracts/smartca/oauth/callback"
+            echo "SMARTCA_NOTIFY_URL=https://api.$host/api/contracts/smartca/notify"
+            echo "SMARTCA_MOCK_DOMAIN=smartca-mock.$host"
+            echo "SMARTCA_MOCK_URL=https://smartca-mock.$host"
+            echo "SMARTCA_TRUST_ROOTS=/app/smartca-mock/ca.pem"
+          } >> .env.new
+          chmod --reference=.env .env.new
+          mv .env.new .env
+          echo "SMARTCA_* names now in .env:"; grep -o '^SMARTCA_[A-Z_]*' .env | sort
+          docker compose -f docker-compose.prod.yml build smartca-mock </dev/null
+          docker compose -f docker-compose.prod.yml up -d smartca-mock </dev/null
+          docker compose -f docker-compose.prod.yml up -d --force-recreate gateway core-service </dev/null
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null "https://smartca-mock.$host/app" && { echo "smartca-mock reachable over HTTPS"; break; }
+            sleep 5
+          done
+
+      - name: Disable SmartCA
+        if: inputs.action == 'disable'
+        run: |
+          set -euo pipefail
+          cd "$HOME/app/deploy"
+          cp -p .env ".env.bak-smartca-$(date +%Y%m%d%H%M%S)"
+          umask 077
+          grep -v '^SMARTCA_ENABLED=' .env > .env.new || true
+          echo "SMARTCA_ENABLED=false" >> .env.new
+          chmod --reference=.env .env.new
+          mv .env.new .env
+          docker compose -f docker-compose.prod.yml stop smartca-mock </dev/null || true
+          docker compose -f docker-compose.prod.yml up -d core-service </dev/null
+
       - name: Install CA certificates from core-service logs
         if: inputs.action == 'install-ca'
         run: |
@@ -98,6 +153,9 @@ jobs:
           echo "== SMARTCA_* names in .env"; grep -o '^SMARTCA_[A-Z_]*' .env | sort
           grep -q '^SMARTCA_ENVIRONMENT=production' .env && echo "gateway: production" || echo "gateway: demo"
           echo "== trust roots"; ls -l smartca/ 2>&1
+          echo "== smartca-mock"
+          docker compose -f docker-compose.prod.yml ps smartca-mock --format '{{.Status}}' </dev/null 2>&1 || echo "(not running)"
+          docker compose -f docker-compose.prod.yml exec -T core-service sh -c 'ls -l /app/smartca-mock/ 2>&1' </dev/null || true
           echo "== container"
           docker compose -f docker-compose.prod.yml ps core-service --format '{{.Status}}' </dev/null
           docker compose -f docker-compose.prod.yml exec -T core-service sh -c \

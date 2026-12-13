@@ -22,6 +22,11 @@ for svc in core-service notification-service billing-service ai-service intervie
   echo "==> building $svc"
   docker compose -f docker-compose.prod.yml build "$svc"
 done
+# Demo SmartCA mock: built only when COMPOSE_PROFILES in deploy/.env includes smartca-mock.
+if docker compose -f docker-compose.prod.yml config --services </dev/null | grep -qx smartca-mock; then
+  echo "==> building smartca-mock"
+  docker compose -f docker-compose.prod.yml build smartca-mock
+fi
 docker compose -f docker-compose.prod.yml up -d --remove-orphans
 docker image prune -f >/dev/null
 docker compose -f docker-compose.prod.yml ps

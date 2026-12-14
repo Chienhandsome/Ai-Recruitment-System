@@ -1,50 +1,74 @@
-title: JOB-UC-002 — Tạo/cập nhật tin tuyển dụng và cấu hình trọng số AI
+title: JOB-UC-002 — Tạo/cập nhật tin tuyển dụng và kiểm duyệt
 actor u "Nhà tuyển dụng"
 boundary web "Next.js" "Giao diện tin tuyển dụng"
 control api "JobsController" "Nhận dữ liệu JD"
 control svc "JobsService" "Nghiệp vụ tin tuyển dụng"
-control ent "EntitlementsService" "Kiểm tra quyền lợi gói"
+control ent "EntitlementsService" "Quyền lợi gói"
 entity db "PrismaService" "Truy cập dữ liệu"
-u -> web : Nhập JD, kỹ năng và\ncấu hình 4 trọng số AI
-alt: Dữ liệu biểu mẫu hoặc tổng trọng số khác 100%
-web --> u : Báo lỗi và yêu cầu hiệu chỉnh lại
-else: Dữ liệu hợp lệ trên giao diện
-web -> api : Gửi yêu cầu POST/PATCH /jobs
-alt: Phiên không hợp lệ hoặc sai vai trò RECRUITER
-api --> web : 401/403 Từ chối truy cập
-web --> u : Hiển thị lỗi phân quyền
-else: Đủ quyền RECRUITER
-api -> svc : Tạo hoặc cập nhật tin tuyển dụng
-svc -> db : Tìm RecruiterProfile của người gọi
-db --> svc : Hồ sơ nhà tuyển dụng hoặc rỗng
-alt: Không có RecruiterProfile
-svc --> api : 403 Forbidden
-api --> web : Trả lỗi hồ sơ nhà tuyển dụng
-web --> u : Hiển thị thông báo lỗi
-else: Có RecruiterProfile
-svc -> ent : Kiểm tra hạn mức (assertCanCreateJob)
-ent -> db : Truy vấn PackageEntitlement\nvà số tin đã tạo
-db --> ent : Thông tin quyền lợi hiện hành
-ent --> svc : Kết quả kiểm tra hạn mức
-alt: Hết hạn mức đăng tin trong gói
-svc --> api : 403 Forbidden (Vượt hạn mức)
-api --> web : Trả lỗi hạn mức gói dịch vụ
-web --> u : Hiển thị thông báo nâng cấp gói
-else: Còn hạn mức hợp lệ
-svc -> db : Kiểm tra JobCategory và jobCode
-db --> svc : Kết quả kiểm tra
-alt: Danh mục ngành nghề không tồn tại
-svc --> api : 400 Bad Request
-api --> web : Trả lỗi danh mục không hợp lệ
-web --> u : Báo lỗi để chọn lại danh mục
-else: Danh mục hợp lệ
-svc -> db : Lưu JobPosting, JobSkill,\nJobCertificate và trọng số AI
-db --> svc : Bản ghi tin tuyển dụng đã lưu
-svc --> api : Thông tin tin tuyển dụng
-api --> web : 201/200 Phản hồi thành công
-web --> u : Thông báo xuất bản/lưu tin thành công
+actor ad "Admin"
+boundary adweb "Trang quản trị" "Kiểm duyệt tin"
+control adm "AdminService" "Duyệt tin"
+u -> web : Nhập JD, kỹ năng,\n4 trọng số AI (mỗi số 0–100)
+web -> api : POST /jobs hoặc PATCH /jobs/:id
+alt: Phiên, vai trò hoặc dữ liệu không hợp lệ
+api --> web : 401/403/400
+web --> u : Báo lỗi để hiệu chỉnh
+else: Hợp lệ
+api -> svc : Tạo hoặc cập nhật tin
+svc -> db : Tìm RecruiterProfile\nvà danh mục
+db --> svc : Kết quả
+alt: Tạo tin mới
+svc -> ent : assertCanCreateJob
+ent --> svc : Còn hạn mức hoặc 403
+end
+alt: Thiếu hồ sơ, hết hạn mức hoặc sai danh mục
+svc --> api : 403/400
+api --> web : Lý do từ chối
+web --> u : Hiển thị lỗi
+else: Đủ điều kiện
+alt: Sửa nội dung tin đã PUBLISHED
+svc -> db : Lưu thay đổi, chuyển DRAFT,\nxóa dấu đã duyệt
+else: Tin mới hoặc sửa khác
+svc -> db : Lưu tin (tin mới là DRAFT)
+end
+db --> svc : Tin đã lưu
+svc --> api : Thông tin tin
+api --> web : 201/200
+web --> u : Đã lưu tin
 end
 end
+loop: Gửi duyệt đến khi tin được PUBLISHED
+u -> web : Gửi duyệt tin
+web -> api : PATCH /jobs/:id (PENDING_REVIEW)
+api -> svc : Gửi duyệt
+svc -> db : Kiểm tra doanh nghiệp, kỹ năng;\nchuyển PENDING_REVIEW
+db --> svc : Tin chờ duyệt
+svc --> api : PENDING_REVIEW
+api --> web : 200
+web --> u : Tin đang chờ duyệt
+ad -> adweb : Xem tin chờ duyệt
+adweb -> adm : PATCH /admin/jobs/:id/status
+alt: Admin yêu cầu sửa (bắt buộc có lý do)
+adm -> db : Chuyển CHANGES_REQUESTED\nvà lưu lý do
+db --> adm : Đã cập nhật
+adm --> adweb : CHANGES_REQUESTED
+u -> web : Sửa theo lý do
+web -> api : PATCH /jobs/:id (nội dung mới)
+api -> svc : Cập nhật tin
+svc -> db : Lưu nội dung đã sửa
+db --> svc : Đã lưu
+svc --> api : Tin đã sửa
+api --> web : 200
+web --> u : Sẵn sàng gửi duyệt lại
+else: Admin duyệt
+adm -> ent : assertCanPublishJob
+ent --> adm : Kết quả hạn mức đăng
+alt: Đạt hạn mức, hạn đăng và chỉ tiêu
+adm -> db : Chuyển PUBLISHED
+db --> adm : Đã đăng
+adm --> adweb : PUBLISHED
+else: Không đạt
+adm --> adweb : 403/409, giữ PENDING_REVIEW
 end
 end
 end

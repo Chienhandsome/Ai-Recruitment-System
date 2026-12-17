@@ -140,15 +140,7 @@ class MatchingEngine:
         matched_skills, missing_required_skills = reconcile_skill_lists(
             match_metrics["skills"]["matched"],
             match_metrics["skills"]["missing_mandatory"],
-        )
-
-        reconciled_removed = removed_from_missing(
-            match_metrics["skills"]["matched"],
-            match_metrics["skills"]["missing_mandatory"],
-        )
-        gaps_out = reconcile_gaps(explanations["gaps"], reconciled_removed)
-        pillar_explanations_out = reconcile_nested_text(
-            explanations.get("pillar_explanations"), reconciled_removed
+            final_scores.get("mandatory_failures", []),
         )
 
         return EvaluationResponse(
@@ -161,9 +153,9 @@ class MatchingEngine:
             mandatory_status=final_scores.get("mandatory_status", "UNKNOWN"),
             mandatory_failures=final_scores.get("mandatory_failures", []),
             score_breakdown=final_scores.get("score_breakdown"),
-            pillar_explanations=pillar_explanations_out,
+            pillar_explanations=explanations.get("pillar_explanations"),
             strengths=explanations["strengths"],
-            gaps=gaps_out,
+            gaps=explanations["gaps"],
             matched_skills=matched_skills,
             missing_skills=match_metrics["skills"]["missing"],
             missing_required_skills=missing_required_skills,
@@ -198,84 +190,38 @@ def _skill_key(name) -> str:
     return re.sub(r"[^0-9a-z+#]+", "", str(name or "").lower())
 
 
-def reconcile_skill_lists(matched, missing_mandatory):
-    """Một kỹ năng chỉ xuất hiện ở một danh sách.
+def reconcile_skill_lists(matched, missing_mandatory, mandatory_failures=None):
+    """Danh sách hiển thị suy từ kết quả ngưỡng có cấu trúc của engine (Cách A).
 
-    Điểm/mandatory cap đã tính từ metrics thô nên việc lọc này chỉ ảnh hưởng
-    cách hiển thị: skill đã có trong `matched` (kể cả khi chưa đạt điều kiện
-    bắt buộc, vẫn mang cờ requires_interview_verification/years_gap) bị loại
-    khỏi `missing_required_skills`; hai danh sách được dedupe theo khóa chuẩn hóa.
+    Kỹ năng bắt buộc "có mặt nhưng dưới ngưỡng" bị engine ghi vào missing_mandatory và
+    mandatory_failures[type=SKILL] (là cơ sở của trần điểm và kết luận tiên quyết). Vì vậy
+    nó thuộc CÒN THIẾU, không thuộc ĐÃ KHỚP. Điểm/mandatory cap đã tính xong từ metrics
+    thô nên không đổi; chỉ danh sách hiển thị được làm nhất quán với kết luận.
     """
-    seen_matched = set()
+    failed_names = list(missing_mandatory or [])
+    for failure in mandatory_failures or []:
+        if isinstance(failure, dict) and failure.get("type") == "SKILL":
+            failed_names.append(failure.get("requirement"))
+
+    failed_keys = set()
+    missing_out = []
+    for name in failed_names:
+        key = _skill_key(name)
+        if not key or key in failed_keys:
+            continue
+        failed_keys.add(key)
+        missing_out.append(name)
+
+    seen = set()
     matched_out = []
     for item in matched or []:
         name = item.get("name") if isinstance(item, dict) else getattr(item, "name", item)
         key = _skill_key(name)
-        if key in seen_matched:
+        if key in seen or key in failed_keys:
             continue
-        seen_matched.add(key)
+        seen.add(key)
         matched_out.append(item)
-
-    seen_missing = set()
-    missing_out = []
-    for name in missing_mandatory or []:
-        key = _skill_key(name)
-        if key in seen_matched or key in seen_missing:
-            continue
-        seen_missing.add(key)
-        missing_out.append(name)
     return matched_out, missing_out
-
-
-def removed_from_missing(matched, missing_mandatory):
-    """Tên skill vừa nằm ở matched vừa ở missing_mandatory (bị reconcile loại khỏi 'thiếu')."""
-    matched_keys = {
-        _skill_key(i.get("name") if isinstance(i, dict) else getattr(i, "name", i))
-        for i in matched or []
-    }
-    out, seen = [], set()
-    for name in missing_mandatory or []:
-        key = _skill_key(name)
-        if key in matched_keys and key not in seen:
-            seen.add(key)
-            out.append(name)
-    return out
-
-
-_QUOTED = re.compile(r"'([^']+)'")
-
-
-def _mentions_removed(text, removed_keys) -> bool:
-    return any(_skill_key(tok) in removed_keys for tok in _QUOTED.findall(text or ""))
-
-
-def reconcile_gaps(gaps, removed):
-    """Bỏ câu "khoảng trống" gọi skill đã khớp là thiếu/chưa đạt ngưỡng; thay bằng ghi chú cần xác minh."""
-    if not removed:
-        return list(gaps or [])
-    keys = {_skill_key(n) for n in removed}
-    kept = [g for g in (gaps or []) if not (isinstance(g, str) and _mentions_removed(g, keys))]
-    for name in removed:
-        kept.append(
-            f"Kỹ năng '{name}' đã khớp với JD nhưng mức độ/thâm niên cần được xác minh thêm khi phỏng vấn."
-        )
-    return kept
-
-
-def reconcile_nested_text(value, removed):
-    """Áp dụng cùng quy tắc cho các danh sách chuỗi lồng trong pillar_explanations."""
-    if not removed or value is None:
-        return value
-    keys = {_skill_key(n) for n in removed}
-    if isinstance(value, list):
-        return [
-            reconcile_nested_text(v, removed)
-            for v in value
-            if not (isinstance(v, str) and _mentions_removed(v, keys))
-        ]
-    if isinstance(value, dict):
-        return {k: reconcile_nested_text(v, removed) for k, v in value.items()}
-    return value
 
 
 # Singleton engine instance

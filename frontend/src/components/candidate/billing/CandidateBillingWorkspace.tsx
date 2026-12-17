@@ -1,5 +1,6 @@
 "use client";
 
+import { AI_INTERVIEW_QUOTA_SHORT } from "@/lib/ai-interview-quota-copy";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -80,7 +81,7 @@ function featuresOf(pkg: ServicePackage) {
     items.push("Gợi ý cải thiện CV theo JD");
   }
   if (pkg.aiMockInterview) {
-    items.push(`Mock interview AI (${pkg.mockInterviewQuota ?? 0} lượt)`);
+    items.push(`Mock interview AI (${pkg.mockInterviewQuota ?? 0} lượt, ${AI_INTERVIEW_QUOTA_SHORT})`);
   }
   if (pkg.jobSeekingAccess) {
     items.push("Tìm việc chủ động · HR có thể tìm thấy hồ sơ khi bạn bật");
@@ -523,7 +524,7 @@ function CandidateBillingWorkspaceContent({
               ? ` · JD-fit còn ${entitlement.jdFitRemaining ?? 0}`
               : ""}
             {entitlement.aiMockInterview
-              ? ` · Mock interview còn ${entitlement.mockInterviewRemaining ?? 0}`
+              ? ` · Mock interview còn ${entitlement.mockInterviewRemaining ?? 0} lượt (${AI_INTERVIEW_QUOTA_SHORT})`
               : ""}
           </p>
         </div>

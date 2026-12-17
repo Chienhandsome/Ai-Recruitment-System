@@ -1,5 +1,6 @@
 "use client";
 
+import { AI_INTERVIEW_QUOTA_NOTICE } from "@/lib/ai-interview-quota-copy";
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -371,7 +372,10 @@ function MockInterviewConfirmDialog({
             ) : (
               <>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <p
+                    className="text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                    title={AI_INTERVIEW_QUOTA_NOTICE}
+                  >
                     Lượt còn lại
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -386,7 +390,7 @@ function MockInterviewConfirmDialog({
             )}
           </div>
           <p className="text-center text-xs text-muted-foreground">
-            Hủy giữa chừng sẽ không bị trừ lượt.
+            {AI_INTERVIEW_QUOTA_NOTICE}
           </p>
 
           {blockedReason && (

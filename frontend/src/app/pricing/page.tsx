@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AI_INTERVIEW_QUOTA_SHORT } from "@/lib/ai-interview-quota-copy";
 import { Check } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
@@ -29,7 +30,7 @@ function featureList(pkg: ServicePackage): string[] {
   if (pkg.aiRanking) items.push('Xếp hạng ứng viên bằng AI');
   if (pkg.jobSeekingAccess) items.push('Chế độ tìm việc chủ động');
   if (pkg.jdFitAnalysis) items.push(`AI phân tích CV–JD (${pkg.jdFitQuota ?? 0} lượt/chu kỳ)`);
-  if (pkg.aiMockInterview) items.push(`Luyện phỏng vấn với AI (${pkg.mockInterviewQuota ?? 0} lượt/chu kỳ)`);
+  if (pkg.aiMockInterview) items.push(`Luyện phỏng vấn với AI (${pkg.mockInterviewQuota ?? 0} lượt/chu kỳ, ${AI_INTERVIEW_QUOTA_SHORT})`);
   if (pkg.cvImproveSuggestions) items.push('Gợi ý cải thiện CV');
   return items;
 }

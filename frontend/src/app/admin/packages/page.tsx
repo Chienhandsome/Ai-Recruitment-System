@@ -313,7 +313,7 @@ export default function AdminPackagesPage() {
 
               <label className="text-sm">
                 <span className="mb-1 block text-slate-500">
-                  Quota phỏng vấn thử AI (mockInterviewQuota)
+                  Quota phỏng vấn thử AI (mockInterviewQuota) — mỗi lượt trừ khi tạo phòng
                 </span>
                 <input
                   type="number"

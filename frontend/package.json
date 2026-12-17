@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:job-seeking": "node --test tests/job-seeking-card.test.mjs"
+    "test:job-seeking": "node --test tests/job-seeking-card.test.mjs",
+    "test:ai-quota-copy": "node --test tests/ai-interview-quota-copy.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

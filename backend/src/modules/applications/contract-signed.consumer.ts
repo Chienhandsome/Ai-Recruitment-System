@@ -79,6 +79,30 @@ export class RecruitmentContractSignedConsumer implements OnApplicationBootstrap
             where: { id: application.jobId },
             include: { recruiter: { select: { userId: true } } },
           });
+
+          // Báo HR hợp đồng đã ký hoàn tất (độc lập với thông báo đủ chỉ tiêu).
+          if (job?.recruiter?.userId) {
+            const [contract, candidateApp] = await Promise.all([
+              tx.contract.findUnique({
+                where: { id: contractId },
+                select: { contractNumber: true },
+              }),
+              tx.application.findUnique({
+                where: { id: applicationId },
+                select: { candidate: { select: { fullName: true, user: { select: { fullName: true } } } } },
+              }),
+            ]);
+            const candidateName =
+              candidateApp?.candidate?.fullName || candidateApp?.candidate?.user?.fullName || 'Ứng viên';
+            const contractNumber = contract?.contractNumber ?? contractId;
+            await this.notifications.createNotificationOnce(tx, `contract-signed:${eventId}`, {
+              recipientUserId: job.recruiter.userId,
+              applicationId,
+              title: `Hợp đồng ${contractNumber} đã ký hoàn tất`,
+              message: `${candidateName} đã ký hoàn tất hợp đồng ${contractNumber} cho vị trí ${job.title}. Hồ sơ được ghi nhận trúng tuyển.`,
+              payload: { contractId, contractNumber, applicationId, type: 'CONTRACT_SIGNED' },
+            });
+          }
           if (job?.autoCloseOnQuota && job.status === JobStatus.PUBLISHED) {
             const hiredCount = await tx.application.count({
               where: { jobId: job.id, currentStage: ApplicationStage.HIRED },

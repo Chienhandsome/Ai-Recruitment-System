@@ -31,7 +31,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
   type ContractData,
-  getContractDownloadUrl,
+  downloadSignedContractPdf,
 } from '@/lib/contract-api';
 import { CandidateContractReviewModal } from './CandidateContractReviewModal';
 import { CandidateWarrantyFeedbackModal } from './CandidateWarrantyFeedbackModal';
@@ -560,19 +560,26 @@ export function CandidateContractsPortal({
 
                     {isSigned && (
                       <Button
-                        asChild
+                        type="button"
                         variant="outline"
                         size="sm"
                         className="border-slate-200 text-slate-700 hover:bg-[#EFF6FF] hover:text-[#2563EB] text-xs font-semibold"
+                        onClick={async () => {
+                          try {
+                            await downloadSignedContractPdf(
+                              token,
+                              contract.id,
+                              `${contract.contractNumber ?? contract.id}.pdf`,
+                            );
+                          } catch (err) {
+                            toast.error(
+                              err instanceof Error ? err.message : 'Không tải được PDF có chữ ký.',
+                            );
+                          }
+                        }}
                       >
-                        <a
-                          href={getContractDownloadUrl(contract.id)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <Download className="size-3.5 mr-1.5" />
-                          Tải PDF có chữ ký
-                        </a>
+                        <Download className="size-3.5 mr-1.5" />
+                        Tải PDF có chữ ký
                       </Button>
                     )}
                   </div>

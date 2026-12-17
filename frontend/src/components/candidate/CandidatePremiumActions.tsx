@@ -110,10 +110,14 @@ function JdFitDetailDialog({
     result.analysis?.matchedRequired ??
     []
   ).map(skillName);
-  const missingRequired =
+  const skillKey = (n: string) => n.toLowerCase().replace(/[^0-9a-z+#]+/g, "");
+  const matchedKeys = new Set(matchedSkills.map(skillKey));
+  // Phòng thủ: kỹ năng đã khớp không được hiện lại ở "còn thiếu".
+  const missingRequired = (
     result.analysis?.missingRequiredSkills ??
     result.analysis?.missingRequired ??
-    [];
+    []
+  ).filter((n) => !matchedKeys.has(skillKey(String(n))));
   const strengths = result.analysis?.strengths ?? [];
   const gaps = result.analysis?.gaps ?? [];
   const suggestions = Array.isArray(result.suggestions) ? result.suggestions : [];
@@ -453,14 +457,19 @@ export function CandidatePremiumActions({
 
   useEffect(() => {
     let cancelled = false;
+    // Đổi job: xóa sạch kết quả của job trước để không dính điểm.
+    setResult(null);
+    setDetailOpen(false);
+    setError(null);
+    setLaunchUrl(null);
     (async () => {
       setLoadingSaved(true);
       try {
         const token = await getToken();
         if (!token || cancelled) return;
         const saved = (await getLatestJdFit(token, jobId)) as JdFitResult | null;
-        if (!cancelled && saved && typeof saved.overallScore === "number") {
-          setResult(saved);
+        if (!cancelled) {
+          setResult(saved && typeof saved.overallScore === "number" ? saved : null);
         }
       } catch {
         // Ignore load errors — user can still analyze fresh.
@@ -609,10 +618,18 @@ export function CandidatePremiumActions({
     (Array.isArray(result?.suggestions)
       ? result.suggestions.find((item) => item.message)?.message
       : null);
-  const missingCount =
-    result?.analysis?.missingRequiredSkills?.length ??
-    result?.analysis?.missingRequired?.length ??
-    0;
+  const matchedKeysForCount = new Set(
+    (result?.analysis?.matchedSkills ?? result?.analysis?.matchedRequired ?? []).map(
+      (n) => skillName(n).toLowerCase().replace(/[^0-9a-z+#]+/g, ""),
+    ),
+  );
+  const missingCount = (
+    result?.analysis?.missingRequiredSkills ??
+    result?.analysis?.missingRequired ??
+    []
+  ).filter(
+    (n) => !matchedKeysForCount.has(String(n).toLowerCase().replace(/[^0-9a-z+#]+/g, "")),
+  ).length;
   const breakdown = result?.analysis?.scoreBreakdown;
 
   const mockBlockedReason = !hasApplied && !applicationId

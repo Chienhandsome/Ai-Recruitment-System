@@ -376,6 +376,19 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                   </p>
                 </div>
               </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-600">
+                  Chưa phù hợp: {summary.stageCounts.REJECTED || 0}
+                </span>
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-600">
+                  Đã rút hồ sơ: {summary.stageCounts.WITHDRAWN || 0}
+                </span>
+                {(summary.expiredOffersCount ?? 0) > 0 && (
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-medium text-amber-700">
+                    Offer đã hết hạn: {summary.expiredOffersCount}
+                  </span>
+                )}
+              </div>
             </CardContent>
           </Card>
 

@@ -340,6 +340,7 @@ export function ApplicationDetailCanvas({
           {activeTab === 'AI_INSIGHTS' && (
             <div className="space-y-4">
               <CandidatePremiumActions
+                key={application.id}
                 jobId={job.id}
                 applicationId={application.id}
                 hasApplied

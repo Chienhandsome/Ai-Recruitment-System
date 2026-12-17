@@ -863,8 +863,21 @@ export class CandidatesService {
       benefits: string | null;
     }> = [];
 
+    let expiredOffersCount = 0;
+
     for (const app of applications) {
-      if (stageCounts[app.currentStage] !== undefined) {
+      // Offer "actionable": đơn đang OFFERED, offer còn PENDING và chưa quá hạn.
+      // Thẻ "Đề nghị nhận việc" và cột tiến trình dùng chung tiêu chí này.
+      const isOfferedStage = app.currentStage === 'OFFERED';
+      const isActionableOffer =
+        isOfferedStage &&
+        app.offer?.status === 'PENDING' &&
+        (!app.offer.expiresAt || new Date(app.offer.expiresAt) > now);
+
+      if (isOfferedStage && !isActionableOffer) {
+        // Giữ nguyên stage; chỉ đếm riêng để hiển thị ghi chú.
+        expiredOffersCount++;
+      } else if (stageCounts[app.currentStage] !== undefined) {
         stageCounts[app.currentStage]++;
       }
       if (!['REJECTED', 'WITHDRAWN', 'HIRED'].includes(app.currentStage)) {
@@ -892,7 +905,11 @@ export class CandidatesService {
         }
       }
 
-      if (app.offer && app.offer.status === 'PENDING') {
+      if (
+        app.offer &&
+        app.offer.status === 'PENDING' &&
+        (!app.offer.expiresAt || new Date(app.offer.expiresAt) > now)
+      ) {
         activeOffers.push({
           id: app.offer.id,
           applicationId: app.id,
@@ -982,6 +999,7 @@ export class CandidatesService {
         unreadNotificationsCount,
         pendingInvitationsCount,
         stageCounts,
+        expiredOffersCount,
       },
       upcomingInterviews,
       activeOffers,

@@ -694,6 +694,7 @@ export interface CandidateDashboardResponse {
     unreadNotificationsCount: number;
     pendingInvitationsCount: number;
     stageCounts: Record<string, number>;
+    expiredOffersCount?: number;
   };
   upcomingInterviews: Array<{
     id: string;

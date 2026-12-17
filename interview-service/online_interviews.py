@@ -1309,6 +1309,22 @@ def inspect_launch(launch_token: str) -> dict[str, Any]:
     }
 
 
+class DeviceCheckFailure(BaseModel):
+    error_name: str = Field(default="Error", max_length=60)
+    message: str = Field(default="", max_length=300)
+    user_agent: str = Field(default="", max_length=200)
+
+
+@router.post("/v1/public/launch/{launch_token}/device-check-failed", status_code=status.HTTP_204_NO_CONTENT)
+def report_device_check_failed(launch_token: str, payload: DeviceCheckFailure) -> None:
+    """Ghi log lỗi kiểm tra thiết bị phía thí sinh để truy nguyên nhân (quyền bị từ chối, thiết bị thiếu...)."""
+    interview = store.find_by_launch_token(launch_token)
+    logger.warning(
+        "device_check_failed interview_id=%s error=%s message=%r ua=%r",
+        interview.id, payload.error_name, payload.message, payload.user_agent,
+    )
+
+
 @router.post("/v1/public/launch/{launch_token}/otp")
 def request_otp(launch_token: str, request: OtpRequest) -> dict[str, str]:
     interview = store.find_by_launch_token(launch_token)

@@ -55,7 +55,13 @@ export function mapAiResultToCandidateJdFit(
     name: s.name,
     isMandatory: s.isMandatory,
   }));
-  const missingRequiredSkills = [...(result.missing_required_skills ?? [])];
+  // Một kỹ năng chỉ nằm ở một danh sách: skill đã khớp thì không còn là "thiếu".
+  const matchedKeys = new Set(
+    matchedSkills.map((s) => s.name.toLowerCase().replace(/[^0-9a-z+#]+/g, '')),
+  );
+  const missingRequiredSkills = (result.missing_required_skills ?? []).filter(
+    (name) => !matchedKeys.has(String(name).toLowerCase().replace(/[^0-9a-z+#]+/g, '')),
+  );
   const strengths = [...(result.strengths ?? [])];
   const gaps = [...(result.gaps ?? [])];
   const summary =

@@ -207,6 +207,31 @@ export function getContractDownloadUrl(contractId: string): string {
   return `${API_BASE}/contracts/${contractId}/download-signed`;
 }
 
+/**
+ * Tải PDF có chữ ký. Endpoint yêu cầu Bearer nên không thể dùng thẻ <a href>;
+ * fetch kèm header rồi kích hoạt tải qua object URL (không đưa token vào URL).
+ */
+export async function downloadSignedContractPdf(
+  token: string,
+  contractId: string,
+  fileName = `hop-dong-${contractId}.pdf`,
+): Promise<void> {
+  const res = await fetch(getContractDownloadUrl(contractId), {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!res.ok) return handleResponse<never>(res);
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+}
+
 export async function getMyContracts(token: string): Promise<ContractData[]> {
   const res = await fetch(`${API_BASE}/contracts/my`, {
     headers: {

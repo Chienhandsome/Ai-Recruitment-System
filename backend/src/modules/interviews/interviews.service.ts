@@ -671,7 +671,23 @@ export class InterviewsService {
           where: { id: existing.roundId },
           data: { status: InterviewRoundStatus.CANCELLED },
         });
-      } else if (scheduledDate && existing.roundId) {
+      } else if (existing.roundId) {
+        // Đồng bộ giờ/thời lượng/địa điểm sang vòng phỏng vấn để các màn
+        // "Quy trình phỏng vấn" và "Lịch phỏng vấn & đánh giá" cùng hiện giờ mới.
+        const roundSync: Prisma.InterviewRoundUpdateInput = {};
+        if (scheduledDate) roundSync.scheduledAt = scheduledDate;
+        if (dto.durationMinutes !== undefined)
+          roundSync.durationMinutes = dto.durationMinutes;
+        if (dto.locationOrLink !== undefined)
+          roundSync.locationOrLink = dto.locationOrLink;
+        if (Object.keys(roundSync).length > 0) {
+          await prisma.interviewRound.update({
+            where: { id: existing.roundId },
+            data: roundSync,
+          });
+        }
+      }
+      if (targetStatus !== InterviewStatus.CANCELLED && scheduledDate && existing.roundId) {
         await prisma.interviewRound.updateMany({
           where: {
             id: existing.roundId,
@@ -712,6 +728,7 @@ export class InterviewsService {
       const jobTitle = existing.application.job?.title || 'Công việc';
       const dateStr = (scheduledDate || existing.scheduledAt).toLocaleString(
         'vi-VN',
+        { timeZone: 'Asia/Ho_Chi_Minh' },
       );
 
       let notifTitle = `Cập nhật lịch phỏng vấn: ${jobTitle}`;

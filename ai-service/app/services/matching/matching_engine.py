@@ -1,3 +1,4 @@
+import re
 import time
 from typing import Dict, List
 
@@ -136,6 +137,11 @@ class MatchingEngine:
             },
         )
 
+        matched_skills, missing_required_skills = reconcile_skill_lists(
+            match_metrics["skills"]["matched"],
+            match_metrics["skills"]["missing_mandatory"],
+        )
+
         return EvaluationResponse(
             overall_score=final_scores["overall_score"],
             match_level=final_scores["match_level"],
@@ -149,9 +155,9 @@ class MatchingEngine:
             pillar_explanations=explanations.get("pillar_explanations"),
             strengths=explanations["strengths"],
             gaps=explanations["gaps"],
-            matched_skills=match_metrics["skills"]["matched"],
+            matched_skills=matched_skills,
             missing_skills=match_metrics["skills"]["missing"],
-            missing_required_skills=match_metrics["skills"]["missing_mandatory"],
+            missing_required_skills=missing_required_skills,
             evidence=match_metrics["skills"]["evidence"],
             confidence_score=final_scores["confidence_score"],
             evidence_confidence=match_metrics.get("audit", {}).get(
@@ -177,6 +183,39 @@ class MatchingEngine:
             llm_reasoning=final_scores.get("llm_reasoning"),
             llm_adjudication=final_scores.get("llm_adjudication"),
         )
+
+
+def _skill_key(name) -> str:
+    return re.sub(r"[^0-9a-z+#]+", "", str(name or "").lower())
+
+
+def reconcile_skill_lists(matched, missing_mandatory):
+    """Một kỹ năng chỉ xuất hiện ở một danh sách.
+
+    Điểm/mandatory cap đã tính từ metrics thô nên việc lọc này chỉ ảnh hưởng
+    cách hiển thị: skill đã có trong `matched` (kể cả khi chưa đạt điều kiện
+    bắt buộc, vẫn mang cờ requires_interview_verification/years_gap) bị loại
+    khỏi `missing_required_skills`; hai danh sách được dedupe theo khóa chuẩn hóa.
+    """
+    seen_matched = set()
+    matched_out = []
+    for item in matched or []:
+        name = item.get("name") if isinstance(item, dict) else getattr(item, "name", item)
+        key = _skill_key(name)
+        if key in seen_matched:
+            continue
+        seen_matched.add(key)
+        matched_out.append(item)
+
+    seen_missing = set()
+    missing_out = []
+    for name in missing_mandatory or []:
+        key = _skill_key(name)
+        if key in seen_matched or key in seen_missing:
+            continue
+        seen_missing.add(key)
+        missing_out.append(name)
+    return matched_out, missing_out
 
 
 # Singleton engine instance

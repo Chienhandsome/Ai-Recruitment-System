@@ -345,6 +345,7 @@ export default async function CandidateJobDetailPage({
             {isAuthenticated ? (
               <div className="mt-3 border-t border-slate-200/80 pt-3">
                 <CandidatePremiumActions
+                  key={job.id}
                   jobId={job.id}
                   applicationId={job.application?.id}
                   hasApplied={job.hasApplied}

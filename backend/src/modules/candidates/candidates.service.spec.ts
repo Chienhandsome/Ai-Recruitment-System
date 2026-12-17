@@ -595,4 +595,74 @@ describe('CandidatesService unified skill editing', () => {
       expect(dashboard.recentApplications[0].hasUnreadUpdate).toBe(true);
     });
   });
+
+  describe('CandidatesService.getDashboard — offer hết hạn & stage đóng', () => {
+    const mkApp = (id: string, stage: string, offer: unknown = null) => ({
+      id,
+      currentStage: stage,
+      processingStatus: 'COMPLETED',
+      appliedAt: new Date(),
+      job: { id: `job-${id}`, title: id, location: 'HCM', recruiter: { company: null } },
+      interviews: [],
+      offer,
+    });
+    const run = async (applications: unknown[]) => {
+      const prisma = {
+        candidateProfile: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'c1', userId: 'u1', fullName: 'A', email: 'a@x.com',
+            user: {}, workExperiences: [], educations: [], candidateSkills: [],
+          }),
+        },
+        application: { findMany: jest.fn().mockResolvedValue(applications) },
+        talentInvitation: { count: jest.fn().mockResolvedValue(0) },
+      };
+      const notifications = {
+        getUnreadSummary: jest.fn().mockResolvedValue({
+          unreadCount: 0,
+          applicationIdsWithUnread: new Set(),
+        }),
+      };
+      const service = new CandidatesService(
+        prisma as unknown as PrismaService,
+        notifications as never,
+      );
+      return service.getDashboard('u1');
+    };
+    const offer = (status: string, expiresAt: Date) => ({
+      id: 'o', salary: 1, currency: 'VND', salaryPeriod: 'MONTHLY', status, benefits: null, expiresAt,
+    });
+    const past = new Date(Date.now() - 86400000);
+    const future = new Date(Date.now() + 86400000);
+
+    it('offer PENDING nhưng quá expiresAt: thẻ và cột cùng 0, ghi nhận 1 offer hết hạn', async () => {
+      const d = await run([mkApp('a', 'OFFERED', offer('PENDING', past))]);
+      expect(d.summary.offersCount).toBe(0);
+      expect(d.summary.stageCounts.OFFERED).toBe(0);
+      expect(d.summary.expiredOffersCount).toBe(1);
+    });
+
+    it('offer EXPIRED nhưng stage vẫn OFFERED: không tính actionable', async () => {
+      const d = await run([mkApp('a', 'OFFERED', offer('EXPIRED', future))]);
+      expect(d.summary.offersCount).toBe(0);
+      expect(d.summary.stageCounts.OFFERED).toBe(0);
+      expect(d.summary.expiredOffersCount).toBe(1);
+    });
+
+    it('offer còn hạn: thẻ và cột cùng 1', async () => {
+      const d = await run([mkApp('a', 'OFFERED', offer('PENDING', future))]);
+      expect(d.summary.offersCount).toBe(1);
+      expect(d.summary.stageCounts.OFFERED).toBe(1);
+      expect(d.summary.expiredOffersCount).toBe(0);
+    });
+
+    it('đếm REJECTED/WITHDRAWN trong stageCounts', async () => {
+      const d = await run([
+        mkApp('a', 'REJECTED'), mkApp('b', 'REJECTED'), mkApp('c', 'WITHDRAWN'), mkApp('d', 'HIRED'),
+      ]);
+      expect(d.summary.stageCounts.REJECTED).toBe(2);
+      expect(d.summary.stageCounts.WITHDRAWN).toBe(1);
+      expect(d.summary.stageCounts.HIRED).toBe(1);
+    });
+  });
 });

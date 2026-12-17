@@ -649,6 +649,28 @@ describe('CandidatesService unified skill editing', () => {
       expect(d.summary.expiredOffersCount).toBe(1);
     });
 
+    it('offer ACCEPTED chờ ký hợp đồng: thẻ = cột = 1, tách nhóm, không tính hết hạn', async () => {
+      const d = await run([mkApp('a', 'OFFERED', offer('ACCEPTED', past))]);
+      expect(d.summary.offersCount).toBe(1);
+      expect(d.summary.stageCounts.OFFERED).toBe(1);
+      expect(d.summary.pendingOffersCount).toBe(0);
+      expect(d.summary.acceptedOffersAwaitingContractCount).toBe(1);
+      expect(d.summary.expiredOffersCount).toBe(0);
+    });
+
+    it('dữ liệu 8 đơn: cột + badge + hết hạn = tổng', async () => {
+      const d = await run([
+        mkApp('1', 'HIRED'), mkApp('2', 'HIRED'), mkApp('3', 'HIRED'),
+        mkApp('4', 'OFFERED', offer('ACCEPTED', past)),
+        mkApp('5', 'WITHDRAWN'),
+        mkApp('6', 'REJECTED'), mkApp('7', 'REJECTED'), mkApp('8', 'REJECTED'),
+      ]);
+      const c = d.summary.stageCounts;
+      const total = Object.values(c).reduce((a, b) => a + b, 0) + d.summary.expiredOffersCount;
+      expect(total).toBe(8);
+      expect(d.summary.offersCount).toBe(c.OFFERED);
+    });
+
     it('offer còn hạn: thẻ và cột cùng 1', async () => {
       const d = await run([mkApp('a', 'OFFERED', offer('PENDING', future))]);
       expect(d.summary.offersCount).toBe(1);

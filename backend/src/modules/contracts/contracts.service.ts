@@ -1079,12 +1079,62 @@ export class ContractsService {
     if (!contract) {
       throw new NotFoundException('Hợp đồng không tồn tại.');
     }
+    const safeName = `${(contract.contractNumber || 'contract').replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`;
+    const sendPdf = (buffer: Buffer) => {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+      res.setHeader('Content-Length', buffer.length);
+      return res.send(buffer);
+    };
+
+    // SmartCA: bản ký nằm ở SmartCaAttempt.outputPath trong bucket riêng; contractPdfUrl
+    // chỉ là tham chiếu "smartca:<id>" tới PDF gốc chưa ký, không phải đường dẫn storage.
+    if (
+      contract.signingMethod === ContractSigningMethod.SMARTCA ||
+      contract.contractPdfUrl?.startsWith('smartca:')
+    ) {
+      const finalAttemptId = (contract.auditCertificate as { finalAttemptId?: string } | null)?.finalAttemptId;
+      const attempt = await this.prisma.smartCaAttempt.findFirst({
+        where: finalAttemptId
+          ? { id: finalAttemptId, contractId }
+          : { contractId, status: 'SUCCESS', outputPath: { not: null } },
+        orderBy: { completedAt: 'desc' },
+      });
+      if (!attempt?.outputPath) {
+        throw new NotFoundException('Chưa có bản PDF đã ký SmartCA cho hợp đồng này.');
+      }
+      const buffer = await this.supabaseStorage?.downloadObject('contract-smartca-private', attempt.outputPath);
+      if (!buffer) {
+        this.logger.error(`SmartCA signed PDF missing in storage: contract=${contractId} path=${attempt.outputPath}`);
+        throw new NotFoundException('Không đọc được bản PDF đã ký SmartCA từ kho lưu trữ.');
+      }
+      return sendPdf(buffer);
+    }
+
     const pdfUrl = contract.signedPdfUrl || contract.contractPdfUrl;
     if (!pdfUrl) {
+      // Ký điện tử trên hệ thống không lưu file riêng: dựng bản A4 có niêm phong từ dữ liệu hợp đồng.
+      if (contract.status === ContractStatus.SIGNED) {
+        return this.downloadContractPdf(userId, contractId, res);
+      }
       throw new NotFoundException('Chưa có tệp PDF cho hợp đồng này.');
     }
 
     if (pdfUrl.startsWith('http://') || pdfUrl.startsWith('https://')) {
+      // Trình duyệt gọi bằng fetch kèm Bearer nên redirect chéo origin sẽ bị CORS chặn
+      // (không báo lỗi rõ). Với URL Supabase, tải phía server rồi trả thẳng file.
+      const supabaseOrigin = process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL).origin : null;
+      if (supabaseOrigin && new URL(pdfUrl).origin === supabaseOrigin) {
+        try {
+          const upstream = await fetch(pdfUrl, { signal: AbortSignal.timeout(15_000) });
+          if (upstream.ok) return sendPdf(Buffer.from(await upstream.arrayBuffer()));
+          this.logger.warn(`Upstream signed PDF returned ${upstream.status} (contract=${contractId})`);
+        } catch (error) {
+          this.logger.warn(`Upstream signed PDF fetch failed (contract=${contractId}): ${String(error)}`);
+        }
+      }
       return res.redirect(pdfUrl);
     }
 
@@ -1100,24 +1150,18 @@ export class ContractsService {
     const contractsBucket = process.env.SUPABASE_CONTRACTS_BUCKET || 'contracts';
     if (this.supabaseStorage?.isConfigured()) {
       const buffer = await this.supabaseStorage.downloadObject(contractsBucket, pdfUrl);
-      if (buffer) {
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader(
-          'Content-Disposition',
-          `attachment; filename="${contract.contractNumber || 'contract'}.pdf"`,
-        );
-        return res.send(buffer);
-      }
+      if (buffer) return sendPdf(buffer);
     }
 
     const localPath = path.join(process.cwd(), 'uploads', pdfUrl);
     if (fs.existsSync(localPath)) {
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${contract.contractNumber || 'contract'}.pdf"`,
-      );
-      return res.sendFile(localPath);
+      return sendPdf(fs.readFileSync(localPath));
+    }
+
+    // Không có file lưu trữ nhưng hợp đồng đã ký: dựng lại bản A4 thay vì báo lỗi.
+    if (contract.status === ContractStatus.SIGNED) {
+      this.logger.warn(`Signed PDF not found in storage (contract=${contractId}, ref=${pdfUrl}); regenerating A4`);
+      return this.downloadContractPdf(userId, contractId, res);
     }
 
     throw new NotFoundException('Không thể tải tệp PDF của hợp đồng.');

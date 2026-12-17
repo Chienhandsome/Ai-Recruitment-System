@@ -864,17 +864,31 @@ export class CandidatesService {
     }> = [];
 
     let expiredOffersCount = 0;
+    let pendingOffersCount = 0;
+    let acceptedOffersAwaitingContractCount = 0;
 
     for (const app of applications) {
       // Offer "actionable": đơn đang OFFERED, offer còn PENDING và chưa quá hạn.
       // Thẻ "Đề nghị nhận việc" và cột tiến trình dùng chung tiêu chí này.
       const isOfferedStage = app.currentStage === 'OFFERED';
-      const isActionableOffer =
+      // Ba nhóm offer của đơn đang ở giai đoạn OFFERED:
+      //  - PENDING còn hạn          -> chờ phản hồi (vào thẻ + cột)
+      //  - ACCEPTED (chờ ký HĐ)     -> đã đồng ý, chờ ký (vào thẻ + cột)
+      //  - còn lại (PENDING quá hạn, EXPIRED...) -> hết hạn, đếm riêng
+      const isPendingOffer =
         isOfferedStage &&
         app.offer?.status === 'PENDING' &&
         (!app.offer.expiresAt || new Date(app.offer.expiresAt) > now);
+      const isAcceptedAwaitingContract =
+        isOfferedStage && app.offer?.status === 'ACCEPTED';
 
-      if (isOfferedStage && !isActionableOffer) {
+      if (isPendingOffer) {
+        pendingOffersCount++;
+        stageCounts.OFFERED++;
+      } else if (isAcceptedAwaitingContract) {
+        acceptedOffersAwaitingContractCount++;
+        stageCounts.OFFERED++;
+      } else if (isOfferedStage) {
         // Giữ nguyên stage; chỉ đếm riêng để hiển thị ghi chú.
         expiredOffersCount++;
       } else if (stageCounts[app.currentStage] !== undefined) {
@@ -995,7 +1009,9 @@ export class CandidatesService {
         totalApplications: applications.length,
         activeApplications: activeApplicationsCount,
         interviewsCount: upcomingInterviews.length,
-        offersCount: activeOffers.length,
+        offersCount: pendingOffersCount + acceptedOffersAwaitingContractCount,
+        pendingOffersCount,
+        acceptedOffersAwaitingContractCount,
         unreadNotificationsCount,
         pendingInvitationsCount,
         stageCounts,

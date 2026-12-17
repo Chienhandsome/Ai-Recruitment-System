@@ -1,4 +1,5 @@
 import { ContractRetentionService } from '../contracts/contract-retention.service';
+import { applyLiveProcessSchedule } from '../interviews/round-schedule.util';
 import { SupabaseStorageService } from '../../infrastructure/supabase/supabase-storage.service';
 import { APPLICATION_STAGE_LABELS } from './application-stage-labels';
 import {
@@ -1104,7 +1105,9 @@ export class ApplicationsService {
         ...i,
         score: i.score !== null ? Number(i.score) : null,
       })),
-      interviewProcess: application.interviewProcess,
+      interviewProcess: application.interviewProcess
+        ? applyLiveProcessSchedule(application.interviewProcess)
+        : application.interviewProcess,
       offer: application.offer,
       statusHistories: application.statusHistories,
       appliedAt: application.appliedAt,

@@ -222,8 +222,11 @@ export function CandidateDashboardView({ data, token }: CandidateDashboardViewPr
                 <p className="text-xs font-semibold text-slate-500">Đề nghị nhận việc</p>
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-2xl font-extrabold text-[#1F2937]">{summary.offersCount}</span>
-                  <span className="text-xs text-slate-400">chờ phản hồi</span>
+                  <span className="text-xs text-slate-400">offer đang hiệu lực</span>
                 </div>
+                <p className="text-[11px] text-slate-500">
+                  {summary.pendingOffersCount ?? 0} chờ phản hồi · {summary.acceptedOffersAwaitingContractCount ?? 0} đã đồng ý chờ ký
+                </p>
                 <p className="text-[11px] text-blue-600 font-medium group-hover:underline flex items-center gap-0.5">
                   Kiểm tra thư mời <ChevronRight className="size-3" />
                 </p>

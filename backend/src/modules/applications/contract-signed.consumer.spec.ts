@@ -74,4 +74,32 @@ describe('RecruitmentContractSignedConsumer', () => {
       where: { eventId: event.eventId }, data: { outcome: 'STAGE_CONFLICT' },
     });
   });
+
+  it('notifies the recruiter once per signed-contract event with contract number and candidate name', async () => {
+    const { tx, consumer: base } = setup();
+    const notifications = { createNotificationOnce: jest.fn().mockResolvedValue(undefined) };
+    const prisma = { $transaction: (handler: (client: typeof tx) => unknown) => handler(tx) };
+    const consumer = new RecruitmentContractSignedConsumer(prisma as never, {} as never, notifications as never);
+    void base;
+    (tx.contract as Record<string, unknown>).findUnique = jest.fn().mockResolvedValue({ contractNumber: 'HDLD-20261216-1838' });
+    tx.application.findUnique.mockImplementation(async (args: { select?: Record<string, unknown> }) =>
+      args.select && 'candidate' in args.select
+        ? { candidate: { fullName: 'Nguyen Van A', user: { fullName: 'Nguyen Van A' } } }
+        : { jobId: 'job-1', currentStage: ApplicationStage.OFFERED },
+    );
+    tx.jobPosting.findUnique.mockResolvedValue({
+      id: 'job-1', title: 'Fullstack', status: JobStatus.PUBLISHED, targetHires: 5,
+      autoCloseOnQuota: true, recruiter: { userId: 'hr-1' },
+    });
+    await consumer.handle(event);
+    const signed = notifications.createNotificationOnce.mock.calls.filter(
+      (c: unknown[]) => c[1] === 'contract-signed:event-1',
+    );
+    expect(signed).toHaveLength(1);
+    expect(signed[0][2]).toEqual(expect.objectContaining({
+      recipientUserId: 'hr-1',
+      title: expect.stringContaining('HDLD-20261216-1838'),
+      message: expect.stringContaining('Nguyen Van A'),
+    }));
+  });
 });

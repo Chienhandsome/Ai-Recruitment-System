@@ -571,6 +571,7 @@ export function CandidateContractsPortal({
                               contract.id,
                               `${contract.contractNumber ?? contract.id}.pdf`,
                             );
+                            toast.success('Đã tải PDF hợp đồng.');
                           } catch (err) {
                             toast.error(
                               err instanceof Error ? err.message : 'Không tải được PDF có chữ ký.',

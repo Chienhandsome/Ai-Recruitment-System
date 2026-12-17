@@ -142,6 +142,15 @@ class MatchingEngine:
             match_metrics["skills"]["missing_mandatory"],
         )
 
+        reconciled_removed = removed_from_missing(
+            match_metrics["skills"]["matched"],
+            match_metrics["skills"]["missing_mandatory"],
+        )
+        gaps_out = reconcile_gaps(explanations["gaps"], reconciled_removed)
+        pillar_explanations_out = reconcile_nested_text(
+            explanations.get("pillar_explanations"), reconciled_removed
+        )
+
         return EvaluationResponse(
             overall_score=final_scores["overall_score"],
             match_level=final_scores["match_level"],
@@ -152,9 +161,9 @@ class MatchingEngine:
             mandatory_status=final_scores.get("mandatory_status", "UNKNOWN"),
             mandatory_failures=final_scores.get("mandatory_failures", []),
             score_breakdown=final_scores.get("score_breakdown"),
-            pillar_explanations=explanations.get("pillar_explanations"),
+            pillar_explanations=pillar_explanations_out,
             strengths=explanations["strengths"],
-            gaps=explanations["gaps"],
+            gaps=gaps_out,
             matched_skills=matched_skills,
             missing_skills=match_metrics["skills"]["missing"],
             missing_required_skills=missing_required_skills,
@@ -216,6 +225,57 @@ def reconcile_skill_lists(matched, missing_mandatory):
         seen_missing.add(key)
         missing_out.append(name)
     return matched_out, missing_out
+
+
+def removed_from_missing(matched, missing_mandatory):
+    """Tên skill vừa nằm ở matched vừa ở missing_mandatory (bị reconcile loại khỏi 'thiếu')."""
+    matched_keys = {
+        _skill_key(i.get("name") if isinstance(i, dict) else getattr(i, "name", i))
+        for i in matched or []
+    }
+    out, seen = [], set()
+    for name in missing_mandatory or []:
+        key = _skill_key(name)
+        if key in matched_keys and key not in seen:
+            seen.add(key)
+            out.append(name)
+    return out
+
+
+_QUOTED = re.compile(r"'([^']+)'")
+
+
+def _mentions_removed(text, removed_keys) -> bool:
+    return any(_skill_key(tok) in removed_keys for tok in _QUOTED.findall(text or ""))
+
+
+def reconcile_gaps(gaps, removed):
+    """Bỏ câu "khoảng trống" gọi skill đã khớp là thiếu/chưa đạt ngưỡng; thay bằng ghi chú cần xác minh."""
+    if not removed:
+        return list(gaps or [])
+    keys = {_skill_key(n) for n in removed}
+    kept = [g for g in (gaps or []) if not (isinstance(g, str) and _mentions_removed(g, keys))]
+    for name in removed:
+        kept.append(
+            f"Kỹ năng '{name}' đã khớp với JD nhưng mức độ/thâm niên cần được xác minh thêm khi phỏng vấn."
+        )
+    return kept
+
+
+def reconcile_nested_text(value, removed):
+    """Áp dụng cùng quy tắc cho các danh sách chuỗi lồng trong pillar_explanations."""
+    if not removed or value is None:
+        return value
+    keys = {_skill_key(n) for n in removed}
+    if isinstance(value, list):
+        return [
+            reconcile_nested_text(v, removed)
+            for v in value
+            if not (isinstance(v, str) and _mentions_removed(v, keys))
+        ]
+    if isinstance(value, dict):
+        return {k: reconcile_nested_text(v, removed) for k, v in value.items()}
+    return value
 
 
 # Singleton engine instance

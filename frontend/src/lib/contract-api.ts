@@ -222,14 +222,20 @@ export async function downloadSignedContractPdf(
   });
   if (!res.ok) return handleResponse<never>(res);
   const blob = await res.blob();
-  const objectUrl = URL.createObjectURL(blob);
+  // 200 nhưng không phải PDF (HTML/JSON lỗi, rỗng) thì báo lỗi rõ thay vì "tải" file hỏng.
+  if (blob.size === 0 || !/pdf|octet-stream/i.test(blob.type || res.headers.get('content-type') || '')) {
+    throw new Error('Máy chủ không trả về tệp PDF hợp lệ. Vui lòng thử lại hoặc dùng liên kết PDF dùng để ký.');
+  }
+  const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+  const objectUrl = URL.createObjectURL(pdfBlob);
   const a = document.createElement('a');
   a.href = objectUrl;
   a.download = fileName;
+  a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
 
 export async function getMyContracts(token: string): Promise<ContractData[]> {

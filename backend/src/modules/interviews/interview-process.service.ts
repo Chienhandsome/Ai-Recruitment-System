@@ -22,6 +22,7 @@ import {
 } from '../applications/application-stage-machine';
 import { CreateInterviewProcessDto } from './dto/create-interview-process.dto';
 import { CreateInterviewRoundDto } from './dto/create-interview-round.dto';
+import { applyLiveProcessSchedule } from './round-schedule.util';
 import { UpdateInterviewRoundDto } from './dto/update-interview-round.dto';
 import { ReorderInterviewRoundsDto } from './dto/reorder-interview-rounds.dto';
 import {
@@ -86,7 +87,7 @@ export class InterviewProcessService {
       where: { applicationId, application: scope },
       include: processInclude,
     });
-    return process ? this.serialize(process) : null;
+    return process ? this.serialize(applyLiveProcessSchedule(process)) : null;
   }
 
   async addRound(
